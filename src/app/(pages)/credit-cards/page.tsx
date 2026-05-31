@@ -17,9 +17,11 @@ import {
   FiCalendar,
   FiPlus,
   FiTrash2,
+  FiEdit2,
   FiCheck,
   FiX,
 } from "react-icons/fi";
+import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
 import { createTransactionController } from "@/controllers/transaction/CreateTransactionController";
 import { payerTransactionController } from "@/controllers/transaction/PayerTransactionController";
 import { format } from "date-fns";
@@ -178,11 +180,15 @@ function CardBillView({
   transactions,
   onDelete,
   onPay,
+  onDeleteTx,
+  onEditTx,
 }: {
   card: ICreditCard;
   transactions: ITransaction[];
   onDelete: () => void;
   onPay: (amount: number) => void;
+  onDeleteTx: (txId: string) => void;
+  onEditTx: (txId: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const {
@@ -658,12 +664,30 @@ function CardBillView({
                     {entry.date.toLocaleDateString("pt-BR")}
                   </p>
                 </div>
-                <p
-                  className="text-sm font-semibold"
-                  style={{ color: "var(--red)" }}
-                >
-                  -{fmt(entry.amount)}
-                </p>
+                <div className="flex items-center gap-1.5">
+                  <p
+                    className="text-sm font-semibold"
+                    style={{ color: "var(--red)" }}
+                  >
+                    -{fmt(entry.amount)}
+                  </p>
+                  <button
+                    onClick={() => onEditTx(entry.txId)}
+                    className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+                    style={{ background: "var(--bg-overlay)" }}
+                    title="Editar"
+                  >
+                    <FiEdit2 className="h-3 w-3" style={{ color: "var(--text-muted)" }} />
+                  </button>
+                  <button
+                    onClick={() => onDeleteTx(entry.txId)}
+                    className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+                    style={{ background: "var(--red-dim)" }}
+                    title="Apagar"
+                  >
+                    <FiTrash2 className="h-3 w-3" style={{ color: "var(--red)" }} />
+                  </button>
+                </div>
               </div>
             ))
           )}
@@ -1070,9 +1094,13 @@ function shiftPeriod(
 function InvoiceHistory({
   card,
   transactions,
+  onDeleteTx,
+  onEditTx,
 }: {
   card: ICreditCard;
   transactions: ITransaction[];
+  onDeleteTx: (txId: string) => void;
+  onEditTx: (txId: string) => void;
 }) {
   const [offset, setOffset] = useState(0);
   const { closed } = getBillingPeriods(card.closingDay, card.dueDay);
@@ -1287,15 +1315,181 @@ function InvoiceHistory({
                   {entry.date.toLocaleDateString("pt-BR")}
                 </p>
               </div>
-              <p
-                className="text-sm font-semibold"
-                style={{ color: "var(--red)" }}
-              >
-                -{fmt(entry.amount)}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <p
+                  className="text-sm font-semibold"
+                  style={{ color: "var(--red)" }}
+                >
+                  -{fmt(entry.amount)}
+                </p>
+                <button
+                  onClick={() => onEditTx(entry.txId)}
+                  className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+                  style={{ background: "var(--bg-overlay)" }}
+                  title="Editar"
+                >
+                  <FiEdit2 className="h-3 w-3" style={{ color: "var(--text-muted)" }} />
+                </button>
+                <button
+                  onClick={() => onDeleteTx(entry.txId)}
+                  className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+                  style={{ background: "var(--red-dim)" }}
+                  title="Apagar"
+                >
+                  <FiTrash2 className="h-3 w-3" style={{ color: "var(--red)" }} />
+                </button>
+              </div>
             </div>
           ))
         )}
+      </div>
+    </div>
+  );
+}
+
+// ── Modal editar transação ────────────────────────────────────────────────────
+function EditTransactionModal({
+  txId,
+  transactions,
+  categories,
+  onClose,
+}: {
+  txId: string;
+  transactions: ITransaction[];
+  categories: ICategory[];
+  onClose: () => void;
+}) {
+  const { editTransaction } = useUser();
+  const tx = transactions.find((t) => t.id === txId);
+
+  const isInstallment = tx?.kind === TransactionKind.INSTALLMENT;
+  const installmentsCount = tx?.recurrence?.installmentsCount ?? 1;
+  const perInstallmentAmount = tx
+    ? tx.paymentHistory[0]?.amount ?? tx.amount / installmentsCount
+    : 0;
+  const initialAmount = isInstallment
+    ? String(perInstallmentAmount)
+    : String(tx?.amount ?? "");
+
+  const [description, setDescription] = useState(tx?.description ?? "");
+  const [categoryId, setCategoryId] = useState(tx?.categoryId ?? "");
+  const [amount, setAmount] = useState(initialAmount);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!tx) return null;
+
+  const handleSubmit = async () => {
+    setError(null);
+    const parsed = parseFloat(amount.replace(",", ".").replace(/[^\d.]/g, ""));
+    if (isNaN(parsed) || parsed <= 0) {
+      setError("Informe um valor válido.");
+      return;
+    }
+    const payloadAmount = isInstallment ? parsed * installmentsCount : parsed;
+    setLoading(true);
+    try {
+      await editTransaction(txId, {
+        description: description.trim() || tx.description,
+        categoryId,
+        amount: payloadAmount,
+      });
+      onClose();
+    } catch (e: any) {
+      setError(e?.message ?? "Erro ao editar transação.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.6)" }}
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4"
+        style={{
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <p className="font-semibold" style={{ color: "var(--text-primary)" }}>
+            Editar transação
+          </p>
+          <button onClick={onClose}>
+            <FiX className="h-4 w-4" style={{ color: "var(--text-muted)" }} />
+          </button>
+        </div>
+
+        {isInstallment && (
+          <p
+            className="text-xs px-3 py-2 rounded-lg"
+            style={{ background: "var(--bg-overlay)", color: "var(--text-muted)" }}
+          >
+            Parcelamento {installmentsCount}x · Alterar o valor atualiza todas as parcelas não pagas.
+          </p>
+        )}
+
+        <div className="flex flex-col gap-3">
+          <div>
+            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+              Descrição
+            </label>
+            <input
+              className="input w-full"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+              {isInstallment ? `Valor por parcela (R$)` : "Valor (R$)"}
+            </label>
+            <input
+              className="input w-full"
+              placeholder="0,00"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+              Categoria
+            </label>
+            <select
+              className="input w-full"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+            >
+              <option value="">Sem categoria</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {error && (
+          <p className="text-xs" style={{ color: "var(--red)" }}>
+            {error}
+          </p>
+        )}
+
+        <button
+          onClick={handleSubmit}
+          disabled={loading}
+          className="button button-primary w-full"
+        >
+          {loading ? "Salvando..." : "Salvar alterações"}
+        </button>
       </div>
     </div>
   );
@@ -1476,7 +1670,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
 
 // ── Página ────────────────────────────────────────────────────────────────────
 export default function CreditCardsPage() {
-  const { creditCards, allTransactions, deleteCreditCard, categories } =
+  const { creditCards, allTransactions, deleteCreditCard, categories, removeTransaction } =
     useUser();
   const transactions = allTransactions ?? [];
   const [showForm, setShowForm] = useState(false);
@@ -1484,6 +1678,7 @@ export default function CreditCardsPage() {
     card: ICreditCard;
     amount: number;
   } | null>(null);
+  const [editingTxId, setEditingTxId] = useState<string | null>(null);
 
   const handleDelete = async (cardId: string, cardName: string) => {
     if (
@@ -1493,6 +1688,16 @@ export default function CreditCardsPage() {
     )
       return;
     await deleteCreditCard(cardId);
+  };
+
+  const handleDeleteTx = async (txId: string) => {
+    const tx = transactions.find((t) => t.id === txId);
+    const isInstallment = tx?.kind === TransactionKind.INSTALLMENT;
+    const msg = isInstallment
+      ? `Apagar este parcelamento? Todas as ${tx?.recurrence?.installmentsCount ?? ""}x parcelas serão removidas.`
+      : `Apagar esta transação? Esta ação não pode ser desfeita.`;
+    if (!confirm(msg)) return;
+    await removeTransaction(txId, TransactionRemovalScope.ALL);
   };
 
   const canAdd = (creditCards?.length ?? 0) < 2;
@@ -1580,8 +1785,15 @@ export default function CreditCardsPage() {
                     transactions={transactions}
                     onDelete={() => handleDelete(card.id, card.name)}
                     onPay={(amount) => setPaying({ card, amount })}
+                    onDeleteTx={handleDeleteTx}
+                    onEditTx={(txId) => setEditingTxId(txId)}
                   />
-                  <InvoiceHistory card={card} transactions={transactions} />
+                  <InvoiceHistory
+                    card={card}
+                    transactions={transactions}
+                    onDeleteTx={handleDeleteTx}
+                    onEditTx={(txId) => setEditingTxId(txId)}
+                  />
                   {hasInstallments && (
                     <CardCategoryChart
                       card={card}
@@ -1615,6 +1827,15 @@ export default function CreditCardsPage() {
           card={paying.card}
           invoiceAmount={paying.amount}
           onClose={() => setPaying(null)}
+        />
+      )}
+
+      {editingTxId && (
+        <EditTransactionModal
+          txId={editingTxId}
+          transactions={transactions}
+          categories={categories ?? []}
+          onClose={() => setEditingTxId(null)}
         />
       )}
     </div>

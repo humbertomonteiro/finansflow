@@ -58,6 +58,12 @@ export const TransactionItemList = ({
   const isInstallment = transaction.kind === TransactionKind.INSTALLMENT;
   const displayAmount = payment?.amount ?? transaction.amount;
 
+  // Extrai o ano/mês da dueDate da transação (já é a data da ocorrência específica
+  // após processamento pelo FilteredTransactionsListUsecase ou getTransactionsUpToToday).
+  const txDueDate = new Date(transaction.dueDate);
+  const txYear = txDueDate.getFullYear();
+  const txMonth = txDueDate.getMonth() + 1;
+
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const dueDate = new Date(transaction.dueDate);
@@ -92,7 +98,7 @@ export const TransactionItemList = ({
     // Se já está pago, desfaz diretamente (sem seletor)
     if (payment?.isPaid) {
       setIsPaying(true);
-      payTransaction(transaction.id).finally(() => setIsPaying(false));
+      payTransaction(transaction.id, undefined, txYear, txMonth).finally(() => setIsPaying(false));
       return;
     }
     // Se há mais de uma conta, abre o seletor
@@ -101,7 +107,7 @@ export const TransactionItemList = ({
       setShowAccountPicker(true);
     } else {
       setIsPaying(true);
-      payTransaction(transaction.id).finally(() => setIsPaying(false));
+      payTransaction(transaction.id, undefined, txYear, txMonth).finally(() => setIsPaying(false));
     }
   };
 
@@ -111,7 +117,9 @@ export const TransactionItemList = ({
     try {
       await payTransaction(
         transaction.id,
-        pickerAccountId || transaction.accountId
+        pickerAccountId || transaction.accountId,
+        txYear,
+        txMonth
       );
     } finally {
       setIsPaying(false);
@@ -154,7 +162,7 @@ export const TransactionItemList = ({
     ) {
       setIsPaying(true);
       try {
-        await payTransaction(transaction.id);
+        await payTransaction(transaction.id, undefined, txYear, txMonth);
       } finally {
         setIsPaying(false);
       }

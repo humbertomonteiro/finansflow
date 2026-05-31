@@ -19,9 +19,9 @@ export class CalculateCategoryExpensesUsecase {
     transactions: ITransaction[],
     categories: ICategory[]
   ): CategoryExpensesSummary {
-    // Agrupa gastos por categoryId
+    // Agrupa gastos por categoryId (exclui compras no cartão de crédito — rastreadas na página de cartões)
     const expensesByCategory = transactions
-      .filter((transaction) => transaction.type === TransactionTypes.WITHDRAW && !!transaction.categoryId)
+      .filter((transaction) => transaction.type === TransactionTypes.WITHDRAW && !!transaction.categoryId && !transaction.creditCardId)
       .reduce((acc, transaction) => {
         const categoryId = transaction.categoryId || "uncategorized";
         const amount = transaction.paymentHistory[0]?.amount ?? transaction.amount;

@@ -32,7 +32,7 @@ function getDueLabel(days: number): string {
 // ── Item individual de notificação ─────────────────────────────
 interface NotifItemProps {
   transaction: ITransaction;
-  onPay: (id: string) => Promise<void>;
+  onPay: (id: string, txYear: number, txMonth: number) => Promise<void>;
   paying: string | null;
 }
 
@@ -41,6 +41,11 @@ function NotifItem({ transaction, onPay, paying }: NotifItemProps) {
   const pendingPayment = transaction.paymentHistory.find((p) => !p.isPaid);
   const dueDate = pendingPayment?.dueDate ?? transaction.dueDate;
   const amount = pendingPayment?.amount ?? transaction.amount;
+
+  // Usa a dueDate da transação (já é a ocorrência específica após processamento pelo filtro)
+  const txDueDate = new Date(transaction.dueDate);
+  const txYear = txDueDate.getFullYear();
+  const txMonth = txDueDate.getMonth() + 1;
 
   const days = daysFromToday(dueDate);
   const isOverdue = days < 0;
@@ -102,7 +107,7 @@ function NotifItem({ transaction, onPay, paying }: NotifItemProps) {
 
       {/* Botão pagar */}
       <button
-        onClick={() => onPay(transaction.id)}
+        onClick={() => onPay(transaction.id, txYear, txMonth)}
         disabled={isPaying}
         title={
           transaction.type === "deposit"
@@ -235,10 +240,10 @@ export function NotificationPanel() {
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
-  const handlePay = async (id: string) => {
+  const handlePay = async (id: string, txYear: number, txMonth: number) => {
     setPaying(id);
     try {
-      await payTransaction(id);
+      await payTransaction(id, undefined, txYear, txMonth);
     } finally {
       setPaying(null);
     }

@@ -215,7 +215,10 @@ export const TransactionList = ({
     setResolveResult(null);
 
     const results = await Promise.allSettled(
-      toResolve.map((tx) => payTransaction(tx.id))
+      toResolve.map((tx) => {
+        const d = new Date(tx.dueDate);
+        return payTransaction(tx.id, undefined, d.getFullYear(), d.getMonth() + 1);
+      })
     );
 
     const success = results.filter((r) => r.status === "fulfilled").length;
