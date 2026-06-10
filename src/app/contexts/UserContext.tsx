@@ -389,7 +389,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           !t.creditCardId &&
           t.accountId &&
           t.paymentHistory?.[0]?.isPaid === true &&
-          new Date(t.dueDate) >= start
+          new Date(t.dueDate) >= end
       );
       if (invoicePaid) continue;
 

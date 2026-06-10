@@ -277,7 +277,7 @@ function CardBillView({
         !t.creditCardId &&
         t.accountId &&
         t.paymentHistory?.[0]?.isPaid === true &&
-        new Date(t.dueDate) >= start
+        new Date(t.dueDate) >= end
     );
     const invoicePaid = !!paidEntry;
 
@@ -299,7 +299,7 @@ function CardBillView({
         t.paymentHistory.forEach((p) => {
           const d = new Date(p.dueDate);
           if (d >= start && d < end && !invoicePaid) sum += p.amount;
-          if (d >= open.start && d < open.end) sum += p.amount;
+          if (d >= open.start && d < open.end && !p.isPaid) sum += p.amount;
         });
       }
     }
@@ -1155,7 +1155,7 @@ function InvoiceHistory({
         !t.creditCardId &&
         t.accountId &&
         t.paymentHistory?.[0]?.isPaid === true &&
-        new Date(t.dueDate) >= period.start &&
+        new Date(t.dueDate) >= period.end &&
         new Date(t.dueDate) < tolerance
     );
     return {

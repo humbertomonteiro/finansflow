@@ -162,7 +162,7 @@ function CardMini({
           !t.creditCardId &&
           t.accountId &&
           t.paymentHistory?.[0]?.isPaid === true &&
-          new Date(t.dueDate) >= closed.start
+          new Date(t.dueDate) >= closed.end
       );
       const invoicePaid = !!paidEntry;
 
@@ -194,7 +194,7 @@ function CardMini({
             }
             if (d >= open.start && d < open.end) {
               openBill += p.amount;
-              committed += p.amount;
+              if (!p.isPaid) committed += p.amount;
             }
           });
         }
@@ -221,11 +221,10 @@ function CardMini({
       ? "var(--yellow)"
       : "var(--green)";
 
-  const nextDueDate = new Date(
-    open.end.getFullYear(),
-    open.end.getMonth(),
-    card.dueDay
-  );
+  const nextDueDate =
+    card.dueDay >= card.closingDay
+      ? new Date(open.end.getFullYear(), open.end.getMonth(), card.dueDay)
+      : new Date(open.end.getFullYear(), open.end.getMonth() + 1, card.dueDay);
 
   return (
     <div
