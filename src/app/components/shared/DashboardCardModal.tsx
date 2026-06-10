@@ -226,11 +226,14 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
         <div>
           <p
             className="text-xs mb-1"
-            style={{ color: "rgba(199,210,254,0.6)" }}
+            style={{ color: "var(--text-secondary)" }}
           >
             Total consolidado
           </p>
-          <p className="money text-2xl font-semibold" style={{ color: "#fff" }}>
+          <p
+            className="money text-2xl font-semibold"
+            style={{ color: "var(--text-primary)" }}
+          >
             {fmt(currentBalance)}
           </p>
         </div>
@@ -263,7 +266,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
               <div className="relative">
                 <span
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-sm"
-                  style={{ color: "var(--text-muted)" }}
+                  style={{ color: "var(--text-secondary)" }}
                 >
                   R$
                 </span>
@@ -318,7 +321,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
                 </p>
                 <p
                   className="money text-xs mt-0.5"
-                  style={{ color: "var(--text-muted)" }}
+                  style={{ color: "var(--text-secondary)" }}
                 >
                   {fmt(acc.balance)}
                 </p>
