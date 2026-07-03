@@ -8,7 +8,7 @@ import { Title } from "@/app/components/shared/Title";
 import { CategoryExpensesSummary } from "@/app/components/shared/CategoryExpensesSummary";
 import { CategoryExpensesChart } from "@/app/components/shared/CategoryExpensesChart";
 import { LineChart } from "@/app/components/shared/LineChart";
-import { AnnualProjectionSection } from "@/app/components/shared/AnnualProjectionSection";
+import { InvestmentTrackerSection } from "@/app/components/shared/InvestmentTrackerSection";
 
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -218,8 +218,8 @@ export default function Performance() {
         </div>
       )}
 
-      {/* Projeção anual & simulador de rendimento */}
-      <AnnualProjectionSection />
+      {/* Acompanhamento de investimentos */}
+      <InvestmentTrackerSection />
 
       {/* Gráfico histórico */}
       {monthlyMetrics && monthlyMetrics.labels.length > 0 && (

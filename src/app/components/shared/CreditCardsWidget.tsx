@@ -362,6 +362,45 @@ function CardMini({
   );
 }
 
+// ── Esqueleto de carregamento ─────────────────────────────────────────────────
+function CardMiniSkeleton() {
+  return (
+    <div
+      className="rounded-xl overflow-hidden"
+      style={{
+        background: "var(--bg-surface)",
+        border: "1px solid var(--border-subtle)",
+        borderLeft: "3px solid var(--border-subtle)",
+        boxShadow: "var(--shadow-card)",
+      }}
+    >
+      <div
+        className="flex items-center justify-between px-3 py-2.5"
+        style={{ borderBottom: "1px solid var(--border-subtle)" }}
+      >
+        <div className="skeleton h-3.5 w-28 rounded-md" />
+        <div className="skeleton h-3 w-16 rounded-md" />
+      </div>
+      <div className="px-3 py-2.5 flex flex-col gap-2.5">
+        <div>
+          <div className="flex items-baseline justify-between mb-1.5">
+            <div className="skeleton h-4 w-24 rounded-md" />
+            <div className="skeleton h-3 w-16 rounded-md" />
+          </div>
+          <div className="skeleton h-1.5 w-full rounded-full" />
+        </div>
+        <div
+          className="flex flex-col gap-1.5 pt-2"
+          style={{ borderTop: "1px solid var(--border-subtle)" }}
+        >
+          <div className="skeleton h-3 w-3/4 rounded-md" />
+          <div className="skeleton h-3 w-1/2 rounded-md" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Widget público ─────────────────────────────────────────────────────────────
 export function CreditCardsWidget() {
   const { creditCards, allTransactions } = useUser();
@@ -370,7 +409,25 @@ export function CreditCardsWidget() {
     amount: number;
   } | null>(null);
 
-  if (!creditCards || creditCards.length === 0) return null;
+  if (creditCards === null) {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <p
+            className="text-xs font-semibold uppercase tracking-wider"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Cartões de crédito
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <CardMiniSkeleton />
+        </div>
+      </div>
+    );
+  }
+
+  if (creditCards.length === 0) return null;
 
   const transactions = allTransactions ?? [];
 

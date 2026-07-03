@@ -174,11 +174,189 @@ function PayInvoiceModal({
   );
 }
 
+// ── Modal editar cartão ───────────────────────────────────────────────────────
+function EditCardModal({
+  card,
+  onClose,
+}: {
+  card: ICreditCard;
+  onClose: () => void;
+}) {
+  const { updateCreditCard } = useUser();
+  const [name, setName] = useState(card.name);
+  const [limit, setLimit] = useState(String(card.creditLimit));
+  const [closingDay, setClosingDay] = useState(String(card.closingDay));
+  const [dueDay, setDueDay] = useState(String(card.dueDay));
+  const [color, setColor] = useState(card.color);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async () => {
+    setError(null);
+    if (!name.trim() || name.trim().length < 3) {
+      setError("Nome deve ter ao menos 3 caracteres.");
+      return;
+    }
+    const lim = Number(limit.replace(",", ".").replace(/[^\d.]/g, ""));
+    if (isNaN(lim) || lim <= 0) {
+      setError("Informe um limite válido maior que zero.");
+      return;
+    }
+    const cd = Number(closingDay);
+    if (!cd || cd < 1 || cd > 28) {
+      setError("Dia de fechamento deve ser entre 1 e 28.");
+      return;
+    }
+    const dd = Number(dueDay);
+    if (!dd || dd < 1 || dd > 28) {
+      setError("Dia de vencimento deve ser entre 1 e 28.");
+      return;
+    }
+    setLoading(true);
+    try {
+      await updateCreditCard(card.id, {
+        name: name.trim(),
+        creditLimit: lim,
+        closingDay: cd,
+        dueDay: dd,
+        color,
+      });
+      onClose();
+    } catch (e: any) {
+      setError(e?.message ?? "Erro ao editar cartão.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.6)" }}
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4"
+        style={{
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <p className="font-semibold" style={{ color: "var(--text-primary)" }}>
+            Editar cartão
+          </p>
+          <button onClick={onClose}>
+            <FiX className="h-4 w-4" style={{ color: "var(--text-muted)" }} />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2">
+            <label
+              className="text-xs mb-1 block"
+              style={{ color: "var(--text-muted)" }}
+            >
+              Nome
+            </label>
+            <input
+              className="input w-full"
+              placeholder="Ex: Nubank, Itaú..."
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div>
+            <label
+              className="text-xs mb-1 block"
+              style={{ color: "var(--text-muted)" }}
+            >
+              Limite (R$)
+            </label>
+            <input
+              className="input w-full"
+              placeholder="5000"
+              value={limit}
+              onChange={(e) => setLimit(e.target.value)}
+            />
+          </div>
+          <div>
+            <label
+              className="text-xs mb-1 block"
+              style={{ color: "var(--text-muted)" }}
+            >
+              Cor
+            </label>
+            <div className="flex gap-2 flex-wrap">
+              {CARD_COLORS.map((c) => (
+                <button
+                  key={c.hex}
+                  onClick={() => setColor(c.hex)}
+                  className="w-6 h-6 rounded-full border-2 transition-all"
+                  style={{
+                    background: c.hex,
+                    borderColor: color === c.hex ? "white" : "transparent",
+                  }}
+                  title={c.label}
+                />
+              ))}
+            </div>
+          </div>
+          <div>
+            <label
+              className="text-xs mb-1 block"
+              style={{ color: "var(--text-muted)" }}
+            >
+              Dia fechamento
+            </label>
+            <input
+              className="input w-full"
+              placeholder="1–28"
+              value={closingDay}
+              onChange={(e) => setClosingDay(e.target.value)}
+            />
+          </div>
+          <div>
+            <label
+              className="text-xs mb-1 block"
+              style={{ color: "var(--text-muted)" }}
+            >
+              Dia vencimento
+            </label>
+            <input
+              className="input w-full"
+              placeholder="1–28"
+              value={dueDay}
+              onChange={(e) => setDueDay(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {error && (
+          <p className="text-xs" style={{ color: "var(--red)" }}>
+            {error}
+          </p>
+        )}
+
+        <button
+          onClick={handleSubmit}
+          disabled={loading}
+          className="button button-primary w-full"
+        >
+          {loading ? "Salvando..." : "Salvar alterações"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ── Fatura do cartão ──────────────────────────────────────────────────────────
 function CardBillView({
   card,
   transactions,
   onDelete,
+  onEdit,
   onPay,
   onDeleteTx,
   onEditTx,
@@ -186,6 +364,7 @@ function CardBillView({
   card: ICreditCard;
   transactions: ITransaction[];
   onDelete: () => void;
+  onEdit: () => void;
   onPay: (amount: number) => void;
   onDeleteTx: (txId: string) => void;
   onEditTx: (txId: string) => void;
@@ -390,6 +569,20 @@ function CardBillView({
                 de {fmt(card.creditLimit)}
               </p>
             </div>
+            <button
+              onClick={onEdit}
+              className="w-8 h-8 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
+              style={{
+                background: "var(--bg-overlay)",
+                border: "1px solid transparent",
+              }}
+              title="Editar cartão"
+            >
+              <FiEdit2
+                className="h-3.5 w-3.5"
+                style={{ color: "var(--text-muted)" }}
+              />
+            </button>
             <button
               onClick={onDelete}
               className="w-8 h-8 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
@@ -1679,6 +1872,7 @@ export default function CreditCardsPage() {
     amount: number;
   } | null>(null);
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
+  const [editingCard, setEditingCard] = useState<ICreditCard | null>(null);
 
   const handleDelete = async (cardId: string, cardName: string) => {
     if (
@@ -1784,6 +1978,7 @@ export default function CreditCardsPage() {
                     card={card}
                     transactions={transactions}
                     onDelete={() => handleDelete(card.id, card.name)}
+                    onEdit={() => setEditingCard(card)}
                     onPay={(amount) => setPaying({ card, amount })}
                     onDeleteTx={handleDeleteTx}
                     onEditTx={(txId) => setEditingTxId(txId)}
@@ -1836,6 +2031,13 @@ export default function CreditCardsPage() {
           transactions={transactions}
           categories={categories ?? []}
           onClose={() => setEditingTxId(null)}
+        />
+      )}
+
+      {editingCard && (
+        <EditCardModal
+          card={editingCard}
+          onClose={() => setEditingCard(null)}
         />
       )}
     </div>

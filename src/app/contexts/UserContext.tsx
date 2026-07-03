@@ -8,6 +8,7 @@ import { ICategory } from "@/domain/interfaces/category/ICategory";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { IGoal } from "@/domain/interfaces/goal/IGoal";
 import { ICreditCard } from "@/domain/interfaces/creditcard/ICreditCard";
+import { IInvestment } from "@/domain/interfaces/investment/IInvestment";
 
 import { auth } from "@/infra/services/firebaseConfig";
 import { onAuthStateChanged } from "firebase/auth";
@@ -44,6 +45,10 @@ import { CreateCreditCardController } from "@/controllers/creditcard/CreateCredi
 import { UpdateCreditCardController } from "@/controllers/creditcard/UpdateCreditCardController";
 import { DeleteCreditCardController } from "@/controllers/creditcard/DeleteCreditCardController";
 import { ListTransactionsByCreditCardController } from "@/controllers/creditcard/ListTransactionsByCreditCardController";
+import { ListInvestmentsByUserController } from "@/controllers/investment/ListInvestmentsByUserController";
+import { CreateInvestmentController } from "@/controllers/investment/CreateInvestmentController";
+import { UpdateInvestmentController } from "@/controllers/investment/UpdateInvestmentController";
+import { DeleteInvestmentController } from "@/controllers/investment/DeleteInvestmentController";
 
 import { FilteredTransactionsListUsecase } from "@/domain/usecases/transaction/FilteredTransactionsListUsecase";
 import { MetricsUsecase } from "@/domain/usecases/account/MetricsUsecase";
@@ -118,6 +123,10 @@ interface UserContextType {
   deleteCreditCard: (cardId: string) => Promise<void>;
   refreshCreditCards: () => Promise<void>;
   ccInvoiceAlerts: CcInvoiceAlert[];
+  investments: IInvestment[] | null;
+  addInvestment: (transactionId: string, assetName: string, interestRate: number) => Promise<void>;
+  updateInvestment: (investmentId: string, props: { assetName?: string; interestRate?: number }) => Promise<void>;
+  deleteInvestment: (investmentId: string) => Promise<void>;
 }
 
 export const UserContext = createContext<UserContextType>({
@@ -164,6 +173,10 @@ export const UserContext = createContext<UserContextType>({
   deleteCreditCard: async () => {},
   refreshCreditCards: async () => {},
   ccInvoiceAlerts: [],
+  investments: null,
+  addInvestment: async () => {},
+  updateInvestment: async () => {},
+  deleteInvestment: async () => {},
 });
 
 type FiltersTransactios = "all" | "paid" | "unpaid" | "nearby" | "overdue";
@@ -201,6 +214,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [dataCategoryExpenses, setDataCategoryExpenses] =
     useState<CategoryExpensesSummary | null>(null);
   const [goals, setGoals] = useState<IGoal[] | null>(null);
+  const [investments, setInvestments] = useState<IInvestment[] | null>(null);
   const [creditCards, setCreditCards] = useState<ICreditCard[] | null>(null);
   const [ccInvoiceAlerts, setCcInvoiceAlerts] = useState<CcInvoiceAlert[]>([]);
   const [loading, setLoading] = useState(false);
@@ -263,6 +277,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       fetchAccounts();
       fetchCategories();
       fetchGoals();
+      fetchInvestments();
       fetchCreditCards();
     }
   }, [user]);
@@ -581,6 +596,49 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     setGoals((prev) => (prev ? prev.filter((g) => g.id !== goalId) : []));
   };
 
+  const fetchInvestments = async () => {
+    if (user) {
+      try {
+        const data = await ListInvestmentsByUserController(user.id);
+        setInvestments(data);
+      } catch (error) {
+        console.error("Error fetching investments:", error);
+      }
+    }
+  };
+
+  const addInvestment = async (
+    transactionId: string,
+    assetName: string,
+    interestRate: number
+  ) => {
+    if (!user) throw new Error("Nenhum usuário logado");
+    const newInvestment = await CreateInvestmentController(
+      user.id,
+      transactionId,
+      assetName,
+      interestRate
+    );
+    setInvestments((prev) => (prev ? [...prev, newInvestment] : [newInvestment]));
+  };
+
+  const updateInvestment = async (
+    investmentId: string,
+    props: { assetName?: string; interestRate?: number }
+  ) => {
+    const updated = await UpdateInvestmentController(investmentId, props);
+    setInvestments((prev) =>
+      prev ? prev.map((i) => (i.id === investmentId ? updated : i)) : [updated]
+    );
+  };
+
+  const deleteInvestment = async (investmentId: string) => {
+    await DeleteInvestmentController(investmentId);
+    setInvestments((prev) =>
+      prev ? prev.filter((i) => i.id !== investmentId) : []
+    );
+  };
+
   const fetchTransactions = async () => {
     if (allTransactions) {
       const transactions = await filteredTransactionsListUsecase.execute(
@@ -840,6 +898,23 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       } else {
         setCurrentBalance(balanceUpdate);
       }
+
+      if (scope === TransactionRemovalScope.ALL) {
+        const linkedInvestment = investments?.find(
+          (i) => i.transactionId === transactionId
+        );
+        if (linkedInvestment) {
+          try {
+            await DeleteInvestmentController(linkedInvestment.id);
+            setInvestments((prev) =>
+              prev ? prev.filter((i) => i.id !== linkedInvestment.id) : []
+            );
+          } catch (e) {
+            console.error("Failed to clean up orphaned investment metadata:", e);
+          }
+        }
+      }
+
       return message;
     } catch (error) {
       console.error("Failed to remove transaction:", error);
@@ -929,6 +1004,10 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         deleteCreditCard,
         refreshCreditCards,
         ccInvoiceAlerts,
+        investments,
+        addInvestment,
+        updateInvestment,
+        deleteInvestment,
       }}
     >
       {children}
