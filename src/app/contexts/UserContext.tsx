@@ -31,7 +31,10 @@ import { listAccountByUserController } from "@/controllers/account/ListAccountBy
 import { listCategoryController } from "@/controllers/category/ListCategoryController";
 import { payerTransactionController } from "@/controllers/transaction/PayerTransactionController";
 import { ListAllTransactionsController } from "@/controllers/transaction/ListAllTransactionsController";
-import { editTransactionController, EditScope } from "@/controllers/transaction/EditTransactionController";
+import {
+  editTransactionController,
+  EditScope,
+} from "@/controllers/transaction/EditTransactionController";
 import { RemoveTransactionController } from "@/controllers/transaction/RemoveTransactionController";
 import { logoutController } from "@/controllers/user/LogoutController";
 import { UpdateUserController } from "@/controllers/user/UpdateUserController";
@@ -52,6 +55,7 @@ import { DeleteInvestmentController } from "@/controllers/investment/DeleteInves
 
 import { FilteredTransactionsListUsecase } from "@/domain/usecases/transaction/FilteredTransactionsListUsecase";
 import { MetricsUsecase } from "@/domain/usecases/account/MetricsUsecase";
+import { ProjectedBalanceUsecase } from "@/domain/usecases/account/ProjectedBalancedUsecase";
 import {
   CategoryExpensesSummary,
   CalculateCategoryExpensesUsecase,
@@ -92,7 +96,12 @@ interface UserContextType {
   year: number;
   setMonth: (month: number) => void;
   setYear: (year: number) => void;
-  payTransaction: (transactionId: string, paidAccountId?: string, overrideYear?: number, overrideMonth?: number) => Promise<void>;
+  payTransaction: (
+    transactionId: string,
+    paidAccountId?: string,
+    overrideYear?: number,
+    overrideMonth?: number
+  ) => Promise<void>;
   editTransaction: (
     transactionId: string,
     newTransaction: Partial<ITransaction>
@@ -118,14 +127,30 @@ interface UserContextType {
   updateGoal: (goalId: string, monthlyLimit: number) => Promise<void>;
   deleteGoal: (goalId: string) => Promise<void>;
   creditCards: ICreditCard[] | null;
-  addCreditCard: (props: { name: string; creditLimit: number; closingDay: number; dueDay: number; color: string }) => Promise<void>;
-  updateCreditCard: (cardId: string, props: Partial<Omit<ICreditCard, "id" | "userId">>) => Promise<void>;
+  addCreditCard: (props: {
+    name: string;
+    creditLimit: number;
+    closingDay: number;
+    dueDay: number;
+    color: string;
+  }) => Promise<void>;
+  updateCreditCard: (
+    cardId: string,
+    props: Partial<Omit<ICreditCard, "id" | "userId">>
+  ) => Promise<void>;
   deleteCreditCard: (cardId: string) => Promise<void>;
   refreshCreditCards: () => Promise<void>;
   ccInvoiceAlerts: CcInvoiceAlert[];
   investments: IInvestment[] | null;
-  addInvestment: (transactionId: string, assetName: string, interestRate: number) => Promise<void>;
-  updateInvestment: (investmentId: string, props: { assetName?: string; interestRate?: number }) => Promise<void>;
+  addInvestment: (
+    transactionId: string,
+    assetName: string,
+    interestRate: number
+  ) => Promise<void>;
+  updateInvestment: (
+    investmentId: string,
+    props: { assetName?: string; interestRate?: number }
+  ) => Promise<void>;
   deleteInvestment: (investmentId: string) => Promise<void>;
 }
 
@@ -206,6 +231,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [filterTransactions, setFilterTransactions] =
     useState<FiltersTransactios>("all");
   const [metrics, setMetrics] = useState<MetricsType | null>(null);
+  const projectedBalanceUsecase = new ProjectedBalanceUsecase();
   const [currentBalance, setCurrentBalance] = useState(0);
   const [projectedBalance, setProjectedBalance] = useState<number>(0);
   const [monthlyMetrics, setMonthlyMetrics] = useState<AnnualMetrics | null>(
@@ -308,80 +334,125 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
   // Saldo projetado = saldo atual + todos os payments não pagos com vencimento ≤ mês navegado.
   // Responde à navegação de mês: navegar para o futuro acumula os próximos pendentes.
+  // useEffect(() => {
+  //   if (!allTransactions) {
+  //     setProjectedBalance(currentBalance);
+  //     return;
+  //   }
+
+  //   const sign = (t: ITransaction) =>
+  //     t.type === TransactionTypes.DEPOSIT ? 1 : -1;
+
+  //   let pending = 0;
+
+  //   for (const t of allTransactions) {
+  //     if (t.type === TransactionTypes.TRANSFER) continue;
+
+  //     if (t.kind === TransactionKind.SIMPLE) {
+  //       for (const p of t.paymentHistory) {
+  //         if (p.isPaid) continue;
+  //         const d = new Date(p.dueDate);
+  //         if (
+  //           d.getFullYear() < year ||
+  //           (d.getFullYear() === year && d.getMonth() + 1 <= month)
+  //         ) {
+  //           pending += sign(t) * p.amount;
+  //         }
+  //       }
+  //     } else if (t.kind === TransactionKind.INSTALLMENT) {
+  //       const excl = t.recurrence?.excludedInstallments ?? [];
+  //       t.paymentHistory.forEach((p, idx) => {
+  //         if (excl.includes(idx + 1)) return;
+  //         if (p.isPaid) return;
+  //         const d = new Date(p.dueDate);
+  //         if (
+  //           d.getFullYear() < year ||
+  //           (d.getFullYear() === year && d.getMonth() + 1 <= month)
+  //         ) {
+  //           pending += sign(t) * p.amount;
+  //         }
+  //       });
+  //     } else if (t.kind === TransactionKind.FIXED) {
+  //       const startDate = new Date(t.dueDate);
+  //       const endDate = t.recurrence?.endDate
+  //         ? new Date(t.recurrence.endDate)
+  //         : null;
+  //       const excl = (t.recurrence?.excludedFixeds ?? []) as Array<{
+  //         year: number;
+  //         month: number;
+  //       }>;
+
+  //       let y = startDate.getFullYear();
+  //       let m = startDate.getMonth() + 1;
+
+  //       while (y < year || (y === year && m <= month)) {
+  //         const occ = new Date(y, m - 1, startDate.getDate());
+  //         if (endDate && occ > endDate) break;
+
+  //         const isExcluded = excl.some((ef) => ef.year === y && ef.month === m);
+  //         if (!isExcluded) {
+  //           const payRecord = t.paymentHistory.find((p) => {
+  //             const d = new Date(p.dueDate);
+  //             return d.getFullYear() === y && d.getMonth() + 1 === m;
+  //           });
+  //           if (!(payRecord?.isPaid ?? false)) {
+  //             pending += sign(t) * (payRecord?.amount ?? t.amount);
+  //           }
+  //         }
+
+  //         m++;
+  //         if (m > 12) {
+  //           m = 1;
+  //           y++;
+  //         }
+  //       }
+  //     }
+  //   }
+
+  //   // setProjectedBalance(currentBalance + pending);
+  //   const dateToday = new Date();
+
+  //   let metricsFutureBalance = metrics?.futureBalance ?? 0;
+  //   let metricsRevenuesPaid = metrics?.revenuesPaid ?? 0;
+  //   let newBalance = metrics?.futureBalance ?? 0;
+
+  //   setProjectedBalance(
+  //     currentBalance + metricsFutureBalance - metricsRevenuesPaid
+  //   );
+  // }, [allTransactions, currentBalance, year, month, metrics]);
   useEffect(() => {
-    if (!allTransactions) {
-      setProjectedBalance(currentBalance);
-      return;
-    }
+    let cancelled = false;
 
-    const sign = (t: ITransaction) =>
-      t.type === TransactionTypes.DEPOSIT ? 1 : -1;
+    (async () => {
+      const result = await projectedBalanceUsecase.execute(
+        allTransactions,
+        currentBalance,
+        year,
+        month
+      );
+      if (!cancelled) setProjectedBalance(result);
+    })();
 
-    let pending = 0;
-
-    for (const t of allTransactions) {
-      if (t.type === TransactionTypes.TRANSFER) continue;
-
-      if (t.kind === TransactionKind.SIMPLE) {
-        for (const p of t.paymentHistory) {
-          if (p.isPaid) continue;
-          const d = new Date(p.dueDate);
-          if (d.getFullYear() < year || (d.getFullYear() === year && d.getMonth() + 1 <= month)) {
-            pending += sign(t) * p.amount;
-          }
-        }
-      } else if (t.kind === TransactionKind.INSTALLMENT) {
-        const excl = t.recurrence?.excludedInstallments ?? [];
-        t.paymentHistory.forEach((p, idx) => {
-          if (excl.includes(idx + 1)) return;
-          if (p.isPaid) return;
-          const d = new Date(p.dueDate);
-          if (d.getFullYear() < year || (d.getFullYear() === year && d.getMonth() + 1 <= month)) {
-            pending += sign(t) * p.amount;
-          }
-        });
-      } else if (t.kind === TransactionKind.FIXED) {
-        const startDate = new Date(t.dueDate);
-        const endDate = t.recurrence?.endDate ? new Date(t.recurrence.endDate) : null;
-        const excl = (t.recurrence?.excludedFixeds ?? []) as Array<{ year: number; month: number }>;
-
-        let y = startDate.getFullYear();
-        let m = startDate.getMonth() + 1;
-
-        while (y < year || (y === year && m <= month)) {
-          const occ = new Date(y, m - 1, startDate.getDate());
-          if (endDate && occ > endDate) break;
-
-          const isExcluded = excl.some((ef) => ef.year === y && ef.month === m);
-          if (!isExcluded) {
-            const payRecord = t.paymentHistory.find((p) => {
-              const d = new Date(p.dueDate);
-              return d.getFullYear() === y && d.getMonth() + 1 === m;
-            });
-            if (!(payRecord?.isPaid ?? false)) {
-              pending += sign(t) * (payRecord?.amount ?? t.amount);
-            }
-          }
-
-          m++;
-          if (m > 12) { m = 1; y++; }
-        }
-      }
-    }
-
-    setProjectedBalance(currentBalance + pending);
+    return () => {
+      cancelled = true;
+    };
   }, [allTransactions, currentBalance, year, month]);
 
   // Alertas de fatura de cartão de crédito (próximas / vencidas)
   useEffect(() => {
-    if (!creditCards || !allTransactions) { setCcInvoiceAlerts([]); return; }
+    if (!creditCards || !allTransactions) {
+      setCcInvoiceAlerts([]);
+      return;
+    }
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const alerts: CcInvoiceAlert[] = [];
 
     for (const card of creditCards) {
-      const { closed: { start, end, dueDate } } = getBillingPeriods(card.closingDay, card.dueDay);
+      const {
+        closed: { start, end, dueDate },
+      } = getBillingPeriods(card.closingDay, card.dueDay);
       let bill = 0;
 
       for (const t of allTransactions) {
@@ -409,12 +480,28 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       if (invoicePaid) continue;
 
       dueDate.setHours(0, 0, 0, 0);
-      const days = Math.round((dueDate.getTime() - today.getTime()) / 86_400_000);
+      const days = Math.round(
+        (dueDate.getTime() - today.getTime()) / 86_400_000
+      );
 
       if (days < 0) {
-        alerts.push({ cardId: card.id, cardName: card.name, cardColor: card.color, dueDate, amount: bill, status: "overdue" });
+        alerts.push({
+          cardId: card.id,
+          cardName: card.name,
+          cardColor: card.color,
+          dueDate,
+          amount: bill,
+          status: "overdue",
+        });
       } else if (days <= 5) {
-        alerts.push({ cardId: card.id, cardName: card.name, cardColor: card.color, dueDate, amount: bill, status: "nearby" });
+        alerts.push({
+          cardId: card.id,
+          cardName: card.name,
+          cardColor: card.color,
+          dueDate,
+          amount: bill,
+          status: "nearby",
+        });
       }
     }
 
@@ -505,7 +592,9 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
         if (creditCards) {
           for (const card of creditCards) {
-            const cardTxs = await ListTransactionsByCreditCardController(card.id);
+            const cardTxs = await ListTransactionsByCreditCardController(
+              card.id
+            );
             for (const tx of cardTxs || []) {
               if (!allTransactionsSet.has(tx.id)) {
                 allTransactionsSet.add(tx.id);
@@ -560,13 +649,22 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     await fetchCreditCards();
   };
 
-  const addCreditCard = async (props: { name: string; creditLimit: number; closingDay: number; dueDay: number; color: string }) => {
+  const addCreditCard = async (props: {
+    name: string;
+    creditLimit: number;
+    closingDay: number;
+    dueDay: number;
+    color: string;
+  }) => {
     if (!user) throw new Error("Nenhum usuário logado");
     const newCard = await CreateCreditCardController(user.id, props);
     setCreditCards((prev) => (prev ? [...prev, newCard] : [newCard]));
   };
 
-  const updateCreditCard = async (cardId: string, props: Partial<Omit<ICreditCard, "id" | "userId">>) => {
+  const updateCreditCard = async (
+    cardId: string,
+    props: Partial<Omit<ICreditCard, "id" | "userId">>
+  ) => {
     const updated = await UpdateCreditCardController(cardId, props);
     setCreditCards((prev) =>
       prev ? prev.map((c) => (c.id === cardId ? updated : c)) : [updated]
@@ -580,7 +678,11 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
   const addGoal = async (categoryId: string, monthlyLimit: number) => {
     if (!user) throw new Error("Nenhum usuário logado");
-    const newGoal = await CreateGoalController(user.id, categoryId, monthlyLimit);
+    const newGoal = await CreateGoalController(
+      user.id,
+      categoryId,
+      monthlyLimit
+    );
     setGoals((prev) => (prev ? [...prev, newGoal] : [newGoal]));
   };
 
@@ -619,7 +721,9 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       assetName,
       interestRate
     );
-    setInvestments((prev) => (prev ? [...prev, newInvestment] : [newInvestment]));
+    setInvestments((prev) =>
+      prev ? [...prev, newInvestment] : [newInvestment]
+    );
   };
 
   const updateInvestment = async (
@@ -698,7 +802,6 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           year
         );
         setMetrics(metrics);
-
       } catch (error) {
         console.error("Error fetching metrics:", error);
       }
@@ -731,7 +834,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     });
   };
 
-  const payTransaction = async (transactionId: string, paidAccountId?: string, overrideYear?: number, overrideMonth?: number) => {
+  const payTransaction = async (
+    transactionId: string,
+    paidAccountId?: string,
+    overrideYear?: number,
+    overrideMonth?: number
+  ) => {
     const effectiveYear = overrideYear ?? year;
     const effectiveMonth = overrideMonth ?? month;
     try {
@@ -822,8 +930,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   ): Promise<string> => {
     setLoading(true);
     try {
-      const { message, balanceUpdate, removeCurrentMonth, needsAccountRefresh } =
-        await RemoveTransactionController(transactionId, scope, year, month);
+      const {
+        message,
+        balanceUpdate,
+        removeCurrentMonth,
+        needsAccountRefresh,
+      } = await RemoveTransactionController(transactionId, scope, year, month);
 
       setAllTransactions((prevTransactions) => {
         if (!prevTransactions) return null;
@@ -910,7 +1022,10 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
               prev ? prev.filter((i) => i.id !== linkedInvestment.id) : []
             );
           } catch (e) {
-            console.error("Failed to clean up orphaned investment metadata:", e);
+            console.error(
+              "Failed to clean up orphaned investment metadata:",
+              e
+            );
           }
         }
       }
@@ -923,7 +1038,6 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       setLoading(false);
     }
   };
-
 
   const addTransaction = async (newTransaction: ITransaction) => {
     setAllTransactions((prevTransactions) => {

@@ -106,9 +106,9 @@ export class FilteredTransactionsListUsecase {
       const installmentNumber = index + 1;
 
       if (excludedInstallments.includes(installmentNumber)) {
-        console.log(
-          `[ProcessInstallmentTransaction] Skipping installment ${installmentNumber} for transaction ${transaction.id} as it is excluded`
-        );
+        // console.log(
+        //   `[ProcessInstallmentTransaction] Skipping installment ${installmentNumber} for transaction ${transaction.id} as it is excluded`
+        // );
         return;
       }
 

@@ -10,6 +10,7 @@ export interface MetricsType {
   futureBalance: number;
   revenuesPaid: number;
   expensesPaid: number;
+  projectedBalance: number;
 }
 
 export class MetricsUsecase {
@@ -28,6 +29,7 @@ export class MetricsUsecase {
         futureBalance: 0,
         revenuesPaid: 0,
         expensesPaid: 0,
+        projectedBalance: 0,
       };
     }
 
@@ -44,6 +46,7 @@ export class MetricsUsecase {
         futureBalance: 0,
         revenuesPaid: 0,
         expensesPaid: 0,
+        projectedBalance: 0,
       };
     }
 
@@ -65,6 +68,7 @@ export class MetricsUsecase {
       futureBalance: 0,
       revenuesPaid: 0,
       expensesPaid: 0,
+      projectedBalance: 0,
     };
 
     for (const transaction of transactions) {
@@ -73,7 +77,9 @@ export class MetricsUsecase {
       if (transaction.creditCardId) continue;
 
       const isDeposit = transaction.type === TransactionTypes.DEPOSIT;
-      const isExpense = transaction.type === TransactionTypes.WITHDRAW && !!transaction.categoryId;
+      const isExpense =
+        transaction.type === TransactionTypes.WITHDRAW &&
+        !!transaction.categoryId;
       if (!isDeposit && !isExpense) continue;
 
       let amount: number;
