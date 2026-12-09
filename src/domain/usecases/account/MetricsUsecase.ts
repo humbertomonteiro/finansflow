@@ -2,6 +2,7 @@ import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { IAccount } from "@/domain/interfaces/account/IAccount";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
+import { CardInvoiceResolver } from "@/utils/cardInvoices";
 
 export interface MetricsType {
   balance: number;
@@ -18,7 +19,8 @@ export class MetricsUsecase {
     transactions: ITransaction[] | null,
     accounts: IAccount[] | null,
     month: number,
-    year: number
+    year: number,
+    cardInvoices?: CardInvoiceResolver
   ): Promise<MetricsType> {
     if (!accounts || accounts.length === 0) {
       console.log("Nenhuma conta fornecida");
@@ -73,40 +75,51 @@ export class MetricsUsecase {
 
     for (const transaction of transactions) {
       if (transaction.type === TransactionTypes.TRANSFER) continue;
-      // Compras no cartão de crédito são rastreadas na página de cartões — não entram nas métricas de conta bancária
-      if (transaction.creditCardId) continue;
+      // "Fatura X" só liquida as compras do cartão — contar as duas coisas duplicaria
+      if (cardInvoices?.isInvoicePayment(transaction)) continue;
 
-      const isDeposit = transaction.type === TransactionTypes.DEPOSIT;
+      const isCard = !!transaction.creditCardId;
+      const isDeposit =
+        transaction.type === TransactionTypes.DEPOSIT && !isCard;
       const isExpense =
         transaction.type === TransactionTypes.WITHDRAW &&
-        !!transaction.categoryId;
+        (!!transaction.categoryId || isCard);
       if (!isDeposit && !isExpense) continue;
 
       let amount: number;
       let isPaid: boolean;
+      let payDate: Date;
 
       if (transaction.kind === TransactionKind.FIXED) {
-        // Para FIXED: busca o entry do mês no paymentHistory.
-        // Se não encontrado e há endDate, a transação não se aplica a este mês (skip).
-        // Se não encontrado e sem endDate, usa transaction.amount (valor base da fixa).
         const pay = transaction.paymentHistory.find((p) => {
           const d = new Date(p.dueDate);
           return d.getFullYear() === year && d.getMonth() + 1 === month;
         });
 
         if (!pay) {
-          if (transaction.recurrence?.endDate) continue; // fora do período
+          if (transaction.recurrence?.endDate) continue;
           amount = transaction.amount;
           isPaid = false;
+          payDate = new Date(
+            year,
+            month - 1,
+            new Date(transaction.dueDate).getDate()
+          );
         } else {
           amount = pay.amount;
           isPaid = pay.isPaid;
+          payDate = new Date(pay.dueDate);
         }
       } else {
-        // SIMPLE e INSTALLMENT: paymentHistory[0] é o entry do mês (já filtrado)
         const pay = transaction.paymentHistory[0];
         amount = pay?.amount ?? transaction.amount;
         isPaid = pay?.isPaid ?? false;
+        payDate = new Date(pay?.dueDate ?? transaction.dueDate);
+      }
+
+      // Compra no cartão conta como "paga" quando a fatura dela foi quitada
+      if (isCard && !isPaid && cardInvoices) {
+        isPaid = cardInvoices.isResolved(transaction.creditCardId!, payDate);
       }
 
       if (isDeposit) {

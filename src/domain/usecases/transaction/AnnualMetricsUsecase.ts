@@ -25,15 +25,27 @@ export class AnnualMetricsUsecase {
     const monthlyExpenses = new Array(12).fill(0);
 
     const monthNames = [
-      "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
-      "Jul", "Ago", "Set", "Out", "Nov", "Dez",
+      "Jan",
+      "Fev",
+      "Mar",
+      "Abr",
+      "Mai",
+      "Jun",
+      "Jul",
+      "Ago",
+      "Set",
+      "Out",
+      "Nov",
+      "Dez",
     ];
 
     for (const transaction of transactions) {
       if (transaction.type === TransactionTypes.TRANSFER) continue;
 
       const isDeposit = transaction.type === TransactionTypes.DEPOSIT;
-      const isExpense = transaction.type === TransactionTypes.WITHDRAW && !!transaction.categoryId;
+      const isExpense =
+        transaction.type === TransactionTypes.WITHDRAW &&
+        (!!transaction.categoryId || !!transaction.creditCardId);
       if (!isDeposit && !isExpense) continue;
 
       if (transaction.kind === TransactionKind.FIXED) {
@@ -44,16 +56,19 @@ export class AnnualMetricsUsecase {
         const end = transaction.recurrence?.endDate
           ? new Date(transaction.recurrence.endDate)
           : null;
-        const excludedFixeds = (transaction.recurrence?.excludedFixeds ?? []) as Array<{
+        const excludedFixeds = (transaction.recurrence?.excludedFixeds ??
+          []) as Array<{
           year: number;
           month: number;
         }>;
 
         for (let m = 1; m <= 12; m++) {
           const occ = new Date(year, m - 1, start.getDate());
-          if (occ < new Date(start.getFullYear(), start.getMonth(), 1)) continue;
+          if (occ < new Date(start.getFullYear(), start.getMonth(), 1))
+            continue;
           if (end && occ > end) continue;
-          if (excludedFixeds.some((ef) => ef.year === year && ef.month === m)) continue;
+          if (excludedFixeds.some((ef) => ef.year === year && ef.month === m))
+            continue;
 
           const pay = transaction.paymentHistory.find((p) => {
             const d = new Date(p.dueDate);

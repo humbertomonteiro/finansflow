@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useEffect, useState } from "react";
+import { createContext, useEffect, useMemo, useState } from "react";
 
 import { IUser } from "@/domain/interfaces/user/IUser";
 import { IAccount } from "@/domain/interfaces/account/IAccount";
@@ -16,6 +16,8 @@ import { onAuthStateChanged } from "firebase/auth";
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { getBillingPeriods } from "@/utils/getBillingPeriod";
+
+import { CardInvoiceResolver } from "@/utils/cardInvoices";
 
 export interface CcInvoiceAlert {
   cardId: string;
@@ -246,7 +248,16 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(false);
   const [isAuthReady, setIsAuthReady] = useState(false);
 
+  const cardInvoices = useMemo(
+    () => new CardInvoiceResolver(creditCards ?? [], allTransactions ?? []),
+    [creditCards, allTransactions]
+  );
+
   const router = useRouter();
+
+  useEffect(() => {
+    if (transactions) fetchMetrics();
+  }, [transactions, accounts, month, year, cardInvoices]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -428,7 +439,8 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         allTransactions,
         currentBalance,
         year,
-        month
+        month,
+        cardInvoices
       );
       if (!cancelled) setProjectedBalance(result);
     })();
@@ -436,7 +448,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     return () => {
       cancelled = true;
     };
-  }, [allTransactions, currentBalance, year, month]);
+  }, [allTransactions, currentBalance, year, month, cardInvoices]);
 
   // Alertas de fatura de cartão de crédito (próximas / vencidas)
   useEffect(() => {
@@ -799,7 +811,8 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           transactions,
           accounts,
           month,
-          year
+          year,
+          cardInvoices
         );
         setMetrics(metrics);
       } catch (error) {

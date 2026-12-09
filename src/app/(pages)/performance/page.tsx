@@ -167,6 +167,28 @@ export default function Performance() {
         </div>
       </div>
 
+      {/* Acompanhamento de investimentos */}
+      <InvestmentTrackerSection />
+
+      {/* Gráfico histórico */}
+      {monthlyMetrics && monthlyMetrics.labels.length > 0 && (
+        <div
+          className="rounded-sm p-4 h-[320px]"
+          style={{
+            background: "var(--bg-surface)",
+            border: "1px solid var(--border-default)",
+            boxShadow: "var(--shadow-card)",
+          }}
+        >
+          <p
+            className="text-xs font-semibold uppercase tracking-wider mb-4"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Histórico mensal
+          </p>
+          <LineChart data={monthlyMetrics} />
+        </div>
+      )}
       {/* ── Gastos por categoria ───────────────────── */}
       {dataCategoryExpenses && dataCategoryExpenses.expenses.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -215,29 +237,6 @@ export default function Performance() {
           >
             Adicionar transação →
           </Link>
-        </div>
-      )}
-
-      {/* Acompanhamento de investimentos */}
-      <InvestmentTrackerSection />
-
-      {/* Gráfico histórico */}
-      {monthlyMetrics && monthlyMetrics.labels.length > 0 && (
-        <div
-          className="rounded-sm p-4 h-[320px]"
-          style={{
-            background: "var(--bg-surface)",
-            border: "1px solid var(--border-default)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          <p
-            className="text-xs font-semibold uppercase tracking-wider mb-4"
-            style={{ color: "var(--text-muted)" }}
-          >
-            Histórico mensal
-          </p>
-          <LineChart data={monthlyMetrics} />
         </div>
       )}
     </div>

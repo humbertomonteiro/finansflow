@@ -156,7 +156,7 @@ export default function Login() {
         </div>
 
         {/* Link cadastro */}
-        <p
+        {/* <p
           className="text-center text-sm mt-5"
           style={{ color: "var(--text-muted)" }}
         >
@@ -168,7 +168,7 @@ export default function Login() {
           >
             Cadastre-se
           </Link>
-        </p>
+        </p> */}
       </div>
     </div>
   );

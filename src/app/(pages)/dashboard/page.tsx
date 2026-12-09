@@ -236,6 +236,42 @@ export default function Dashboard() {
       {((nearbyTransactions?.length ?? 0) > 0 ||
         (overdueTransactions?.length ?? 0) > 0) && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {overdueTransactions && overdueTransactions.length > 0 && (
+            <div
+              className="rounded-sm overflow-hidden"
+              style={{
+                background: "var(--bg-surface)",
+                border: "1px solid rgba(239,68,68,0.2)",
+                boxShadow: "var(--shadow-card)",
+              }}
+            >
+              <div
+                className="flex items-center gap-2 px-4 py-3"
+                style={{ borderBottom: "1px solid var(--border-subtle)" }}
+              >
+                <FiAlertCircle
+                  className="h-4 w-4"
+                  style={{ color: "var(--red)" }}
+                />
+                <p
+                  className="text-sm font-semibold"
+                  style={{ color: "var(--text-primary)" }}
+                >
+                  Em atraso
+                </p>
+                <span
+                  className="ml-auto text-xs px-2 py-0.5 rounded-full"
+                  style={{ background: "var(--red-dim)", color: "var(--red)" }}
+                >
+                  {overdueTransactions.length}
+                </span>
+              </div>
+              <div className="p-4 max-h-[360px] overflow-y-auto">
+                <TransactionList transactions={overdueTransactions} hideSort />
+              </div>
+            </div>
+          )}
+
           {nearbyTransactions && nearbyTransactions.length > 0 && (
             <div
               className="rounded-sm overflow-hidden"
@@ -271,42 +307,6 @@ export default function Dashboard() {
               </div>
               <div className="p-4 max-h-[360px] overflow-y-auto">
                 <TransactionList transactions={nearbyTransactions} hideSort />
-              </div>
-            </div>
-          )}
-
-          {overdueTransactions && overdueTransactions.length > 0 && (
-            <div
-              className="rounded-sm overflow-hidden"
-              style={{
-                background: "var(--bg-surface)",
-                border: "1px solid rgba(239,68,68,0.2)",
-                boxShadow: "var(--shadow-card)",
-              }}
-            >
-              <div
-                className="flex items-center gap-2 px-4 py-3"
-                style={{ borderBottom: "1px solid var(--border-subtle)" }}
-              >
-                <FiAlertCircle
-                  className="h-4 w-4"
-                  style={{ color: "var(--red)" }}
-                />
-                <p
-                  className="text-sm font-semibold"
-                  style={{ color: "var(--text-primary)" }}
-                >
-                  Em atraso
-                </p>
-                <span
-                  className="ml-auto text-xs px-2 py-0.5 rounded-full"
-                  style={{ background: "var(--red-dim)", color: "var(--red)" }}
-                >
-                  {overdueTransactions.length}
-                </span>
-              </div>
-              <div className="p-4 max-h-[360px] overflow-y-auto">
-                <TransactionList transactions={overdueTransactions} hideSort />
               </div>
             </div>
           )}
