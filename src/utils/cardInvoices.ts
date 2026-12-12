@@ -40,6 +40,9 @@ export interface InvoiceCycle {
 
 export type InvoiceCycleStatus = "open" | "closed" | "overdue" | "paid";
 
+/** Resíduo de arredondamento perdoado por ciclo, em centavos. */
+const ROUNDING_TOLERANCE_CENTS = 10;
+
 export interface InvoiceCycleSummary extends InvoiceCycle {
   cardId: string;
   total: number;
@@ -200,7 +203,17 @@ export class CardInvoiceResolver {
     for (const cycle of ordered) {
       const total = totalsCents.get(cycle.key) ?? 0;
       const paid = (paidCents.get(cycle.key) ?? 0) + carryCents;
-      const remaining = Math.max(total - paid, 0);
+      // Tolerância de arredondamento: parcelamentos legados (divisão
+      // em float anterior à Etapa 2) podem somar alguns centavos a
+      // mais que o total da fatura paga ao banco. Um resíduo de até
+      // R$ 0,10 com pagamento existente é resíduo de arredondamento,
+      // não dívida — sem isso, ciclos quitados ficam "parciais" para
+      // sempre e o ciclo pagável trava num resíduo antigo.
+      const rawRemaining = total - paid;
+      const remaining =
+        paid > 0 && rawRemaining <= ROUNDING_TOLERANCE_CENTS
+          ? 0
+          : Math.max(rawRemaining, 0);
       carryCents = Math.max(paid - total, 0);
 
       const closed = compareCivil(cycle.end, this.today) <= 0;
@@ -217,7 +230,8 @@ export class CardInvoiceResolver {
         ...cycle,
         cardId: card.id,
         total: fromCents(total),
-        paid: fromCents(Math.min(paid, total)),
+        // Com o resíduo perdoado, o ciclo quitado exibe pago = total.
+        paid: fromCents(remaining === 0 && paid > 0 ? total : Math.min(paid, total)),
         remaining: fromCents(remaining),
         status,
         partiallyPaid: paid > 0 && remaining > 0,

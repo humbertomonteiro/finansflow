@@ -173,3 +173,43 @@ describe("CardInvoiceResolver — ciclo pagável e pagamento parcial (C4)", () =
     expect(payable?.status).toBe("paid");
   });
 });
+
+describe("CardInvoiceResolver — resíduo de arredondamento legado", () => {
+  it("resíduo de 1 centavo com pagamento existente quita o ciclo", () => {
+    const card = makeCard();
+    // Caso real: total 438,50, pago 438,49 (parcelamento legado
+    // somava 1 centavo a mais que a fatura paga ao banco).
+    const compra = purchase(card.id, 438.5, due(2026, 6, 20), "Compra junho");
+    const pagamento = invoicePayment(card, 438.49, "2026-07", due(2026, 7, 25));
+
+    const resolver = new CardInvoiceResolver([card], [compra, pagamento], TODAY);
+    const summary = resolver.getCycleSummary(card.id, due(2026, 6, 20));
+    expect(summary?.remaining).toBe(0);
+    expect(summary?.status).toBe("paid");
+    expect(summary?.partiallyPaid).toBe(false);
+    expect(summary?.paid).toBe(438.5);
+    // E o ciclo pagável não trava no resíduo antigo.
+    expect(resolver.getPayableCycle(card.id)?.key).not.toBe("2026-07");
+  });
+
+  it("total pequeno sem nenhum pagamento continua devedor", () => {
+    const card = makeCard();
+    const compra = purchase(card.id, 0.05, due(2026, 10, 20), "Compra pequena");
+
+    const resolver = new CardInvoiceResolver([card], [compra], TODAY);
+    const summary = resolver.getCycleSummary(card.id, due(2026, 10, 20));
+    expect(summary?.remaining).toBe(0.05);
+    expect(summary?.status).toBe("overdue");
+  });
+
+  it("resíduo acima da tolerância continua parcial", () => {
+    const card = makeCard();
+    const compra = purchase(card.id, 100, due(2026, 10, 20), "Compra outubro");
+    const pagamento = invoicePayment(card, 99.5, "2026-11", due(2026, 11, 25));
+
+    const resolver = new CardInvoiceResolver([card], [compra, pagamento], TODAY);
+    const summary = resolver.getCycleSummary(card.id, due(2026, 10, 20));
+    expect(summary?.remaining).toBe(0.5);
+    expect(summary?.partiallyPaid).toBe(true);
+  });
+});
