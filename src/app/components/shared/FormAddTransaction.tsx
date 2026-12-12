@@ -11,6 +11,9 @@ import { createTransactionController } from "@/controllers/transaction/CreateTra
 import { createTransferController } from "@/controllers/transaction/CreateTransferController";
 import { payerTransactionController } from "@/controllers/transaction/PayerTransactionController";
 import { FiX, FiCheck, FiAlertCircle, FiLoader, FiArrowRight } from "react-icons/fi";
+import { getCycleForDate } from "@/utils/cardInvoices";
+import { cyclePeriodLabel } from "@/utils/cardBillEntries";
+import { civilFromDate, compareCivil, todayCivil } from "@/utils/civilDate";
 
 interface FormErrors {
   description?: string;
@@ -35,6 +38,13 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
   const [selectedSource, setSelectedSource] = useState(""); // "acc_<id>" | "cc_<id>"
 
   const amountInput = useAmountInput();
+
+  // Data padrão dos campos de data: hoje (fuso local), no formato do input.
+  const todayInputValue = (() => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  })();
 
   const isDeposit = type === TransactionTypes.DEPOSIT;
   const isTransfer = type === TransactionTypes.TRANSFER;
@@ -139,17 +149,46 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
     if (!description.trim()) newErrors.description = "Descrição é obrigatória";
     else if (description.trim().length < 3) newErrors.description = "Descrição deve ter ao menos 3 caracteres";
     if (!amount || isNaN(amount) || amount <= 0) newErrors.amount = "Informe um valor válido maior que zero";
-    if (!dueDate) newErrors.dueDate = "Data de vencimento é obrigatória";
+    if (!dueDate)
+      newErrors.dueDate = creditCardId
+        ? "Data da compra é obrigatória"
+        : "Data de vencimento é obrigatória";
     if (!categoryId) newErrors.categoryId = "Selecione uma categoria";
     if (!selectedSource) newErrors.accountId = "Selecione uma conta ou cartão";
 
     if (Object.keys(newErrors).length > 0) { setErrors(newErrors); return; }
     setErrors({});
-    setIsLoading(true);
 
     const { kind, recurrence } = getKindAndRecurrence(isFixed, installments);
     const dueDateString = new Date(dueDate).toISOString().split("T")[0];
     const [year, month, day] = dueDateString.split("-").map(Number);
+
+    // Compra no cartão datada além do ciclo aberto atual: confirma,
+    // informando em qual fatura ela cairá (evita o erro de ano que
+    // fazia a compra "sumir" das telas do cartão).
+    if (creditCardId) {
+      const card = creditCards?.find((c) => c.id === creditCardId);
+      if (card) {
+        const purchaseDate = new Date(year, month - 1, day);
+        const chosenCycle = getCycleForDate(card, purchaseDate);
+        const openCycle = getCycleForDate(card, todayCivil());
+        if (compareCivil(chosenCycle.end, openCycle.end) > 0) {
+          const closing = civilFromDate(chosenCycle.end);
+          const monthNames = [
+            "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+            "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+          ];
+          const confirmed = window.confirm(
+            `Essa compra cairá na fatura de ${monthNames[closing.month - 1]}/${closing.year} ` +
+              `(ciclo ${cyclePeriodLabel(chosenCycle)}), que ainda não é a fatura atual. ` +
+              `Confira se a data está certa. Deseja continuar?`
+          );
+          if (!confirmed) return;
+        }
+      }
+    }
+
+    setIsLoading(true);
 
     const newTransaction: Omit<ITransaction, "id" | "paymentHistory"> = {
       type,
@@ -300,14 +339,21 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
 
             <label>
               <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
-                Data de vencimento <span style={{ color: "var(--red)" }}>*</span>
+                {isCreditCardSelected ? "Data da compra" : "Data de vencimento"}{" "}
+                <span style={{ color: "var(--red)" }}>*</span>
               </p>
               <input
                 className={`input max-w-[100%] ${errors.dueDate ? "border-red-500" : ""}`}
                 type="date"
                 name="dueDate"
+                defaultValue={todayInputValue}
                 disabled={isLoading}
               />
+              {isCreditCardSelected && (
+                <p className="text-xs mt-1 ml-1" style={{ color: "var(--text-muted)" }}>
+                  É a data da compra que define em qual fatura ela entra.
+                </p>
+              )}
               {errors.dueDate && (
                 <p className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
                   <FiAlertCircle className="h-3 w-3" /> {errors.dueDate}
@@ -459,6 +505,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 className={`input max-w-[100%] ${errors.dueDate ? "border-red-500" : ""}`}
                 type="date"
                 name="dueDate"
+                defaultValue={todayInputValue}
                 disabled={isLoading}
               />
               {errors.dueDate && (
