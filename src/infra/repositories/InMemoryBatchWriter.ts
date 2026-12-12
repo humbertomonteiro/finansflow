@@ -3,6 +3,7 @@ import {
   StagedWrite,
 } from "@/domain/interfaces/repository/IBatchWriter";
 import { InMemoryRepository } from "./InMemoryRepository";
+import { assertNoUndefinedDeep } from "@/utils/firestoreData";
 
 /**
  * Batch tudo-ou-nada sobre repositórios em memória, para testes.
@@ -37,6 +38,12 @@ export class InMemoryBatchWriter implements IBatchWriter {
     }
 
     try {
+      // Reproduz a rejeição do Firestore a `undefined` (inclusive
+      // aninhado) para os testes pegarem regressões de serialização.
+      for (const write of writes) {
+        if (!write.delete) assertNoUndefinedDeep(write.data);
+      }
+
       for (const write of writes) {
         const repository = this.repositories.get(write.collection);
         if (!repository) {

@@ -1,3 +1,4 @@
+import { stripUndefinedDeep } from "@/utils/firestoreData";
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { CreditCard } from "@/domain/entities/creditcard/CreditCard";
 import { db } from "../services/firebaseConfig";
@@ -19,10 +20,10 @@ export class CreditCardRepositoryFirestore implements IRepository<CreditCard> {
   private collection = this.collectionName;
 
   serialize(card: CreditCard): unknown {
-    return {
+    return stripUndefinedDeep({
       ...card.toJSON(),
       updatedAt: Timestamp.fromDate(card.updatedAt),
-    };
+    });
   }
 
   async save(card: CreditCard): Promise<CreditCard> {

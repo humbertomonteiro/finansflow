@@ -10,6 +10,7 @@ import {
 } from "../../../errors/transaction/TransactionErrors";
 import { TransactionKind } from "../../enums/transaction/TransactionKind";
 import { roundMoney, splitAmount } from "../../../utils/money";
+import { stripUndefinedDeep } from "../../../utils/firestoreData";
 import {
   addCivilMonths,
   civilFromDate,
@@ -336,11 +337,8 @@ export class Transaction implements ITransaction {
   }
 
   toJSON(): ITransaction {
-    const obj = { ...this } as Record<string, unknown>;
-    // Firestore não aceita campos com valor undefined — remove-os antes de serializar
-    Object.keys(obj).forEach((k) => {
-      if (obj[k] === undefined) delete obj[k];
-    });
-    return obj as unknown as ITransaction;
+    // Firestore não aceita campos com valor undefined, inclusive
+    // aninhados (ex.: recurrence.endDate) — remove em profundidade.
+    return stripUndefinedDeep({ ...this }) as unknown as ITransaction;
   }
 }

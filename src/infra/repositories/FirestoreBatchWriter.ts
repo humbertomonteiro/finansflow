@@ -4,6 +4,7 @@ import {
   StagedWrite,
 } from "@/domain/interfaces/repository/IBatchWriter";
 import { db } from "../services/firebaseConfig";
+import { stripUndefinedDeep } from "@/utils/firestoreData";
 
 /** Limite de operações por writeBatch do Firestore. */
 const BATCH_LIMIT = 500;
@@ -23,7 +24,9 @@ export class FirestoreBatchWriter implements IBatchWriter {
         if (write.delete) {
           batch.delete(ref);
         } else {
-          batch.set(ref, write.data as DocumentData);
+          // Firestore rejeita `undefined` em qualquer profundidade
+          // (ex.: recurrence.endDate) — remove antes de gravar.
+          batch.set(ref, stripUndefinedDeep(write.data) as DocumentData);
         }
       }
       await batch.commit();

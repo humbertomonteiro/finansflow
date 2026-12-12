@@ -1,3 +1,4 @@
+import { stripUndefinedDeep } from "@/utils/firestoreData";
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { Account } from "@/domain/entities/account/Account";
 import { db } from "../services/firebaseConfig";
@@ -18,10 +19,10 @@ export class AccountRepositoryFirestore implements IRepository<Account> {
   private collection = this.collectionName;
 
   serialize(account: Account): unknown {
-    return {
+    return stripUndefinedDeep({
       ...account.toJSON(),
       updatedAt: Timestamp.fromDate(account.updatedAt),
-    };
+    });
   }
 
   async save(account: Account): Promise<Account> {
