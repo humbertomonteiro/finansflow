@@ -202,6 +202,9 @@ export function InvestmentTrackerSection() {
                 }}
               >
                 <button
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-label={`${expanded ? "Recolher" : "Expandir"} detalhes de ${asset.assetName}`}
                   onClick={() => toggleAsset(asset.assetKey)}
                   className="w-full flex items-center justify-between px-4 py-3"
                 >
@@ -255,6 +258,8 @@ export function InvestmentTrackerSection() {
                         </div>
                         <div className="flex items-center gap-1.5">
                           <button
+                            type="button"
+                            aria-label={`Editar classificação de ${c.description}`}
                             onClick={() =>
                               setTagging({
                                 transactionId: c.transactionId,
@@ -262,15 +267,17 @@ export function InvestmentTrackerSection() {
                                 existing: findInvestment(c.investmentId),
                               })
                             }
-                            className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+                            className="w-10 h-10 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
                             style={{ background: "var(--bg-overlay)" }}
                             title="Editar"
                           >
                             <FiEdit2 className="h-3 w-3" style={{ color: "var(--text-muted)" }} />
                           </button>
                           <button
+                            type="button"
+                            aria-label={`Remover classificação de ${c.description}`}
                             onClick={() => c.investmentId && deleteInvestment(c.investmentId)}
-                            className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+                            className="w-10 h-10 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
                             style={{ background: "var(--red-dim)" }}
                             title="Remover classificação"
                           >

@@ -107,6 +107,12 @@ function NotifItem({ transaction, onPay, paying }: NotifItemProps) {
 
       {/* Botão pagar */}
       <button
+        type="button"
+        aria-label={
+          transaction.type === "deposit"
+            ? `Marcar ${transaction.description} como recebido`
+            : `Marcar ${transaction.description} como pago`
+        }
         onClick={() => onPay(transaction.id, txYear, txMonth)}
         disabled={isPaying}
         title={
@@ -114,7 +120,7 @@ function NotifItem({ transaction, onPay, paying }: NotifItemProps) {
             ? "Marcar como recebido"
             : "Marcar como pago"
         }
-        className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-all cursor-pointer disabled:opacity-40"
+        className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 transition-all cursor-pointer disabled:opacity-40"
         style={{
           background: "var(--bg-overlay)",
           border: "1px solid var(--border-subtle)",
@@ -252,8 +258,11 @@ export function NotificationPanel() {
   // ── Botão sino (exportado para uso no Aside) ─────────────────
   const BellButton = (
     <button
+      type="button"
       onClick={() => setOpen((p) => !p)}
-      className="relative w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer"
+      aria-expanded={open}
+      aria-controls="notifications-panel"
+      className="relative w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer"
       style={{
         background: open ? "var(--accent-dim)" : "transparent",
         border: open
@@ -290,6 +299,9 @@ export function NotificationPanel() {
       ? createPortal(
           <div
             ref={panelRef}
+            id="notifications-panel"
+            role="dialog"
+            aria-label="Notificações"
             className="fixed z-[200] flex flex-col overflow-hidden animate-fade-in-scale"
             style={{
               top: "4rem",
@@ -331,8 +343,10 @@ export function NotificationPanel() {
                 )}
               </div>
               <button
+                type="button"
+                aria-label="Fechar notificações"
                 onClick={() => setOpen(false)}
-                className="w-6 h-6 rounded-lg flex items-center justify-center cursor-pointer transition-all"
+                className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer transition-all"
                 style={{ color: "var(--text-muted)" }}
                 onMouseEnter={(e) =>
                   (e.currentTarget.style.background = "var(--bg-hover)")

@@ -9,7 +9,7 @@ import { createTransactionController } from "@/controllers/transaction/CreateTra
 import { payerTransactionController } from "@/controllers/transaction/PayerTransactionController";
 import { InvoiceCycleSummary } from "@/utils/cardInvoices";
 import { cyclePeriodLabel, fmtCivilDate } from "@/utils/cardBillEntries";
-import { FiX } from "react-icons/fi";
+import { Modal } from "./Modal";
 
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -87,27 +87,7 @@ export function PayInvoiceModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.6)" }}
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4"
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-subtle)",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <p className="font-semibold" style={{ color: "var(--text-primary)" }}>
-            Pagar fatura · {card.name}
-          </p>
-          <button onClick={onClose}>
-            <FiX className="h-4 w-4" style={{ color: "var(--text-muted)" }} />
-          </button>
-        </div>
+    <Modal title={`Pagar fatura · ${card.name}`} onClose={onClose} maxWidthClass="max-w-sm">
         <div
           className="rounded-xl p-4 text-center"
           style={{ background: "var(--bg-overlay)" }}
@@ -126,19 +106,22 @@ export function PayInvoiceModal({
         </div>
         <div>
           <label
+            htmlFor="pay-invoice-amount"
             className="text-xs mb-1 block"
             style={{ color: "var(--text-muted)" }}
           >
             Valor do pagamento (R$)
           </label>
           <input
+            id="pay-invoice-amount"
             className="input w-full"
             inputMode="decimal"
             value={amount}
+            aria-describedby={isPartial ? "pay-invoice-partial-hint" : undefined}
             onChange={(e) => setAmount(e.target.value)}
           />
           {isPartial && (
-            <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
+            <p id="pay-invoice-partial-hint" className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
               Pagamento parcial: restarão {fmt(cycle.remaining - parsedAmount)}{" "}
               nesta fatura.
             </p>
@@ -146,12 +129,14 @@ export function PayInvoiceModal({
         </div>
         <div>
           <label
+            htmlFor="pay-invoice-account"
             className="text-xs mb-1 block"
             style={{ color: "var(--text-muted)" }}
           >
             Debitar da conta
           </label>
           <select
+            id="pay-invoice-account"
             className="input w-full"
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
@@ -164,7 +149,7 @@ export function PayInvoiceModal({
           </select>
         </div>
         {error && (
-          <p className="text-xs" style={{ color: "var(--red)" }}>
+          <p role="alert" className="text-xs" style={{ color: "var(--red)" }}>
             {error}
           </p>
         )}
@@ -177,7 +162,6 @@ export function PayInvoiceModal({
             ? "Registrando..."
             : `Pagar ${Number.isNaN(parsedAmount) ? "" : fmt(parsedAmount)}`}
         </button>
-      </div>
-    </div>
+    </Modal>
   );
 }

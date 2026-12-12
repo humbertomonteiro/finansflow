@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useUser } from "@/app/hooks/useUser";
 import { useAmountInput } from "@/app/hooks/useAmountInput";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
@@ -14,6 +14,7 @@ import { FiX, FiCheck, FiAlertCircle, FiLoader, FiArrowRight } from "react-icons
 import { getCycleForDate } from "@/utils/cardInvoices";
 import { cyclePeriodLabel } from "@/utils/cardBillEntries";
 import { civilFromDate, compareCivil, todayCivil } from "@/utils/civilDate";
+import { useFocusTrap } from "@/app/hooks/useFocusTrap";
 
 interface FormErrors {
   description?: string;
@@ -38,6 +39,27 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
   const [selectedSource, setSelectedSource] = useState(""); // "acc_<id>" | "cc_<id>"
 
   const amountInput = useAmountInput();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, onClose);
+
+  // Após erro de validação, leva o foco ao primeiro campo inválido.
+  const focusFirstError = (errs: FormErrors) => {
+    const order: [keyof FormErrors, string][] = [
+      ["amount", "tx-amount"],
+      ["description", "tx-description"],
+      ["dueDate", isTransfer ? "tx-transfer-date" : "tx-date"],
+      ["categoryId", "tx-category"],
+      ["accountId", "tx-source"],
+      ["fromAccountId", "tx-from-account"],
+      ["toAccountId", "tx-to-account"],
+    ];
+    const first = order.find(([key]) => errs[key]);
+    if (first) {
+      requestAnimationFrame(() =>
+        document.getElementById(first[1])?.focus()
+      );
+    }
+  };
 
   // Data padrão dos campos de data: hoje (fuso local), no formato do input.
   const todayInputValue = (() => {
@@ -91,7 +113,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
         newErrors.toAccountId = "Conta de destino deve ser diferente da origem";
       if (!dueDate) newErrors.dueDate = "Data é obrigatória";
 
-      if (Object.keys(newErrors).length > 0) { setErrors(newErrors); return; }
+      if (Object.keys(newErrors).length > 0) { setErrors(newErrors); focusFirstError(newErrors); return; }
       setErrors({});
       setIsLoading(true);
 
@@ -156,7 +178,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
     if (!categoryId) newErrors.categoryId = "Selecione uma categoria";
     if (!selectedSource) newErrors.accountId = "Selecione uma conta ou cartão";
 
-    if (Object.keys(newErrors).length > 0) { setErrors(newErrors); return; }
+    if (Object.keys(newErrors).length > 0) { setErrors(newErrors); focusFirstError(newErrors); return; }
     setErrors({});
 
     const { kind, recurrence } = getKindAndRecurrence(isFixed, installments);
@@ -240,41 +262,49 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <div
+      ref={panelRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-transaction-title"
       className="flex flex-col gap-2 py-6 px-2 overflow-y-auto max-w-[500px] mx-auto rounded-xl fixed top-[48px] bottom-[60px] left-0 right-0 z-30 md:left-auto md:top-0 md:bottom-0 md:border md:w-[500px] md:h-auto md:rounded-none md:shadow-none"
       style={{ background: "var(--bg-surface)", borderColor: "var(--border-default)" }}
     >
       {/* Header */}
       <div className="flex items-center justify-between px-2 mb-4">
-        <h2 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>Adicionar Transação</h2>
+        <h2 id="add-transaction-title" className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>Adicionar Transação</h2>
         <button
-          className="px-2 py-1 rounded-lg cursor-pointer transition-all btn-neutral"
+          type="button"
+          aria-label="Fechar"
+          className="h-10 w-10 flex items-center justify-center rounded-lg cursor-pointer transition-all btn-neutral"
           onClick={onClose}
           disabled={isLoading}
         >
-          <FiX className="h-7 w-7" />
+          <FiX className="h-7 w-7" aria-hidden />
         </button>
       </div>
 
       {/* Feedback */}
       {successMessage && (
         <div
+          role="status"
           className="mx-2 flex items-center gap-2 p-3 rounded-lg text-sm"
           style={{ background: "var(--green-dim)", border: "1px solid rgba(34,197,94,0.3)", color: "var(--green)" }}
         >
-          <FiCheck className="h-4 w-4 shrink-0" /> {successMessage}
+          <FiCheck className="h-4 w-4 shrink-0" aria-hidden /> {successMessage}
         </div>
       )}
       {errorMessage && (
         <div
+          role="alert"
           className="mx-2 flex items-center gap-2 p-3 rounded-lg text-sm"
           style={{ background: "var(--red-dim)", border: "1px solid rgba(239,68,68,0.3)", color: "var(--red)" }}
         >
-          <FiAlertCircle className="h-4 w-4 shrink-0" /> {errorMessage}
+          <FiAlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {errorMessage}
         </div>
       )}
 
       {/* Seletor de tipo — 3 botões */}
-      <div className="flex items-center gap-2 mb-2 px-2">
+      <div role="radiogroup" aria-label="Tipo de transação" className="flex items-center gap-2 mb-2 px-2">
         {[
           { t: TransactionTypes.DEPOSIT, label: "Receita", active: "bg-green-400 text-gray-900" },
           { t: TransactionTypes.WITHDRAW, label: "Despesa", active: "bg-red-400 text-gray-900" },
@@ -283,6 +313,8 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
           <button
             key={t}
             type="button"
+            role="radio"
+            aria-checked={type === t}
             disabled={isLoading}
             className={`button flex-1 font-semibold transition-all text-sm ${type === t ? active : ""}`}
             style={type !== t ? { background: "var(--bg-elevated)", color: "var(--text-secondary)" } : undefined}
@@ -296,11 +328,15 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
       <form className="flex flex-col gap-4 overflow-x-hidden px-2 w-full" onSubmit={handleSubmit} noValidate>
 
         {/* ── Campos comuns: Valor e Data ── */}
-        <label>
-          <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+        <div>
+          <label htmlFor="tx-amount" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
             Valor <span style={{ color: "var(--red)" }}>*</span>
-          </p>
+          </label>
           <input
+            id="tx-amount"
+            aria-required="true"
+            aria-invalid={!!errors.amount}
+            aria-describedby={errors.amount ? "tx-amount-error" : undefined}
             className={`input money ${errors.amount ? "border-red-500 focus:border-red-400" : ""}`}
             type="text"
             inputMode="decimal"
@@ -310,20 +346,24 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             disabled={isLoading}
           />
           {errors.amount && (
-            <p className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
-              <FiAlertCircle className="h-3 w-3" /> {errors.amount}
+            <p id="tx-amount-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+              <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.amount}
             </p>
           )}
-        </label>
+        </div>
 
         {/* ── Campos exclusivos: Receita/Despesa ── */}
         {!isTransfer && (
           <>
-            <label>
-              <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
-                Descrição <span style={{ color: "var(--red)" }}>*</span>
-              </p>
+            <div>
+              <label htmlFor="tx-description" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+                Descrição <span aria-hidden style={{ color: "var(--red)" }}>*</span>
+              </label>
               <input
+                id="tx-description"
+                aria-required="true"
+                aria-invalid={!!errors.description}
+                aria-describedby={errors.description ? "tx-description-error" : undefined}
                 className={`input ${errors.description ? "border-red-500 focus:border-red-400" : ""}`}
                 type="text"
                 placeholder="Ex: Salário, Mercado, Netflix..."
@@ -331,18 +371,22 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 disabled={isLoading}
               />
               {errors.description && (
-                <p className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
-                  <FiAlertCircle className="h-3 w-3" /> {errors.description}
+                <p id="tx-description-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                  <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.description}
                 </p>
               )}
-            </label>
+            </div>
 
-            <label>
-              <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+            <div>
+              <label htmlFor="tx-date" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
                 {isCreditCardSelected ? "Data da compra" : "Data de vencimento"}{" "}
-                <span style={{ color: "var(--red)" }}>*</span>
-              </p>
+                <span aria-hidden style={{ color: "var(--red)" }}>*</span>
+              </label>
               <input
+                id="tx-date"
+                aria-required="true"
+                aria-invalid={!!errors.dueDate}
+                aria-describedby={[isCreditCardSelected ? "tx-date-hint" : null, errors.dueDate ? "tx-date-error" : null].filter(Boolean).join(" ") || undefined}
                 className={`input max-w-[100%] ${errors.dueDate ? "border-red-500" : ""}`}
                 type="date"
                 name="dueDate"
@@ -350,22 +394,26 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 disabled={isLoading}
               />
               {isCreditCardSelected && (
-                <p className="text-xs mt-1 ml-1" style={{ color: "var(--text-muted)" }}>
+                <p id="tx-date-hint" className="text-xs mt-1 ml-1" style={{ color: "var(--text-muted)" }}>
                   É a data da compra que define em qual fatura ela entra.
                 </p>
               )}
               {errors.dueDate && (
-                <p className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
-                  <FiAlertCircle className="h-3 w-3" /> {errors.dueDate}
+                <p id="tx-date-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                  <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.dueDate}
                 </p>
               )}
-            </label>
+            </div>
 
-            <label>
-              <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
-                Categoria <span style={{ color: "var(--red)" }}>*</span>
-              </p>
+            <div>
+              <label htmlFor="tx-category" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+                Categoria <span aria-hidden style={{ color: "var(--red)" }}>*</span>
+              </label>
               <select
+                id="tx-category"
+                aria-required="true"
+                aria-invalid={!!errors.categoryId}
+                aria-describedby={errors.categoryId ? "tx-category-error" : undefined}
                 className={`input ${errors.categoryId ? "border-red-500" : ""}`}
                 name="categoryId"
                 disabled={isLoading}
@@ -376,17 +424,21 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 ))}
               </select>
               {errors.categoryId && (
-                <p className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
-                  <FiAlertCircle className="h-3 w-3" /> {errors.categoryId}
+                <p id="tx-category-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                  <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.categoryId}
                 </p>
               )}
-            </label>
+            </div>
 
-            <label>
-              <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
-                {isDeposit ? "Conta" : "Conta / Cartão"} <span style={{ color: "var(--red)" }}>*</span>
-              </p>
+            <div>
+              <label htmlFor="tx-source" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+                {isDeposit ? "Conta" : "Conta / Cartão"} <span aria-hidden style={{ color: "var(--red)" }}>*</span>
+              </label>
               <select
+                id="tx-source"
+                aria-required="true"
+                aria-invalid={!!errors.accountId}
+                aria-describedby={errors.accountId ? "tx-source-error" : undefined}
                 className={`input ${errors.accountId ? "border-red-500" : ""}`}
                 value={selectedSource}
                 onChange={(e) => setSelectedSource(e.target.value)}
@@ -405,24 +457,24 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 )}
               </select>
               {errors.accountId && (
-                <p className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
-                  <FiAlertCircle className="h-3 w-3" /> {errors.accountId}
+                <p id="tx-source-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                  <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.accountId}
                 </p>
               )}
-            </label>
+            </div>
 
             {showInstallment && (
-              <label>
-                <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>Número de parcelas</p>
-                <select className="input" name="installments" disabled={isLoading}>
+              <div>
+                <label htmlFor="tx-installments" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>Número de parcelas</label>
+                <select id="tx-installments" className="input" name="installments" disabled={isLoading}>
                   {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>{n === 1 ? "À vista" : `${n}x`}</option>
                   ))}
                 </select>
-              </label>
+              </div>
             )}
 
-            <label>
+            <div>
               <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>Transação recorrente/fixa?</p>
               <div className="flex items-center gap-2 ml-2">
                 <input
@@ -436,18 +488,22 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                   Sim, é uma transação fixa mensal
                 </label>
               </div>
-            </label>
+            </div>
           </>
         )}
 
         {/* ── Campos exclusivos: Transferência ── */}
         {isTransfer && (
           <>
-            <label>
-              <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
-                De (conta de origem) <span style={{ color: "var(--red)" }}>*</span>
-              </p>
+            <div>
+              <label htmlFor="tx-from-account" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+                De (conta de origem) <span aria-hidden style={{ color: "var(--red)" }}>*</span>
+              </label>
               <select
+                id="tx-from-account"
+                aria-required="true"
+                aria-invalid={!!errors.fromAccountId}
+                aria-describedby={errors.fromAccountId ? "tx-from-account-error" : undefined}
                 className={`input ${errors.fromAccountId ? "border-red-500" : ""}`}
                 name="fromAccountId"
                 disabled={isLoading}
@@ -458,11 +514,11 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 ))}
               </select>
               {errors.fromAccountId && (
-                <p className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
-                  <FiAlertCircle className="h-3 w-3" /> {errors.fromAccountId}
+                <p id="tx-from-account-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                  <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.fromAccountId}
                 </p>
               )}
-            </label>
+            </div>
 
             {/* Seta visual */}
             <div className="flex items-center gap-2 -my-1">
@@ -476,11 +532,15 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
               <div className="flex-1 h-px" style={{ background: "var(--border-subtle)" }} />
             </div>
 
-            <label>
-              <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
-                Para (conta de destino) <span style={{ color: "var(--red)" }}>*</span>
-              </p>
+            <div>
+              <label htmlFor="tx-to-account" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+                Para (conta de destino) <span aria-hidden style={{ color: "var(--red)" }}>*</span>
+              </label>
               <select
+                id="tx-to-account"
+                aria-required="true"
+                aria-invalid={!!errors.toAccountId}
+                aria-describedby={errors.toAccountId ? "tx-to-account-error" : undefined}
                 className={`input ${errors.toAccountId ? "border-red-500" : ""}`}
                 name="toAccountId"
                 disabled={isLoading}
@@ -491,17 +551,21 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 ))}
               </select>
               {errors.toAccountId && (
-                <p className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
-                  <FiAlertCircle className="h-3 w-3" /> {errors.toAccountId}
+                <p id="tx-to-account-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                  <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.toAccountId}
                 </p>
               )}
-            </label>
+            </div>
 
-            <label>
-              <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
-                Data <span style={{ color: "var(--red)" }}>*</span>
-              </p>
+            <div>
+              <label htmlFor="tx-transfer-date" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+                Data <span aria-hidden style={{ color: "var(--red)" }}>*</span>
+              </label>
               <input
+                id="tx-transfer-date"
+                aria-required="true"
+                aria-invalid={!!errors.dueDate}
+                aria-describedby={errors.dueDate ? "tx-transfer-date-error" : undefined}
                 className={`input max-w-[100%] ${errors.dueDate ? "border-red-500" : ""}`}
                 type="date"
                 name="dueDate"
@@ -509,22 +573,23 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 disabled={isLoading}
               />
               {errors.dueDate && (
-                <p className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
-                  <FiAlertCircle className="h-3 w-3" /> {errors.dueDate}
+                <p id="tx-transfer-date-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                  <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.dueDate}
                 </p>
               )}
-            </label>
+            </div>
 
-            <label>
-              <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>Descrição (opcional)</p>
+            <div>
+              <label htmlFor="tx-transfer-description" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>Descrição (opcional)</label>
               <input
+                id="tx-transfer-description"
                 className="input"
                 type="text"
                 placeholder="Ex: Reserva de emergência, Poupança..."
                 name="description"
                 disabled={isLoading}
               />
-            </label>
+            </div>
           </>
         )}
 
@@ -534,8 +599,12 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             Compras no cartão são registradas na fatura. Pague a fatura em Cartões.
           </p>
         )}
-        <div
-          className={`flex items-center justify-between px-3 py-3 rounded-xl cursor-pointer transition-all ${isCreditCardSelected ? "hidden" : ""}`}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={markAsPaid}
+          disabled={isLoading}
+          className={`flex w-full text-left items-center justify-between px-3 py-3 rounded-xl cursor-pointer transition-all ${isCreditCardSelected ? "hidden" : ""}`}
           style={{
             background: markAsPaid
               ? isDeposit
@@ -552,13 +621,13 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 : "1px solid rgba(239,68,68,0.3)"
               : "1px solid var(--border-subtle, rgba(255,255,255,0.08))",
           }}
-          onClick={() => !isLoading && setMarkAsPaid((p) => !p)}
+          onClick={() => setMarkAsPaid((p) => !p)}
         >
-          <div className="flex flex-col gap-0.5">
-            <p className="text-sm font-medium" style={{ color: "var(--text-primary, #f0f4ff)" }}>
+          <span className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium" style={{ color: "var(--text-primary, #f0f4ff)" }}>
               {isDeposit ? "Já recebi este valor" : isTransfer ? "Já foi transferido" : "Já paguei esta conta"}
-            </p>
-            <p className="text-xs" style={{ color: "var(--text-muted, #475569)" }}>
+            </span>
+            <span className="text-xs" style={{ color: "var(--text-muted, #475569)" }}>
               {markAsPaid
                 ? isTransfer
                   ? "Saldos das contas serão atualizados agora"
@@ -566,9 +635,10 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                   ? "Será marcada como recebida ao salvar"
                   : "Será marcada como paga ao salvar"
                 : "Marcar como pendente por ora"}
-            </p>
-          </div>
-          <div
+            </span>
+          </span>
+          <span
+            aria-hidden
             className="w-10 h-5 rounded-full relative transition-all duration-200 shrink-0"
             style={{
               background: markAsPaid
@@ -580,12 +650,12 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 : "rgba(255,255,255,0.12)",
             }}
           >
-            <div
+            <span
               className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all duration-200"
               style={{ left: markAsPaid ? "calc(100% - 18px)" : "2px" }}
             />
-          </div>
-        </div>
+          </span>
+        </button>
 
         <button
           className={`button min-h-[45px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed ${activeColor}`}

@@ -28,9 +28,17 @@ const Card = ({
     <div
       onClick={onClick}
       role={isClickable ? "button" : undefined}
+      aria-label={isClickable ? `Ver detalhes de ${title}` : undefined}
       tabIndex={isClickable ? 0 : undefined}
       onKeyDown={
-        isClickable ? (e) => e.key === "Enter" && onClick?.() : undefined
+        isClickable
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
       }
       className="relative flex flex-col gap-3 rounded-sm p-4 w-full overflow-hidden transition-all duration-200 group"
       style={{

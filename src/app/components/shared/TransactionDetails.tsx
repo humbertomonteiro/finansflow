@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId, useRef } from "react";
+import { useFocusTrap } from "@/app/hooks/useFocusTrap";
 import { createPortal } from "react-dom";
 import { useUser } from "@/app/hooks/useUser";
 import { useAmountInput } from "@/app/hooks/useAmountInput";
@@ -69,6 +70,9 @@ function ScopeOption({
   const active = selected === scope;
   return (
     <button
+      type="button"
+      role="radio"
+      aria-checked={active}
       onClick={() => onSelect(scope)}
       className="w-full text-left p-3.5 rounded-sm transition-all cursor-pointer"
       style={{
@@ -181,11 +185,13 @@ function ScopeChoiceScreen({
   return (
     <div className="px-5 py-4 flex flex-col gap-3">
       <p
+        id="tx-edit-scope-label"
         className="text-xs font-semibold uppercase tracking-wider"
         style={{ color: "var(--text-muted)" }}
       >
         O que você quer alterar?
       </p>
+      <div role="radiogroup" aria-labelledby="tx-edit-scope-label" className="flex flex-col gap-3">
 
       <ScopeOption
         title="Descrição ou categoria"
@@ -241,12 +247,13 @@ function ScopeChoiceScreen({
         onSelect={setEditScope}
         warn={isRecurring}
       />
+      </div>
 
       <button
         onClick={onContinue}
         className="button button-primary w-full mt-2"
       >
-        Continuar <FiChevronRight className="h-4 w-4" />
+        Continuar <FiChevronRight className="h-4 w-4" aria-hidden />
       </button>
     </div>
   );
@@ -318,12 +325,14 @@ function EditFormScreen({
 
       <div className="flex flex-col gap-1.5">
         <label
+          htmlFor="tx-edit-description"
           className="text-[0.65rem] font-semibold uppercase tracking-wider"
           style={{ color: "var(--text-muted)" }}
         >
           Descrição
         </label>
         <input
+          id="tx-edit-description"
           className="input"
           value={editedDesc}
           onChange={(e) => setEditedDesc(e.target.value)}
@@ -333,12 +342,14 @@ function EditFormScreen({
 
       <div className="flex flex-col gap-1.5">
         <label
+          htmlFor="tx-edit-category"
           className="text-[0.65rem] font-semibold uppercase tracking-wider"
           style={{ color: "var(--text-muted)" }}
         >
           Categoria
         </label>
         <select
+          id="tx-edit-category"
           className="input"
           value={editedCategory}
           onChange={(e) => setEditedCategory(e.target.value)}
@@ -354,12 +365,14 @@ function EditFormScreen({
       {showDateField && (
         <div className="flex flex-col gap-1.5">
           <label
+            htmlFor="tx-edit-date"
             className="text-[0.65rem] font-semibold uppercase tracking-wider"
             style={{ color: "var(--text-muted)" }}
           >
             Data de vencimento
           </label>
           <input
+            id="tx-edit-date"
             type="date"
             value={editedDate}
             onChange={(e) => setEditedDate(e.target.value)}
@@ -376,6 +389,7 @@ function EditFormScreen({
       {showAmountField && (
         <div className="flex flex-col gap-1.5">
           <label
+            htmlFor="tx-edit-amount"
             className="text-[0.65rem] font-semibold uppercase tracking-wider"
             style={{ color: "var(--text-muted)" }}
           >
@@ -395,6 +409,7 @@ function EditFormScreen({
               R$
             </span>
             <input
+              id="tx-edit-amount"
               className="input money"
               style={{ paddingLeft: "2.25rem" }}
               type="text"
@@ -505,6 +520,7 @@ function SettleModal({
 
       <div>
         <label
+          htmlFor="tx-settle-amount"
           className="text-xs mb-1 block"
           style={{ color: "var(--text-muted)" }}
         >
@@ -518,6 +534,7 @@ function SettleModal({
             R$
           </span>
           <input
+            id="tx-settle-amount"
             className="input money"
             style={{ paddingLeft: "2.25rem" }}
             type="text"
@@ -536,12 +553,14 @@ function SettleModal({
 
       <div>
         <label
+          htmlFor="tx-settle-account"
           className="text-xs mb-1 block"
           style={{ color: "var(--text-muted)" }}
         >
           Debitar da conta
         </label>
         <select
+          id="tx-settle-account"
           className="input w-full"
           value={accountId}
           onChange={(e) => setAccountId(e.target.value)}
@@ -555,7 +574,7 @@ function SettleModal({
       </div>
 
       {error && (
-        <p className="text-xs" style={{ color: "var(--red)" }}>
+        <p role="alert" className="text-xs" style={{ color: "var(--red)" }}>
           {error}
         </p>
       )}
@@ -661,6 +680,10 @@ export const TransactionDetails = ({
     return () => window.removeEventListener("keydown", handler);
   }, [step, onClose]);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useFocusTrap(dialogRef, onClose);
+
   if (!isOpen || !transaction || !mounted) return null;
 
   const isDeposit = transaction.type === TransactionTypes.DEPOSIT;
@@ -754,7 +777,12 @@ export const TransactionDetails = ({
       }}
     >
       <div
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-sm animate-fade-in-scale"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-sm animate-fade-in-scale outline-none"
         style={{
           background: "var(--bg-elevated)",
           border: "1px solid var(--border-strong)",
@@ -770,18 +798,20 @@ export const TransactionDetails = ({
           <div className="flex items-center gap-2.5">
             {step !== "view" && (
               <button
+                type="button"
+                aria-label="Voltar"
                 onClick={() =>
                   step === "edit_form"
                     ? setStep(isSimple ? "view" : "edit_choose_scope")
                     : setStep("view")
                 }
-                className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+                className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer"
                 style={{
                   color: "var(--text-muted)",
                   transform: "rotate(180deg)",
                 }}
               >
-                <FiChevronRight className="h-4 w-4" />
+                <FiChevronRight className="h-4 w-4" aria-hidden />
               </button>
             )}
             <div
@@ -789,6 +819,7 @@ export const TransactionDetails = ({
               style={{ background: isDeposit ? "var(--green)" : "var(--red)" }}
             />
             <h2
+              id={titleId}
               className="text-base font-semibold"
               style={{ color: "var(--text-primary)" }}
             >
@@ -800,8 +831,10 @@ export const TransactionDetails = ({
             </h2>
           </div>
           <button
+            type="button"
+            aria-label="Fechar"
             onClick={onClose}
-            className="w-7 h-7 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+            className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
             style={{ color: "var(--text-muted)" }}
             onMouseEnter={(e) =>
               (e.currentTarget.style.background = "var(--bg-hover)")
@@ -810,7 +843,7 @@ export const TransactionDetails = ({
               (e.currentTarget.style.background = "transparent")
             }
           >
-            <FiX className="h-4 w-4" />
+            <FiX className="h-4 w-4" aria-hidden />
           </button>
         </div>
 

@@ -147,6 +147,8 @@ export default function Login() {
                     style={{ paddingLeft: "2.25rem" }}
                     type="email"
                     id="reset-email"
+                    aria-invalid={!!resetError}
+                    aria-describedby={resetError ? "reset-error" : undefined}
                     name="reset-email"
                     autoComplete="email"
                     placeholder="seu@email.com"
@@ -160,6 +162,7 @@ export default function Login() {
               {/* Erro */}
               {resetError && (
                 <div
+                  id="reset-error"
                   role="alert"
                   className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm animate-fade-in"
                   style={{ background: "var(--red-dim)", color: "var(--red)" }}
@@ -231,6 +234,8 @@ export default function Login() {
                     style={{ paddingLeft: "2.25rem" }}
                     type="email"
                     id="email"
+                    aria-invalid={!!error}
+                    aria-describedby={error ? "login-error" : undefined}
                     name="email"
                     autoComplete="email"
                     placeholder="seu@email.com"
@@ -270,6 +275,8 @@ export default function Login() {
                     style={{ paddingLeft: "2.25rem" }}
                     type="password"
                     id="password"
+                    aria-invalid={!!error}
+                    aria-describedby={error ? "login-error" : undefined}
                     name="password"
                     autoComplete="current-password"
                     placeholder="••••••••"
@@ -281,6 +288,7 @@ export default function Login() {
               {/* Erro */}
               {error && (
                 <div
+                  id="login-error"
                   role="alert"
                   className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm animate-fade-in"
                   style={{ background: "var(--red-dim)", color: "var(--red)" }}

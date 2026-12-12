@@ -148,10 +148,17 @@ export default function Register() {
                       autoComplete={autoComplete}
                       placeholder={placeholder}
                       required
+                      aria-invalid={!!error}
+                      aria-describedby={
+                        [hint ? `${name}-hint` : null, error ? "register-error" : null]
+                          .filter(Boolean)
+                          .join(" ") || undefined
+                      }
                     />
                   </div>
                   {hint && (
                     <p
+                      id={`${name}-hint`}
                       className="text-xs"
                       style={{ color: "var(--text-muted)" }}
                     >
@@ -164,6 +171,7 @@ export default function Register() {
 
             {error && (
               <div
+                id="register-error"
                 role="alert"
                 className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm animate-fade-in"
                 style={{ background: "var(--red-dim)", color: "var(--red)" }}
