@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { EmptyState } from "@/app/components/shared/PageStates";
+import { formatCivilMonthShortYear } from "@/utils/civilDate";
 import { useUser } from "@/app/hooks/useUser";
 import { Title } from "@/app/components/shared/Title";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
@@ -32,10 +34,9 @@ import {
   FiTrash2,
   FiEdit2,
   FiCheck,
-  } from "react-icons/fi";
+    FiCreditCard,
+} from "react-icons/fi";
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { CategoryExpensesChart } from "@/app/components/shared/CategoryExpensesChart";
 import { ICategory } from "@/domain/interfaces/category/ICategory";
 import type { CategoryExpensesSummary } from "@/domain/usecases/transaction/CalculateCategoryExpensesUsecase";
@@ -52,7 +53,7 @@ const CARD_COLORS = [
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const fmtMonth = (d: Date) => format(d, "MMM/yy", { locale: ptBR });
+const fmtMonth = (d: Date) => formatCivilMonthShortYear(d);
 
 // ── Modal editar cartão ───────────────────────────────────────────────────────
 function EditCardModal({
@@ -958,12 +959,17 @@ function CreditCardSection({
           {/* Lançamentos do ciclo selecionado */}
           <div className="px-5 pb-2 flex flex-col gap-0 max-h-80 overflow-y-auto">
             {entries.length === 0 ? (
-              <p
-                className="text-center text-sm py-6"
-                style={{ color: "var(--text-disabled)" }}
-              >
-                Nenhum lançamento neste ciclo
-              </p>
+              <EmptyState
+                compact
+                icon={
+                  <FiCreditCard
+                    className="h-5 w-5"
+                    style={{ color: "var(--accent-light)" }}
+                  />
+                }
+                title="Nenhum lançamento neste ciclo"
+                description="Compras feitas neste período aparecem aqui."
+              />
             ) : (
               entries.map((entry, i) => (
                 <BillEntryRow
@@ -1412,48 +1418,18 @@ export default function CreditCardsPage() {
 
       {!creditCards || creditCards.length === 0 ? (
         !showForm && (
-          <div
-            className="rounded-2xl p-10 flex flex-col items-center gap-4 text-center"
-            style={{
-              background: "var(--bg-surface)",
-              border: "1px solid var(--border-subtle)",
-              boxShadow: "var(--shadow-card)",
-            }}
-          >
-            <div
-              className="w-14 h-14 rounded-2xl flex items-center justify-center"
-              style={{
-                background: "var(--accent-dim)",
-                border: "1px solid var(--border-accent)",
-              }}
-            >
+          <EmptyState
+            icon={
               <BsCreditCard2Front
-                className="h-7 w-7"
+                className="h-6 w-6"
                 style={{ color: "var(--accent-light)" }}
               />
-            </div>
-            <div>
-              <p
-                className="font-semibold text-sm"
-                style={{ color: "var(--text-primary)" }}
-              >
-                Nenhum cartão cadastrado
-              </p>
-              <p
-                className="text-xs mt-1"
-                style={{ color: "var(--text-muted)" }}
-              >
-                Adicione até 2 cartões de crédito
-              </p>
-            </div>
-            <button
-              onClick={() => setShowForm(true)}
-              className="button button-primary text-sm"
-            >
-              <FiPlus className="h-4 w-4" />
-              Adicionar cartão
-            </button>
-          </div>
+            }
+            title="Nenhum cartão cadastrado"
+            description="Adicione até 2 cartões de crédito para acompanhar as faturas."
+            actionLabel="Adicionar cartão"
+            onAction={() => setShowForm(true)}
+          />
         )
       ) : (
         <div className="flex flex-col gap-6">

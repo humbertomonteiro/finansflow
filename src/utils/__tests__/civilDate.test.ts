@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   addCivilMonths,
+  civilDateString,
   civilFromDate,
+  formatCivilDate,
+  formatCivilMonthShortYear,
+  formatCivilMonthYear,
+  parseCivilDateString,
+  toLocalDate,
   civilMonthsBetween,
   compareCivil,
   isInCivilMonth,
@@ -67,5 +73,46 @@ describe("civilDate (B11/B13)", () => {
     expect(
       compareCivil(new Date(Date.UTC(2026, 1, 1)), new Date(Date.UTC(2026, 1, 1)))
     ).toBe(0);
+  });
+});
+
+describe("civilDate — formatação e conversão (Etapa 3, PR C)", () => {
+  const firstOfMonthUtc = new Date(Date.UTC(2026, 11, 1)); // 21h de 30/11 em UTC-3
+
+  it("formatCivilDate exibe o dia civil, sem cair no dia anterior", () => {
+    expect(formatCivilDate(firstOfMonthUtc)).toBe("01/12/2026");
+    expect(
+      formatCivilDate(firstOfMonthUtc, { day: "2-digit", month: "short" })
+    ).toMatch(/^01 de dez/);
+    expect(
+      formatCivilDate(new Date(Date.UTC(2026, 0, 31)), {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    ).toMatch(/^31 de jan\.? de 2026$/);
+  });
+
+  it("formatCivilMonthYear / ShortYear usam o mês civil", () => {
+    expect(formatCivilMonthYear(firstOfMonthUtc)).toBe("dezembro/2026");
+    expect(formatCivilMonthShortYear(firstOfMonthUtc)).toBe("dez/26");
+    expect(formatCivilMonthShortYear(new Date(Date.UTC(2027, 0, 15)))).toBe(
+      "jan/27"
+    );
+  });
+
+  it("parseCivilDateString e civilDateString fazem ida e volta", () => {
+    const parsed = parseCivilDateString("2026-12-01");
+    expect(civilFromDate(parsed)).toEqual({ year: 2026, month: 12, day: 1 });
+    expect(civilDateString(parsed)).toBe("2026-12-01");
+    expect(civilDateString(firstOfMonthUtc)).toBe("2026-12-01");
+  });
+
+  it("toLocalDate preserva o dia civil nos getters locais", () => {
+    const local = toLocalDate(firstOfMonthUtc);
+    expect(local.getFullYear()).toBe(2026);
+    expect(local.getMonth()).toBe(11);
+    expect(local.getDate()).toBe(1);
+    expect(local.getHours()).toBe(0);
   });
 });

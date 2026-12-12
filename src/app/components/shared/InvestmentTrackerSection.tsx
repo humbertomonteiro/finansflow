@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { EmptyState } from "@/app/components/shared/PageStates";
+import { formatCivilDate } from "@/utils/civilDate";
 import { useUser } from "@/app/hooks/useUser";
 import { CalculateInvestmentSummaryUsecase } from "@/domain/usecases/investment/CalculateInvestmentSummaryUsecase";
 import { IInvestment } from "@/domain/interfaces/investment/IInvestment";
@@ -60,37 +61,18 @@ export function InvestmentTrackerSection() {
 
   if (!summary.hasAnyInvestmentTransactions) {
     return (
-      <div
-        className="p-8 rounded-sm text-center"
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-default)",
-          boxShadow: "var(--shadow-card)",
-        }}
-      >
-        <div
-          className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3"
-          style={{
-            background: "var(--accent-dim)",
-            border: "1px solid var(--border-accent)",
-          }}
-        >
-          <BsPiggyBank className="h-7 w-7" style={{ color: "var(--accent-light)" }} />
-        </div>
-        <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-          Nenhum investimento rastreado ainda
-        </p>
-        <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-          Crie uma despesa em uma categoria com &quot;Investimentos&quot; no nome para começar a acompanhar.
-        </p>
-        <Link
-          href="/transactions"
-          className="inline-flex items-center gap-1 text-sm mt-3 font-medium"
-          style={{ color: "var(--accent-light)" }}
-        >
-          Adicionar transação →
-        </Link>
-      </div>
+      <EmptyState
+        icon={
+          <BsPiggyBank
+            className="h-6 w-6"
+            style={{ color: "var(--accent-light)" }}
+          />
+        }
+        title="Nenhum investimento rastreado ainda"
+        description='Crie uma despesa em uma categoria com "Investimentos" no nome para começar a acompanhar.'
+        actionLabel="Adicionar transação"
+        actionHref="/transactions"
+      />
     );
   }
 
@@ -260,7 +242,7 @@ export function InvestmentTrackerSection() {
                             {c.description}
                           </p>
                           <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                            {c.eventDate.toLocaleDateString("pt-BR")} · {fmt(c.amount)}
+                            {formatCivilDate(c.eventDate)} · {fmt(c.amount)}
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5">

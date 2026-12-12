@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
+import { civilFromDate, toLocalDate } from "@/utils/civilDate";
 import { createPortal } from "react-dom";
 import { useUser } from "@/app/hooks/useUser";
 import { format, isSameDay, isToday, isYesterday, isTomorrow } from "date-fns";
@@ -20,6 +21,34 @@ import {
 } from "react-icons/fi";
 import { MdOutlineSelectAll } from "react-icons/md";
 
+// Helpers puros de exibição (sem estado do componente): fora do
+// componente, os useMemo abaixo não dependem de funções recriadas a
+// cada render.
+const getPaymentIndex = (): number => 0;
+
+const getDisplayDate = (transaction: ITransaction): Date => {
+  const idx = getPaymentIndex();
+  // Data civil → meia-noite local: agrupar/rotular por dia sem cair
+  // no dia anterior em UTC-3 (date-fns trabalha com datas locais).
+  if (idx >= 0 && transaction.paymentHistory[idx]) {
+    return toLocalDate(transaction.paymentHistory[idx].dueDate);
+  }
+  return toLocalDate(transaction.dueDate);
+};
+
+const getDisplayAmount = (transaction: ITransaction): number => {
+  const idx = getPaymentIndex();
+  return transaction.paymentHistory[idx]?.amount ?? transaction.amount;
+};
+
+const isPaid = (transaction: ITransaction): boolean => {
+  const idx = getPaymentIndex();
+  return transaction.paymentHistory[idx]?.isPaid ?? false;
+};
+
+const formatCurrency = (v: number) =>
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
 type SortField = "date" | "amount" | "status";
 type SortDir = "asc" | "desc";
 
@@ -34,7 +63,7 @@ export const TransactionList = ({
   hideSort = false,
   onRendered, // ← novo
 }: TransactionsListProps) => {
-  const { year, month, payTransaction } = useUser();
+  const { payTransaction } = useUser();
 
   // ── Ordenação ────────────────────────────────────────────────
   const [sortField, setSortField] = useState<SortField>("date");
@@ -51,32 +80,6 @@ export const TransactionList = ({
     failed: number;
   } | null>(null);
 
-  // ── Helpers ──────────────────────────────────────────────────
-  const getPaymentIndex = (): number => {
-    return 0;
-  };
-
-  const getDisplayDate = (transaction: ITransaction): Date => {
-    const idx = getPaymentIndex();
-    if (idx >= 0 && transaction.paymentHistory[idx]) {
-      return new Date(transaction.paymentHistory[idx].dueDate);
-    }
-    return new Date(transaction.dueDate);
-  };
-
-  const getDisplayAmount = (transaction: ITransaction): number => {
-    const idx = getPaymentIndex();
-    return transaction.paymentHistory[idx]?.amount ?? transaction.amount;
-  };
-
-  const isPaid = (transaction: ITransaction): boolean => {
-    const idx = getPaymentIndex();
-    return transaction.paymentHistory[idx]?.isPaid ?? false;
-  };
-
-  const formatCurrency = (v: number) =>
-    v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
   // ── Ordenação e agrupamento ──────────────────────────────────
   const sorted = useMemo(() => {
     if (!transactions) return [];
@@ -91,7 +94,7 @@ export const TransactionList = ({
       }
       return sortDir === "asc" ? cmp : -cmp;
     });
-  }, [transactions, sortField, sortDir, year, month]);
+  }, [transactions, sortField, sortDir]);
 
   const grouped = useMemo(() => {
     const groups: { date: Date; transactions: ITransaction[] }[] = [];
@@ -110,11 +113,15 @@ export const TransactionList = ({
   // ── Notifica a página quando os grupos estão renderizados ────
   // Dispara sempre que `grouped` muda (nova lista ou novo mês).
   // A página usa isso como sinal para executar o scrollIntoView.
+  // O callback vai por ref: incluí-lo nas deps dispararia o efeito a
+  // cada nova identidade do callback, sem relação com os grupos.
+  const onRenderedRef = useRef(onRendered);
   useEffect(() => {
-    if (grouped.length > 0) onRendered?.();
-  }, [grouped]); // eslint-disable-line react-hooks/exhaustive-deps
-  // onRendered é intencionalmente omitido das deps: é um callback
-  // estável criado com useMemo na página — incluí-lo causaria loop.
+    onRenderedRef.current = onRendered;
+  }, [onRendered]);
+  useEffect(() => {
+    if (grouped.length > 0) onRenderedRef.current?.();
+  }, [grouped]);
 
   const dateLabel = (date: Date): string => {
     if (isToday(date)) return "Hoje";
@@ -148,7 +155,7 @@ export const TransactionList = ({
       pendentes,
       jaResolvidos,
     };
-  }, [selectedIds, sorted, year, month]);
+  }, [selectedIds, sorted]);
 
   // ── Handlers de seleção ──────────────────────────────────────
   const toggleSelect = (id: string) => {
@@ -220,8 +227,8 @@ export const TransactionList = ({
 
     const results = await Promise.allSettled(
       toResolve.map((tx) => {
-        const d = new Date(tx.dueDate);
-        return payTransaction(tx.id, undefined, d.getFullYear(), d.getMonth() + 1);
+        const { year: txYear, month: txMonth } = civilFromDate(tx.dueDate);
+        return payTransaction(tx.id, undefined, txYear, txMonth);
       })
     );
 

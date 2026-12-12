@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  FiCreditCard,
   FiHome,
   FiList,
   FiPlus,
@@ -12,7 +13,7 @@ import {
 } from "react-icons/fi";
 import { IoSettingsOutline } from "react-icons/io5";
 import { GoGraph } from "react-icons/go";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { FormAddTransaction } from "../shared/FormAddTransaction";
 import { NotificationPanel } from "../shared/NotificationPanel";
@@ -23,6 +24,7 @@ import { useUser } from "@/app/hooks/useUser";
 const navItems = [
   { href: "/dashboard", icon: FiHome, label: "Dashboard" },
   { href: "/transactions", icon: FiList, label: "Transações" },
+  { href: "/credit-cards", icon: FiCreditCard, label: "Cartões" },
   { href: "/performance", icon: GoGraph, label: "Performance" },
   { href: "/goals", icon: FiTarget, label: "Metas" },
   { href: "/settings", icon: IoSettingsOutline, label: "Configurações" },
@@ -33,12 +35,18 @@ const mobileNavItems = navItems.filter((item) => item.href !== "/settings");
 
 export const Aside = () => {
   const [showForm, setShowForm] = useState(false);
+  // Tema só é conhecido no cliente (next-themes): renderizar ícone/
+  // rótulo dependentes de tema antes da montagem gera divergência de
+  // hidratação (React #418). Até montar, espaço reservado neutro.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
   const { user, overdueTransactions, nearbyTransactions, ccInvoiceAlerts } =
     useUser();
 
   const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark");
+  const isDark = mounted && theme === "dark";
 
   const { BellButton, Panel: NotifPanel } = NotificationPanel();
   const {
@@ -56,6 +64,8 @@ export const Aside = () => {
   const getBadge = (href: string): number => {
     if (href === "/dashboard" || href === "/transactions")
       return overdueCount + nearbyCount + ccAlertCount;
+    // Alertas de fatura (vencida/vencendo) pertencem a Cartões.
+    if (href === "/credit-cards") return ccAlertCount;
     return 0;
   };
 
@@ -178,25 +188,29 @@ export const Aside = () => {
             className="text-[0.65rem]"
             style={{ color: "var(--text-disabled)" }}
           >
-            © 2025 FinansFlow
+            {mounted ? `© ${new Date().getFullYear()} FinansFlow` : "FinansFlow"}
           </p>
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
-            aria-pressed={theme === "dark"}
+            aria-label={isDark ? "Ativar modo claro" : "Ativar modo escuro"}
+            aria-pressed={isDark}
             className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
             style={{
               background: "var(--bg-elevated)",
               color: "var(--text-muted)",
               border: "1px solid var(--border-subtle)",
             }}
-            title={theme === "dark" ? "Modo claro" : "Modo escuro"}
+            title={isDark ? "Modo claro" : "Modo escuro"}
           >
-            {theme === "dark" ? (
-              <FiSun className="h-3.5 w-3.5" />
+            {mounted ? (
+              isDark ? (
+                <FiSun className="h-3.5 w-3.5" />
+              ) : (
+                <FiMoon className="h-3.5 w-3.5" />
+              )
             ) : (
-              <FiMoon className="h-3.5 w-3.5" />
+              <span className="h-3.5 w-3.5" aria-hidden />
             )}
           </button>
         </div>
@@ -283,16 +297,20 @@ export const Aside = () => {
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
-            aria-pressed={theme === "dark"}
+            aria-label={isDark ? "Ativar modo claro" : "Ativar modo escuro"}
+            aria-pressed={isDark}
             className="w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ml-0.5"
             style={{ color: "var(--text-muted)" }}
-            title={theme === "dark" ? "Modo claro" : "Modo escuro"}
+            title={isDark ? "Modo claro" : "Modo escuro"}
           >
-            {theme === "dark" ? (
-              <FiSun className="h-4 w-4" />
+            {mounted ? (
+              isDark ? (
+                <FiSun className="h-4 w-4" />
+              ) : (
+                <FiMoon className="h-4 w-4" />
+              )
             ) : (
-              <FiMoon className="h-4 w-4" />
+              <span className="h-4 w-4" aria-hidden />
             )}
           </button>
           {user && (

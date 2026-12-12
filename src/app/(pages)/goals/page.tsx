@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { EmptyState, LoadingState } from "@/app/components/shared/PageStates";
+import { formatCivilDate } from "@/utils/civilDate";
 import { Modal } from "@/app/components/shared/Modal";
 import { ConfirmDialog } from "@/app/components/shared/ConfirmDialog";
 import { useRouter } from "next/navigation";
@@ -178,7 +180,7 @@ function GoalDetailModal({
         )
         .sort(
           (a, b) =>
-            new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime()
+            b.dueDate.getTime() - a.dueDate.getTime()
         ),
     [transactions, categoryId]
   );
@@ -238,7 +240,7 @@ function GoalDetailModal({
               <div className="flex flex-col">
                 {categoryTxs.map((tx, i) => {
                   const amount = tx.paymentHistory[0]?.amount ?? tx.amount;
-                  const dueDate = new Date(tx.dueDate);
+                  const dueDate = tx.dueDate;
                   const isPaid = tx.paymentHistory[0]?.isPaid ?? false;
                   return (
                     <div
@@ -251,7 +253,7 @@ function GoalDetailModal({
                           {tx.description || "Sem descrição"}
                         </p>
                         <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
-                          {dueDate.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}
+                          {formatCivilDate(dueDate, { day: "2-digit", month: "short", year: "numeric" })}
                           {isPaid && (
                             <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full"
                               style={{ background: "rgba(34,197,94,0.12)", color: "var(--green)" }}>
@@ -356,11 +358,7 @@ export default function Goals() {
   const hasGoals = Object.keys(goalsMap).length > 0;
 
   if (loading || goals === null)
-    return (
-      <p className="p-6" style={{ color: "var(--text-muted)" }}>
-        Carregando...
-      </p>
-    );
+    return <LoadingState label="Carregando metas…" />;
   if (!user) return null;
 
   return (
@@ -461,47 +459,20 @@ export default function Goals() {
 
       {/* Empty state */}
       {!hasGoals && (
-        <div
-          className="rounded-sm p-12 text-center flex flex-col items-center gap-4"
-          style={{
-            background: "var(--bg-surface)",
-            border: "1px solid var(--border-default)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center"
-            style={{ background: "var(--bg-overlay)" }}
-          >
+        <EmptyState
+          icon={
             <MdOutlineFlagCircle
-              className="h-8 w-8"
-              style={{ color: "var(--text-disabled)" }}
+              className="h-6 w-6"
+              style={{ color: "var(--accent-light)" }}
             />
-          </div>
-          <div>
-            <p
-              className="text-sm font-medium"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              Nenhuma meta definida
-            </p>
-            <p
-              className="text-xs mt-1"
-              style={{ color: "var(--text-disabled)" }}
-            >
-              Adicione metas para controlar seus gastos por categoria.
-            </p>
-          </div>
-          {categoriesAvailable.length > 0 && (
-            <button
-              onClick={() => setShowModal(true)}
-              className="button button-primary flex items-center gap-1.5 mt-1"
-            >
-              <MdAdd className="h-4 w-4" />
-              Criar primeira meta
-            </button>
-          )}
-        </div>
+          }
+          title="Nenhuma meta definida"
+          description="Adicione metas para controlar seus gastos por categoria."
+          actionLabel={
+            categoriesAvailable.length > 0 ? "Criar primeira meta" : undefined
+          }
+          onAction={() => setShowModal(true)}
+        />
       )}
 
       {/* Lista de metas */}

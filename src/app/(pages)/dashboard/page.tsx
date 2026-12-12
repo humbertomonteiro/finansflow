@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { EmptyState, ErrorState } from "@/app/components/shared/PageStates";
+import { FormAddTransaction } from "@/app/components/shared/FormAddTransaction";
 import { useUser } from "@/app/hooks/useUser";
 import Card from "@/app/components/shared/Card";
 import { Title } from "@/app/components/shared/Title";
@@ -28,11 +30,16 @@ export default function Dashboard() {
     projectedBalance,
     currentBalance,
     loading,
+    accounts,
+    allTransactions,
     nearbyTransactions,
     overdueTransactions,
     dataCategoryExpenses,
     goals,
   } = useUser();
+  const [showForm, setShowForm] = useState(false);
+  const isEmptyUser =
+    allTransactions !== null && allTransactions.length === 0;
 
   // ── Métricas de metas ──────────────────────────────────────────
   const goalsEntries = (goals ?? []).map((g) => {
@@ -83,7 +90,11 @@ export default function Dashboard() {
 
       {/* ── Cards de métricas ─────────────────────── */}
       {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <div
+          role="status"
+          aria-label="Carregando métricas"
+          className="grid grid-cols-2 lg:grid-cols-3 gap-3"
+        >
           {[...Array(6)].map((_, i) => (
             <div
               key={i}
@@ -93,6 +104,26 @@ export default function Dashboard() {
             />
           ))}
         </div>
+      ) : isEmptyUser ? (
+        <EmptyState
+          icon={
+            <RiMoneyDollarCircleLine
+              className="h-6 w-6"
+              style={{ color: "var(--accent-light)" }}
+            />
+          }
+          title="Comece registrando sua primeira transação"
+          description={
+            (accounts?.length ?? 0) === 0
+              ? "Primeiro crie uma conta (ex.: sua conta corrente) e depois registre receitas e despesas."
+              : "Suas receitas, despesas e metas aparecem aqui assim que houver movimentações."
+          }
+          actionLabel={
+            (accounts?.length ?? 0) === 0 ? "Criar conta" : "Nova transação"
+          }
+          actionHref={(accounts?.length ?? 0) === 0 ? "/settings" : undefined}
+          onAction={() => setShowForm(true)}
+        />
       ) : metrics ? (
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
           {/* Saldo — destaque → modal de contas */}
@@ -180,7 +211,7 @@ export default function Dashboard() {
               </p>
               <div className="flex items-center gap-2">
                 <span
-                  className="text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="text-[10px] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity"
                   style={{ color: "var(--text-muted)" }}
                 >
                   ver detalhes
@@ -227,7 +258,14 @@ export default function Dashboard() {
             )}
           </div>
         </div>
-      ) : null}
+      ) : (
+        <ErrorState
+          message="Não foi possível carregar as métricas do mês."
+          onRetry={() => window.location.reload()}
+        />
+      )}
+
+      {showForm && <FormAddTransaction onClose={() => setShowForm(false)} />}
 
       {/* ── Cartões de crédito ───────────────────────── */}
       <CreditCardsWidget />

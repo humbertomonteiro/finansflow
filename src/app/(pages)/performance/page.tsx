@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import { EmptyState } from "@/app/components/shared/PageStates";
+import { FiPieChart } from "react-icons/fi";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useUser } from "@/app/hooks/useUser";
 import { Title } from "@/app/components/shared/Title";
 import { CategoryExpensesSummary } from "@/app/components/shared/CategoryExpensesSummary";
@@ -220,24 +221,18 @@ export default function Performance() {
           </div>
         </div>
       ) : (
-        <div
-          className="p-8 rounded-sm text-center"
-          style={{
-            background: "var(--bg-surface)",
-            border: "1px solid var(--border-default)",
-          }}
-        >
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-            Nenhuma despesa registrada para este mês
-          </p>
-          <Link
-            href="/transactions"
-            className="inline-flex items-center gap-1 text-sm mt-3 font-medium"
-            style={{ color: "var(--accent-light)" }}
-          >
-            Adicionar transação →
-          </Link>
-        </div>
+        <EmptyState
+          icon={
+            <FiPieChart
+              className="h-6 w-6"
+              style={{ color: "var(--accent-light)" }}
+            />
+          }
+          title="Nenhuma despesa registrada para este mês"
+          description="Registre uma despesa para ver a distribuição por categoria."
+          actionLabel="Adicionar transação"
+          actionHref="/transactions"
+        />
       )}
     </div>
   );

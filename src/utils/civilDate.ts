@@ -107,3 +107,73 @@ export function compareCivil(a: Date, b: Date): number {
   if (ca.day !== cb.day) return ca.day < cb.day ? -1 : 1;
   return 0;
 }
+
+/** Nomes curtos dos meses em pt-BR (jan…dez), índice 0 = janeiro. */
+export const MONTHS_SHORT_PT = [
+  "jan", "fev", "mar", "abr", "mai", "jun",
+  "jul", "ago", "set", "out", "nov", "dez",
+] as const;
+
+/** Nomes longos dos meses em pt-BR (janeiro…dezembro), índice 0 = janeiro. */
+export const MONTHS_LONG_PT = [
+  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+] as const;
+
+/**
+ * Formata uma data civil para exibição em pt-BR sem deslocar o dia:
+ * o `Date` civil (meia-noite UTC) é formatado com `timeZone: "UTC"`,
+ * então o dia exibido é sempre o dia civil, em qualquer fuso local.
+ * (Formatar sem timeZone mostraria o dia anterior em UTC−3.)
+ */
+export function formatCivilDate(
+  date: Date,
+  options: Intl.DateTimeFormatOptions = {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }
+): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    ...options,
+    timeZone: "UTC",
+  }).format(date);
+}
+
+/** "dezembro/2026" — mês longo e ano da data civil. */
+export function formatCivilMonthYear(date: Date): string {
+  const { year, month } = civilFromDate(date);
+  return `${MONTHS_LONG_PT[month - 1]}/${year}`;
+}
+
+/** "dez/26" — mês curto e ano de dois dígitos da data civil. */
+export function formatCivilMonthShortYear(date: Date): string {
+  const { year, month } = civilFromDate(date);
+  return `${MONTHS_SHORT_PT[month - 1]}/${String(year).slice(2)}`;
+}
+
+/**
+ * Converte "YYYY-MM-DD" (valor de `<input type="date">` e dos filtros
+ * de dia) para a data civil correspondente (meia-noite UTC).
+ */
+export function parseCivilDateString(value: string): Date {
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+/** "YYYY-MM-DD" da data civil (valor para `<input type="date">`). */
+export function civilDateString(date: Date): string {
+  const { year, month, day } = civilFromDate(date);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/**
+ * `Date` à meia-noite **local** do mesmo dia civil — para bibliotecas
+ * que trabalham com datas locais (date-fns: agrupar por dia, "Hoje",
+ * "Ontem", rótulos de dia da semana). Sem esta conversão, o `Date`
+ * civil (meia-noite UTC) cai no dia anterior em UTC−3.
+ */
+export function toLocalDate(date: Date): Date {
+  const { year, month, day } = civilFromDate(date);
+  return new Date(year, month - 1, day);
+}

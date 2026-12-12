@@ -75,6 +75,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 
 const filteredTransactionsListUsecase = new FilteredTransactionsListUsecase();
+const projectedBalanceUsecase = new ProjectedBalanceUsecase();
 
 interface UserContextType {
   user: IUser | null;
@@ -249,7 +250,6 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [filterTransactions, setFilterTransactions] =
     useState<FiltersTransactios>("all");
   const [metrics, setMetrics] = useState<MetricsType | null>(null);
-  const projectedBalanceUsecase = new ProjectedBalanceUsecase();
   const [currentBalance, setCurrentBalance] = useState(0);
   const [projectedBalance, setProjectedBalance] = useState<number>(0);
   const [monthlyMetrics, setMonthlyMetrics] = useState<AnnualMetrics | null>(
@@ -336,40 +336,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [isAuthReady, user, pathname, router]);
 
-  useEffect(() => {
-    if (user) {
-      fetchAccounts();
-      fetchCategories();
-      fetchGoals();
-      fetchInvestments();
-      fetchCreditCards();
-    }
-  }, [user]);
 
-  useEffect(() => {
-    if (accounts) {
-      fetchAllTransactions();
-    }
-  }, [accounts, creditCards]);
-
-  useEffect(() => {
-    if (allTransactions) {
-      fetchTransactions();
-    }
-  }, [allTransactions, year, month, filterTransactions]);
-
-  useEffect(() => {
-    if (allTransactions) {
-      fetchMetrics();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allTransactions, accounts, month, year, cardInvoices]);
-
-  useEffect(() => {
-    if (allTransactions && year) {
-      fetchAnnualMetrics();
-    }
-  }, [allTransactions, year]);
 
   // Saldo projetado = saldo atual + todos os payments não pagos com vencimento ≤ mês navegado.
   // Responde à navegação de mês: navegar para o futuro acumula os próximos pendentes.
@@ -558,7 +525,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const fetchAccounts = async () => {
+  const fetchAccounts = useCallback(async () => {
     if (user) {
       try {
         const accounts = await listAccountByUserController(user.id);
@@ -572,7 +539,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         console.error("Error fetching accounts:", error);
       }
     }
-  };
+  }, [user]);
 
   // Exposto publicamente para que Settings possa recarregar após criar/remover conta
   const refreshAccounts = async () => {
@@ -599,7 +566,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [user, accounts, creditCards]);
 
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     if (user) {
       try {
         const categories = await listCategoryController(user.id);
@@ -608,9 +575,9 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         console.error("Error fetching categories:", error);
       }
     }
-  };
+  }, [user]);
 
-  const fetchGoals = async () => {
+  const fetchGoals = useCallback(async () => {
     if (user) {
       try {
         const data = await ListGoalsByUserController(user.id);
@@ -619,9 +586,9 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         console.error("Error fetching goals:", error);
       }
     }
-  };
+  }, [user]);
 
-  const fetchCreditCards = async () => {
+  const fetchCreditCards = useCallback(async () => {
     if (user) {
       try {
         const data = await ListCreditCardsByUserController(user.id);
@@ -630,7 +597,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         console.error("Error fetching credit cards:", error);
       }
     }
-  };
+  }, [user]);
 
   const refreshCreditCards = async () => {
     await fetchCreditCards();
@@ -706,7 +673,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const fetchInvestments = async () => {
+  const fetchInvestments = useCallback(async () => {
     if (user) {
       try {
         const data = await ListInvestmentsByUserController(user.id);
@@ -715,7 +682,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         console.error("Error fetching investments:", error);
       }
     }
-  };
+  }, [user]);
 
   const addInvestment = async (
     transactionId: string,
@@ -759,7 +726,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const fetchTransactions = async () => {
+  const fetchTransactions = useCallback(async () => {
     if (allTransactions) {
       const transactions = await filteredTransactionsListUsecase.execute(
         allTransactions,
@@ -809,9 +776,9 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         setDataCategoryExpenses(dataCategoryExpense);
       }
     }
-  };
+  }, [allTransactions, year, month, categories, cardInvoices]);
 
-  const fetchMetrics = async () => {
+  const fetchMetrics = useCallback(async () => {
     if (user) {
       try {
         const metrics = await new MetricsUsecase().execute(
@@ -826,9 +793,9 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         console.error("Error fetching metrics:", error);
       }
     }
-  };
+  }, [user, allTransactions, accounts, month, year, cardInvoices]);
 
-  const fetchAnnualMetrics = async () => {
+  const fetchAnnualMetrics = useCallback(async () => {
     if (user && allTransactions) {
       try {
         setLoading(true);
@@ -844,7 +811,44 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         setLoading(false);
       }
     }
-  };
+  }, [user, allTransactions, year, cardInvoices]);
+
+  // Efeitos de carga de dados: declarados depois dos fetchers
+  // memoizados para que as dependências sejam completas sem
+  // referências a variáveis ainda não declaradas.
+  useEffect(() => {
+    if (user) {
+      fetchAccounts();
+      fetchCategories();
+      fetchGoals();
+      fetchInvestments();
+      fetchCreditCards();
+    }
+  }, [user, fetchAccounts, fetchCategories, fetchGoals, fetchInvestments, fetchCreditCards]);
+
+  useEffect(() => {
+    if (accounts) {
+      fetchAllTransactions();
+    }
+  }, [accounts, fetchAllTransactions]);
+
+  useEffect(() => {
+    if (allTransactions) {
+      fetchTransactions();
+    }
+  }, [allTransactions, filterTransactions, fetchTransactions]);
+
+  useEffect(() => {
+    if (allTransactions) {
+      fetchMetrics();
+    }
+  }, [allTransactions, fetchMetrics]);
+
+  useEffect(() => {
+    if (allTransactions && year) {
+      fetchAnnualMetrics();
+    }
+  }, [allTransactions, year, fetchAnnualMetrics]);
 
   const updateTransaction = (updatedTransaction: ITransaction) => {
     setAllTransactions((prevTransactions) => {

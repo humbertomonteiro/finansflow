@@ -1,6 +1,12 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  civilFromDate,
+  compareCivil,
+  isInCivilMonth,
+  occurrenceDate,
+} from "@/utils/civilDate";
 import { useFocusTrap } from "@/app/hooks/useFocusTrap";
 import { useAmountInput } from "@/app/hooks/useAmountInput";
 import { createPortal } from "react-dom";
@@ -829,10 +835,10 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
       if (t.type === TransactionTypes.TRANSFER) continue;
       const sign = t.type === TransactionTypes.DEPOSIT ? 1 : -1;
       if (t.kind === TransactionKind.SIMPLE) {
-        const d = new Date(t.dueDate);
-        if (d.getFullYear() === year) {
+        const d = civilFromDate(t.dueDate);
+        if (d.year === year) {
           const amount = t.paymentHistory[0]?.amount ?? t.amount;
-          nets[d.getMonth()] += sign * amount;
+          nets[d.month - 1] += sign * amount;
         }
       } else if (t.kind === TransactionKind.INSTALLMENT) {
         const excl = t.recurrence?.excludedInstallments ?? [];
@@ -841,29 +847,27 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
           : null;
         t.paymentHistory.forEach((p, idx) => {
           if (excl.includes(idx + 1)) return;
-          const d = new Date(p.dueDate);
-          if (d.getFullYear() !== year) return;
-          if (end && d > end) return;
-          nets[d.getMonth()] += sign * p.amount;
+          const d = civilFromDate(p.dueDate);
+          if (d.year !== year) return;
+          if (end && compareCivil(p.dueDate, end) > 0) return;
+          nets[d.month - 1] += sign * p.amount;
         });
       } else if (t.kind === TransactionKind.FIXED) {
-        const start = new Date(t.dueDate);
-        const end = t.recurrence?.endDate
-          ? new Date(t.recurrence.endDate)
-          : null;
+        const start = t.dueDate;
+        const end = t.recurrence?.endDate ?? null;
         const excl = (t.recurrence?.excludedFixeds ?? []) as Array<{
           year: number;
           month: number;
         }>;
+        const startCivil = civilFromDate(start);
         for (let m = 1; m <= 12; m++) {
-          const occ = new Date(year, m - 1, start.getDate());
-          if (occ < start) continue;
-          if (end && occ > end) continue;
+          const occ = occurrenceDate(year, m, startCivil.day);
+          if (compareCivil(occ, start) < 0) continue;
+          if (end && compareCivil(occ, end) > 0) continue;
           if (excl.some((ef) => ef.year === year && ef.month === m)) continue;
-          const pay = t.paymentHistory.find((p) => {
-            const d = new Date(p.dueDate);
-            return d.getFullYear() === year && d.getMonth() + 1 === m;
-          });
+          const pay = t.paymentHistory.find((p) =>
+            isInCivilMonth(p.dueDate, year, m)
+          );
           nets[m - 1] += sign * (pay?.amount ?? t.amount);
         }
       }
