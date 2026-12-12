@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useUser } from "@/app/hooks/useUser";
 import { IInvestment } from "@/domain/interfaces/investment/IInvestment";
-import { FiX } from "react-icons/fi";
+import { Modal } from "./Modal";
 
 export function TagInvestmentModal({
   transactionId,
@@ -67,60 +67,50 @@ export function TagInvestmentModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.6)" }}
-      onClick={onClose}
+    <Modal
+      title={existing ? "Editar classificação" : "Classificar investimento"}
+      onClose={onClose}
+      maxWidthClass="max-w-sm"
     >
-      <div
-        className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4"
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-subtle)",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <p className="font-semibold" style={{ color: "var(--text-primary)" }}>
-            {existing ? "Editar classificação" : "Classificar investimento"}
-          </p>
-          <button onClick={onClose}>
-            <FiX className="h-4 w-4" style={{ color: "var(--text-muted)" }} />
-          </button>
-        </div>
-
         <p className="text-xs" style={{ color: "var(--text-muted)" }}>
           {transactionDescription}
         </p>
 
         <div className="flex flex-col gap-3">
           <div>
-            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+            <label htmlFor="tag-investment-asset" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
               Onde está investido
             </label>
             <input
+              id="tag-investment-asset"
               className="input w-full"
               placeholder="Ex: Tesouro Selic, CDB Nubank..."
               value={assetName}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "tag-investment-error" : undefined}
               onChange={(e) => setAssetName(e.target.value)}
             />
           </div>
 
           <div>
-            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+            <label htmlFor="tag-investment-rate" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
               Taxa de juros (% a.a.)
             </label>
             <input
+              id="tag-investment-rate"
               className="input w-full"
+              inputMode="decimal"
               placeholder="12"
               value={interestRate}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "tag-investment-error" : undefined}
               onChange={(e) => setInterestRate(e.target.value)}
             />
           </div>
         </div>
 
         {error && (
-          <p className="text-xs" style={{ color: "var(--red)" }}>
+          <p id="tag-investment-error" role="alert" className="text-xs" style={{ color: "var(--red)" }}>
             {error}
           </p>
         )}
@@ -137,13 +127,12 @@ export function TagInvestmentModal({
           <button
             onClick={handleRemove}
             disabled={loading}
-            className="text-xs text-center"
+            className="text-xs text-center min-h-[40px]"
             style={{ color: "var(--red)" }}
           >
             Remover classificação
           </button>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

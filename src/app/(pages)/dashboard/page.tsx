@@ -152,8 +152,14 @@ export default function Dashboard() {
           <div
             onClick={() => setActiveModal("goals")}
             role="button"
+            aria-label="Ver progresso das metas"
             tabIndex={0}
-            onKeyDown={(e) => e.key === "Enter" && setActiveModal("goals")}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setActiveModal("goals");
+              }
+            }}
             className="relative flex flex-col gap-3 rounded-sm p-4 overflow-hidden transition-all duration-200 group cursor-pointer col-span-2 lg:col-span-1"
             style={{
               background: "var(--bg-surface)",

@@ -108,6 +108,7 @@ export const Aside = () => {
                   <li key={href}>
                     <Link
                       href={href}
+                      aria-current={active ? "page" : undefined}
                       className="flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium transition-all duration-150 group"
                       style={{
                         background: active
@@ -145,6 +146,11 @@ export const Aside = () => {
                           {badge > 9 ? "9+" : badge}
                         </span>
                       )}
+                      {badge > 0 && (
+                        <span className="sr-only">
+                          {badge} {badge === 1 ? "alerta" : "alertas"}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );
@@ -175,8 +181,11 @@ export const Aside = () => {
             © 2025 FinansFlow
           </p>
           <button
+            type="button"
             onClick={toggleTheme}
-            className="w-7 h-7 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+            aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
+            aria-pressed={theme === "dark"}
+            className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
             style={{
               background: "var(--bg-elevated)",
               color: "var(--text-muted)",
@@ -272,8 +281,11 @@ export const Aside = () => {
           {SearchIconButton}
           {BellButton}
           <button
+            type="button"
             onClick={toggleTheme}
-            className="w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ml-0.5"
+            aria-label={theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
+            aria-pressed={theme === "dark"}
+            className="w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ml-0.5"
             style={{ color: "var(--text-muted)" }}
             title={theme === "dark" ? "Modo claro" : "Modo escuro"}
           >
@@ -286,15 +298,28 @@ export const Aside = () => {
           {user && (
             <Link
               href="/settings"
-              className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 ml-2.5"
-              style={{
-                background: "var(--accent-dim)",
-                color: "var(--accent-light)",
-                border: "1px solid var(--border-accent)",
-              }}
+              aria-label="Configurações"
+              aria-current={pathname === "/settings" ? "page" : undefined}
+              className="flex items-center gap-1.5 shrink-0 ml-2.5 rounded-full pl-1 pr-2 py-1"
             >
-              {user.name?.[0]?.toUpperCase()}
-              {user.name?.[1]?.toUpperCase()}
+              <span
+                aria-hidden
+                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold"
+                style={{
+                  background: "var(--accent-dim)",
+                  color: "var(--accent-light)",
+                  border: "1px solid var(--border-accent)",
+                }}
+              >
+                {user.name?.[0]?.toUpperCase()}
+                {user.name?.[1]?.toUpperCase()}
+              </span>
+              <span
+                className="text-[0.65rem] font-medium"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                Config.
+              </span>
             </Link>
           )}
         </div>
@@ -317,6 +342,7 @@ export const Aside = () => {
             <Link
               key={href}
               href={href}
+              aria-current={active ? "page" : undefined}
               className="flex-1 relative flex flex-col items-center gap-1 py-1 rounded-xl transition-all"
               style={{
                 color: active ? "var(--accent-light)" : "var(--text-muted)",
@@ -364,6 +390,7 @@ export const Aside = () => {
             <Link
               key={href}
               href={href}
+              aria-current={active ? "page" : undefined}
               className="flex-1 relative flex flex-col items-center gap-1 py-1 rounded-xl transition-all"
               style={{
                 color: active ? "var(--accent-light)" : "var(--text-muted)",

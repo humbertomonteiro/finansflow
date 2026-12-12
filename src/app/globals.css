@@ -23,7 +23,8 @@
   --glass-bg: rgba(13, 18, 32, 0.85);
 
   /* Brand */
-  --accent: #6366f1;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
   --accent-light: #818cf8;
   --accent-dim: rgba(99, 102, 241, 0.15);
   --accent-glow: rgba(99, 102, 241, 0.25);
@@ -31,16 +32,18 @@
   /* Semantic */
   --green: #22c55e;
   --green-dim: rgba(34, 197, 94, 0.12);
-  --red: #ef4444;
+  --red: #f87171;
   --red-dim: rgba(239, 68, 68, 0.12);
   --yellow: #f59e0b;
   --yellow-dim: rgba(245, 158, 11, 0.12);
 
-  /* Text */
+  /* Text — contraste WCAG AA (UX7): muted ≥ 4.5:1 sobre os fundos
+     principais; disabled é isento pela WCAG, mas elevado para
+     ≥ 3.9:1 para continuar legível. */
   --text-primary: #f0f4ff;
   --text-secondary: #94a3b8;
-  --text-muted: #475569;
-  --text-disabled: #343d4d;
+  --text-muted: #8494ab;
+  --text-disabled: #64748b;
 
   /* Font */
   --font-sans: "DM Sans", system-ui, sans-serif;
@@ -74,8 +77,16 @@ html.light {
 
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-muted: #94a3b8;
-  --text-disabled: #cbd5e1;
+  --text-muted: #52637a;
+  --text-disabled: #71809a;
+
+  /* Semânticos escurecidos para ≥ 4.5:1 sobre fundos claros (UX7) */
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-light: #4338ca;
+  --green: #166534;
+  --red: #b91c1c;
+  --yellow: #92400e;
 
   --shadow-card: 0px 2px 8px rgba(0, 0, 0, 0.1);
   --shadow-elevated: 0 4px 24px rgba(0, 0, 0, 0.1),
@@ -95,6 +106,17 @@ html.light {
 
 html {
   scroll-behavior: smooth;
+}
+
+/* ── Foco visível (UX16) ───────────────────────────────────── */
+:focus-visible {
+  outline: 2px solid var(--accent-light);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.input:focus-visible {
+  outline: none;
 }
 
 body {
@@ -207,7 +229,6 @@ select.input option {
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
-  outline: none;
 }
 
 .button:disabled {
@@ -222,7 +243,7 @@ select.input option {
 }
 
 .button-primary:hover:not(:disabled) {
-  background: var(--accent-light);
+  background: var(--accent-hover);
   box-shadow: 0 0 24px var(--accent-glow);
   transform: translateY(-1px);
 }

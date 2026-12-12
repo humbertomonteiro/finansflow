@@ -8,10 +8,8 @@ import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { ICreditCard } from "@/domain/interfaces/creditcard/ICreditCard";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
-import { getBillingPeriods } from "@/utils/getBillingPeriod";
-import { getLastClosedCycle } from "@/utils/cardInvoices";
-import { createTransactionController } from "@/controllers/transaction/CreateTransactionController";
-import { payerTransactionController } from "@/controllers/transaction/PayerTransactionController";
+import { PayInvoiceModal } from "@/app/components/shared/PayInvoiceModal";
+import { civilFromDate } from "@/utils/civilDate";
 import { BsCreditCard2Front } from "react-icons/bs";
 import Link from "next/link";
 
@@ -76,109 +74,40 @@ export default function Transactions() {
     year,
     month,
     creditCards,
-    allTransactions,
-    accounts,
-    addTransaction,
-    refreshAccounts,
+    cardInvoices,
   } = useUser();
 
-  const [payingCard, setPayingCard] = useState<{
-    card: ICreditCard;
-    amount: number;
-  } | null>(null);
-  const [payAccountId, setPayAccountId] = useState("");
-  const [payLoading, setPayLoading] = useState(false);
-  const [payError, setPayError] = useState<string | null>(null);
+  const [payingCard, setPayingCard] = useState<ICreditCard | null>(null);
 
-  // Compute invoice amount for each card in the navigated month
-  const cardInvoices = useMemo(() => {
-    if (!creditCards || !allTransactions) return [];
+  // Faturas pelo resolver (fonte única, C4): ciclo cujo vencimento
+  // cai no mês navegado; pagamento sempre pelo ciclo pagável.
+  const visibleInvoices = useMemo(() => {
+    if (!creditCards) return [];
     return creditCards
       .map((card) => {
-        const {
-          closed: { start, end, dueDate },
-          open,
-        } = getBillingPeriods(card.closingDay, card.dueDay);
-        let bill = 0;
-        let nextBill = 0;
-        for (const t of allTransactions) {
-          if (t.creditCardId !== card.id) continue;
-          if (t.type !== TransactionTypes.WITHDRAW) continue;
-          const excluded = new Set(t.recurrence?.excludedInstallments ?? []);
-          t.paymentHistory.forEach((p, idx) => {
-            if (excluded.has(idx + 1)) return;
-            const d = new Date(p.dueDate);
-            if (d >= start && d < end) bill += p.amount;
-            if (d >= open.start && d < open.end) nextBill += p.amount;
-          });
-        }
-        // Detecta pagamento de fatura
-        const paidEntry = allTransactions.find(
-          (t) =>
-            t.description === `Fatura ${card.name}` &&
-            !t.creditCardId &&
-            t.accountId &&
-            t.paymentHistory?.[0]?.isPaid === true &&
-            new Date(t.dueDate) >= start
-        );
+        const cycles = cardInvoices.listCycles(card.id);
+        const cycle =
+          cycles.find((c) => {
+            const due = civilFromDate(c.dueDate);
+            return due.year === year && due.month === month && c.total > 0;
+          }) ?? null;
+        if (!cycle) return null;
+        const open = cardInvoices.getOpenCycleSummary(card.id);
         return {
           card,
-          bill,
-          dueDate,
-          nextBill,
-          isPaid: !!paidEntry,
-          paidAt: paidEntry?.paymentHistory?.[0]?.paidAt ?? null,
+          cycle,
+          bill: cycle.total,
+          dueDate: cycle.dueDate,
+          nextBill: open?.total ?? 0,
+          isPaid: cycle.status === "paid",
         };
       })
-      .filter(({ bill }) => bill > 0);
-  }, [creditCards, allTransactions]);
+      .filter((v): v is NonNullable<typeof v> => v !== null);
+  }, [creditCards, cardInvoices, year, month]);
 
-  // Only show invoices for the currently navigated month
-  const visibleInvoices = useMemo(
-    () =>
-      cardInvoices.filter(
-        ({ dueDate }) =>
-          dueDate.getFullYear() === year && dueDate.getMonth() + 1 === month
-      ),
-    [cardInvoices, year, month]
-  );
-
-  const handlePayInvoice = async () => {
-    if (!payingCard || !payAccountId) {
-      setPayError("Selecione uma conta.");
-      return;
-    }
-    setPayLoading(true);
-    setPayError(null);
-    try {
-      const today = new Date();
-      const tx = await createTransactionController({
-        accountId: payAccountId,
-        type: TransactionTypes.WITHDRAW,
-        kind: TransactionKind.SIMPLE,
-        description: `Fatura ${payingCard.card.name}`,
-        amount: payingCard.amount,
-        dueDate: today,
-        categoryId: "",
-        invoiceCardId: payingCard.card.id,
-        invoiceCycle: getLastClosedCycle(payingCard.card, today).key,
-        recurrence: {},
-      });
-      await payerTransactionController(
-        tx.id,
-        today.getFullYear(),
-        today.getMonth() + 1,
-        payAccountId
-      );
-      addTransaction(tx);
-      await refreshAccounts();
-      setPayingCard(null);
-    } catch (e) {
-      setPayError((e instanceof Error ? e.message : undefined) ?? "Erro ao registrar pagamento.");
-    } finally {
-      setPayLoading(false);
-    }
-  };
+  const payableCycle = payingCard
+    ? cardInvoices.getPayableCycle(payingCard.id)
+    : null;
 
   // ── Filtros ─────────────────────────────────────────────────
   const [search, setSearch] = useState("");
@@ -322,6 +251,8 @@ export default function Transactions() {
   }) {
     return (
       <button
+        type="button"
+        aria-pressed={active}
         onClick={onClick}
         className={chipBase}
         style={{
@@ -442,7 +373,7 @@ export default function Transactions() {
             style={{ borderColor: "var(--border-subtle)" }}
           >
             {visibleInvoices.map(
-              ({ card, bill, dueDate, nextBill, isPaid, paidAt }) => {
+              ({ card, cycle, bill, dueDate, nextBill, isPaid }) => {
                 const today = new Date();
                 const isOverdue = !isPaid && dueDate < today;
                 return (
@@ -464,8 +395,12 @@ export default function Transactions() {
                         {isPaid ? (
                           /* Pago: linha secundária mostra o que foi pago (discreta) */
                           <p className="text-[10px]" style={{ color: "var(--text-disabled)" }}>
-                            <FiCheck className="inline h-2.5 w-2.5 mr-0.5" style={{ color: "var(--green)" }} />
-                            {fmt(bill)}{paidAt ? ` · ${new Date(paidAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}` : ""}
+                            <FiCheck className="inline h-2.5 w-2.5 mr-0.5" style={{ color: "var(--green)" }} aria-hidden />
+                            {fmt(bill)} pago
+                          </p>
+                        ) : cycle.partiallyPaid ? (
+                          <p className="text-[10px]" style={{ color: "var(--yellow)" }}>
+                            Parcial · restam {fmt(cycle.remaining)}
                           </p>
                         ) : (
                           <p className="text-[10px]" style={{ color: isOverdue ? "var(--red)" : "var(--yellow)" }}>
@@ -499,14 +434,12 @@ export default function Transactions() {
                         /* Não pago: valor em destaque + botão pagar */
                         <>
                           <p className="text-sm font-bold" style={{ color: isOverdue ? "var(--red)" : "var(--yellow)" }}>
-                            {fmt(bill)}
+                            {fmt(cycle.remaining)}
                           </p>
                           <button
-                            onClick={() => {
-                              setPayingCard({ card, amount: bill });
-                              setPayAccountId(accounts?.[0]?.id ?? "");
-                              setPayError(null);
-                            }}
+                            type="button"
+                            aria-label={`Pagar fatura do cartão ${card.name}`}
+                            onClick={() => setPayingCard(card)}
                             className="text-[11px] px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer"
                             style={{
                               background: "var(--accent-dim)",
@@ -527,93 +460,13 @@ export default function Transactions() {
         </div>
       )}
 
-      {/* Modal de pagamento */}
-      {payingCard && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: "rgba(0,0,0,0.6)" }}
-          onClick={() => setPayingCard(null)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4"
-            style={{
-              background: "var(--bg-surface)",
-              border: "1px solid var(--border-subtle)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p
-              className="font-semibold"
-              style={{ color: "var(--text-primary)" }}
-            >
-              Pagar fatura · {payingCard.card.name}
-            </p>
-            <div
-              className="rounded-xl p-4 text-center"
-              style={{ background: "var(--bg-overlay)" }}
-            >
-              <p
-                className="text-xs mb-1"
-                style={{ color: "var(--text-muted)" }}
-              >
-                Valor da fatura
-              </p>
-              <p className="text-2xl font-bold" style={{ color: "var(--red)" }}>
-                {payingCard.amount.toLocaleString("pt-BR", {
-                  style: "currency",
-                  currency: "BRL",
-                })}
-              </p>
-            </div>
-            <div>
-              <label
-                className="text-xs mb-1 block"
-                style={{ color: "var(--text-muted)" }}
-              >
-                Debitar da conta
-              </label>
-              <select
-                className="input w-full"
-                value={payAccountId}
-                onChange={(e) => setPayAccountId(e.target.value)}
-              >
-                {(accounts ?? []).map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} —{" "}
-                    {a.balance.toLocaleString("pt-BR", {
-                      style: "currency",
-                      currency: "BRL",
-                    })}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {payError && (
-              <p className="text-xs" style={{ color: "var(--red)" }}>
-                {payError}
-              </p>
-            )}
-            <div className="flex gap-2">
-              <button
-                onClick={() => setPayingCard(null)}
-                className="flex-1 button"
-                style={{
-                  background: "var(--bg-overlay)",
-                  color: "var(--text-secondary)",
-                }}
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handlePayInvoice}
-                disabled={payLoading}
-                className="flex-1 button button-primary"
-              >
-                {payLoading ? "Registrando..." : "Confirmar"}
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* Modal de pagamento (compartilhado, ciclo pagável) */}
+      {payingCard && payableCycle && payableCycle.remaining > 0 && (
+        <PayInvoiceModal
+          card={payingCard}
+          cycle={payableCycle}
+          onClose={() => setPayingCard(null)}
+        />
       )}
 
       {/* Barra de busca + filtros */}
@@ -630,11 +483,12 @@ export default function Transactions() {
             style={{ color: "var(--text-muted)" }}
           />
           <input
-            type="text"
+            type="search"
+            aria-label="Buscar por descrição"
             placeholder="Buscar por descrição..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="flex-1 bg-transparent text-sm outline-none"
+            className="flex-1 bg-transparent text-sm"
             style={{
               color: "var(--text-primary)",
               fontFamily: "var(--font-sans)",
@@ -642,15 +496,21 @@ export default function Transactions() {
           />
           {search && (
             <button
+              type="button"
+              aria-label="Limpar busca"
               onClick={() => setSearch("")}
+              className="h-10 w-10 flex items-center justify-center"
               style={{ color: "var(--text-muted)" }}
             >
-              <FiX className="h-3.5 w-3.5" />
+              <FiX className="h-3.5 w-3.5" aria-hidden />
             </button>
           )}
         </div>
 
         <button
+          type="button"
+          aria-expanded={showFilters}
+          aria-controls="transactions-filters-panel"
           onClick={() => setShowFilters((p) => !p)}
           className="flex items-center gap-1.5 px-3 h-10 rounded-xl text-sm font-medium transition-all cursor-pointer"
           style={{
@@ -690,6 +550,7 @@ export default function Transactions() {
       {/* Painel filtros avançados */}
       {showFilters && (
         <div
+          id="transactions-filters-panel"
           className="rounded-sm p-4 flex flex-col gap-4 animate-fade-in"
           style={{
             background: "var(--bg-surface)",
@@ -699,12 +560,13 @@ export default function Transactions() {
         >
           <div>
             <p
+              id="filter-status-label"
               className="text-[0.65rem] font-semibold uppercase tracking-wider mb-2"
               style={{ color: "var(--text-muted)" }}
             >
               Status
             </p>
-            <div className="flex flex-wrap gap-1.5">
+            <div role="group" aria-labelledby="filter-status-label" className="flex flex-wrap gap-1.5">
               {(["all", "unpaid", "paid"] as StatusFilter[]).map((v) => (
                 <Chip
                   key={v}
@@ -722,12 +584,13 @@ export default function Transactions() {
           </div>
           <div>
             <p
+              id="filter-type-label"
               className="text-[0.65rem] font-semibold uppercase tracking-wider mb-2"
               style={{ color: "var(--text-muted)" }}
             >
               Tipo
             </p>
-            <div className="flex flex-wrap gap-1.5">
+            <div role="group" aria-labelledby="filter-type-label" className="flex flex-wrap gap-1.5">
               {(["all", "deposit", "withdraw"] as TypeFilter[]).map((v) => (
                 <Chip
                   key={v}
@@ -745,12 +608,13 @@ export default function Transactions() {
           </div>
           <div>
             <p
+              id="filter-kind-label"
               className="text-[0.65rem] font-semibold uppercase tracking-wider mb-2"
               style={{ color: "var(--text-muted)" }}
             >
               Recorrência
             </p>
-            <div className="flex flex-wrap gap-1.5">
+            <div role="group" aria-labelledby="filter-kind-label" className="flex flex-wrap gap-1.5">
               {(["all", "simple", "fixed", "installment"] as KindFilter[]).map(
                 (v) => (
                   <Chip
@@ -778,7 +642,7 @@ export default function Transactions() {
               >
                 Categoria
               </p>
-              <div className="flex flex-wrap gap-1.5">
+              <div role="group" aria-labelledby="filter-category-label" className="flex flex-wrap gap-1.5">
                 <Chip
                   active={categoryFilter === "all"}
                   onClick={() => setCategoryFilter("all")}
@@ -800,6 +664,7 @@ export default function Transactions() {
           {/* Data */}
           <div>
             <p
+              id="filter-date-label"
               className="text-[0.65rem] font-semibold uppercase tracking-wider mb-2"
               style={{ color: "var(--text-muted)" }}
             >
@@ -807,17 +672,19 @@ export default function Transactions() {
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1.5">
-                <span
+                <label
+                  htmlFor="filter-date-from"
                   className="text-xs"
                   style={{ color: "var(--text-muted)" }}
                 >
                   De
-                </span>
+                </label>
                 <input
+                  id="filter-date-from"
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="text-xs px-2 py-1 rounded-lg outline-none cursor-pointer"
+                  className="text-xs px-2 py-1 rounded-lg cursor-pointer"
                   style={{
                     background: "var(--bg-elevated)",
                     border: "1px solid var(--border-subtle)",
@@ -829,18 +696,20 @@ export default function Transactions() {
                 />
               </div>
               <div className="flex items-center gap-1.5">
-                <span
+                <label
+                  htmlFor="filter-date-to"
                   className="text-xs"
                   style={{ color: "var(--text-muted)" }}
                 >
                   Até
-                </span>
+                </label>
                 <input
+                  id="filter-date-to"
                   type="date"
                   value={dateTo}
                   min={dateFrom || undefined}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="text-xs px-2 py-1 rounded-lg outline-none cursor-pointer"
+                  className="text-xs px-2 py-1 rounded-lg cursor-pointer"
                   style={{
                     background: "var(--bg-elevated)",
                     border: "1px solid var(--border-subtle)",
@@ -883,6 +752,8 @@ export default function Transactions() {
               ].map((preset) => (
                 <button
                   key={preset.label}
+                  type="button"
+                  aria-pressed={dateFrom === preset.from && dateTo === preset.to}
                   onClick={() => {
                     const active =
                       dateFrom === preset.from && dateTo === preset.to;

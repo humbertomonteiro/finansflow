@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { createPortal } from "react-dom";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { FiArrowRight } from "react-icons/fi";
@@ -10,11 +9,12 @@ import { useUser } from "@/app/hooks/useUser";
 import Link from "next/link";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { TransactionDetails } from "./TransactionDetails";
+import { Modal } from "./Modal";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 import { IoMdArrowDown, IoMdArrowUp } from "react-icons/io";
-import { FiCheck, FiX, FiTrash, FiClock } from "react-icons/fi";
+import { FiCheck, FiX, FiTrash, FiClock, FiChevronDown } from "react-icons/fi";
 import { MdRepeat } from "react-icons/md";
 
 interface TransactionItemListProps {
@@ -262,8 +262,16 @@ export const TransactionItemList = ({
           >
             {/* Checkbox de seleção OU ícone de tipo */}
             {isSelecting ? (
-              <div
-                className="shrink-0 h-5 w-5 rounded border-2 flex items-center justify-center transition-all duration-150"
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={isSelected}
+                aria-label={`Selecionar ${transaction.description || "transação"}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCardClick();
+                }}
+                className="shrink-0 h-10 w-10 -m-2 rounded border-2 flex items-center justify-center transition-all duration-150"
                 style={{
                   background: isSelected ? "var(--accent)" : "transparent",
                   borderColor: isSelected
@@ -271,8 +279,8 @@ export const TransactionItemList = ({
                     : "var(--border-strong)",
                 }}
               >
-                {isSelected && <FiCheck className="h-3 w-3 text-white" />}
-              </div>
+                {isSelected && <FiCheck className="h-3 w-3 text-white" aria-hidden />}
+              </button>
             ) : (
               <div
                 className="shrink-0 rounded-full p-2"
@@ -436,25 +444,51 @@ export const TransactionItemList = ({
               )}
             </div>
 
+            {/* Expandir por teclado (UX6): a linha inteira continua
+                clicável com o mouse, mas o teclado usa este botão. */}
+            {!isSelecting && (
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                aria-label={`${isExpanded ? "Recolher" : "Expandir"} detalhes de ${transaction.description || "transação"}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCardClick();
+                }}
+                className="shrink-0 h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 btn-neutral"
+              >
+                <FiChevronDown
+                  className="h-4 w-4"
+                  aria-hidden
+                  style={{
+                    transform: isExpanded ? "rotate(180deg)" : undefined,
+                    transition: "transform 0.15s ease",
+                  }}
+                />
+              </button>
+            )}
+
             {/* Botão pagar / link cartão — oculto em modo seleção */}
             {!isSelecting &&
               (transaction.creditCardId ? (
                 <Link
                   href="/credit-cards"
                   onClick={(e) => e.stopPropagation()}
-                  title="Ver cartão de crédito"
-                  className="shrink-0 h-8 w-8 rounded-full flex items-center justify-center transition-all duration-200 btn-neutral"
+                  aria-label="Ver cartão de crédito"
+                  className="shrink-0 h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 btn-neutral"
                 >
-                  <BsCreditCard2Front className="h-4 w-4" />
+                  <BsCreditCard2Front className="h-4 w-4" aria-hidden />
                 </Link>
               ) : (
                 <button
+                  type="button"
                   onClick={handlePay}
                   disabled={(index === -1 && !isFixed) || isPaying}
-                  title={
+                  aria-pressed={!!payment?.isPaid}
+                  aria-label={
                     payment?.isPaid ? "Desfazer pagamento" : "Marcar como pago"
                   }
-                  className={`shrink-0 h-8 w-8 rounded-full flex items-center justify-center
+                  className={`shrink-0 h-10 w-10 rounded-full flex items-center justify-center
                     transition-all duration-200 cursor-pointer
                     disabled:opacity-30 disabled:cursor-not-allowed
                     ${payment?.isPaid ? "btn-paid" : "btn-neutral"}
@@ -594,96 +628,78 @@ export const TransactionItemList = ({
         />
       )}
 
-      {showAccountPicker &&
-        createPortal(
+      {showAccountPicker && (
+        <Modal
+          title={
+            isDeposit
+              ? "Em qual conta foi recebido?"
+              : "Em qual conta foi pago?"
+          }
+          onClose={() => setShowAccountPicker(false)}
+          maxWidthClass="max-w-sm"
+        >
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-            style={{
-              background: "rgba(7,11,20,0.85)",
-              backdropFilter: "blur(6px)",
-            }}
-            onClick={() => setShowAccountPicker(false)}
+            role="radiogroup"
+            aria-label="Conta do pagamento"
+            className="flex flex-col gap-2"
           >
-            <div
-              className="w-full max-w-sm flex flex-col rounded-2xl animate-fade-in-scale overflow-hidden"
-              style={{
-                background: "var(--bg-elevated)",
-                border: "1px solid var(--border-strong)",
-                boxShadow: "0 0 60px rgba(0,0,0,0.6)",
-              }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div
-                className="px-5 py-4 shrink-0"
-                style={{ borderBottom: "1px solid var(--border-subtle)" }}
+            {accounts?.map((acc) => (
+              <button
+                key={acc.id}
+                type="button"
+                role="radio"
+                aria-checked={pickerAccountId === acc.id}
+                onClick={() => setPickerAccountId(acc.id)}
+                className="flex items-center justify-between rounded-xl px-4 py-3 transition-all cursor-pointer min-h-[44px]"
+                style={{
+                  background:
+                    pickerAccountId === acc.id
+                      ? "var(--accent-dim)"
+                      : "var(--bg-overlay)",
+                  border: `1px solid ${
+                    pickerAccountId === acc.id
+                      ? "var(--border-accent)"
+                      : "var(--border-subtle)"
+                  }`,
+                  color:
+                    pickerAccountId === acc.id
+                      ? "var(--accent-light)"
+                      : "var(--text-secondary)",
+                }}
               >
-                <p
-                  className="text-sm font-semibold"
-                  style={{ color: "var(--text-primary)" }}
-                >
-                  {isDeposit
-                    ? "Em qual conta foi recebido?"
-                    : "Em qual conta foi pago?"}
-                </p>
-              </div>
-              <div className="px-5 py-4 flex flex-col gap-2">
-                {accounts?.map((acc) => (
-                  <button
-                    key={acc.id}
-                    onClick={() => setPickerAccountId(acc.id)}
-                    className="flex items-center justify-between rounded-xl px-4 py-3 transition-all cursor-pointer"
-                    style={{
-                      background:
-                        pickerAccountId === acc.id
-                          ? "var(--accent-dim)"
-                          : "var(--bg-overlay)",
-                      border: `1px solid ${
-                        pickerAccountId === acc.id
-                          ? "var(--border-accent)"
-                          : "var(--border-subtle)"
-                      }`,
-                      color:
-                        pickerAccountId === acc.id
-                          ? "var(--accent-light)"
-                          : "var(--text-secondary)",
-                    }}
-                  >
-                    <span className="text-sm font-medium">{acc.name}</span>
-                    <div className="flex items-center gap-2">
-                      {acc.id === transaction.accountId && (
-                        <span
-                          className="text-[0.65rem] px-2 py-0.5 rounded-full"
-                          style={{
-                            background: "var(--bg-elevated)",
-                            color: "var(--text-muted)",
-                          }}
-                        >
-                          cadastrada
-                        </span>
-                      )}
-                      {pickerAccountId === acc.id && (
-                        <FiCheck
-                          className="h-4 w-4"
-                          style={{ color: "var(--accent-light)" }}
-                        />
-                      )}
-                    </div>
-                  </button>
-                ))}
-              </div>
-              <div className="px-5 pb-5">
-                <button
-                  onClick={handleConfirmPay}
-                  className="button button-primary w-full"
-                >
-                  <FiCheck className="h-4 w-4" />
-                  Confirmar
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+                <span className="text-sm font-medium">{acc.name}</span>
+                <span className="flex items-center gap-2">
+                  {acc.id === transaction.accountId && (
+                    <span
+                      className="text-[0.65rem] px-2 py-0.5 rounded-full"
+                      style={{
+                        background: "var(--bg-elevated)",
+                        color: "var(--text-muted)",
+                      }}
+                    >
+                      cadastrada
+                    </span>
+                  )}
+                  {pickerAccountId === acc.id && (
+                    <FiCheck
+                      className="h-4 w-4"
+                      style={{ color: "var(--accent-light)" }}
+                      aria-hidden
+                    />
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={handleConfirmPay}
+            className="button button-primary w-full"
+          >
+            <FiCheck className="h-4 w-4" aria-hidden />
+            Confirmar
+          </button>
+        </Modal>
+      )}
     </>
   );
 };

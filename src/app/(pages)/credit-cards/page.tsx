@@ -20,6 +20,7 @@ import {
 } from "@/utils/cardBillEntries";
 import { compareCivil, todayCivil } from "@/utils/civilDate";
 import { PayInvoiceModal } from "@/app/components/shared/PayInvoiceModal";
+import { Modal } from "@/app/components/shared/Modal";
 import { BsCreditCard2Front } from "react-icons/bs";
 import {
   FiChevronDown,
@@ -30,8 +31,7 @@ import {
   FiTrash2,
   FiEdit2,
   FiCheck,
-  FiX,
-} from "react-icons/fi";
+  } from "react-icons/fi";
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -109,31 +109,11 @@ function EditCardModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.6)" }}
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4"
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-subtle)",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <p className="font-semibold" style={{ color: "var(--text-primary)" }}>
-            Editar cartão
-          </p>
-          <button onClick={onClose}>
-            <FiX className="h-4 w-4" style={{ color: "var(--text-muted)" }} />
-          </button>
-        </div>
-
+    <Modal title="Editar cartão" onClose={onClose} maxWidthClass="max-w-sm">
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
             <label
+              htmlFor="edit-card-name"
               className="text-xs mb-1 block"
               style={{ color: "var(--text-muted)" }}
             >
@@ -142,12 +122,16 @@ function EditCardModal({
             <input
               className="input w-full"
               placeholder="Ex: Nubank, Itaú..."
-              value={name}
+              id="edit-card-name"
+              aria-invalid={!!error}
+              aria-describedby={error ? "edit-card-error" : undefined}
+            value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </div>
           <div>
             <label
+              htmlFor="edit-card-limit"
               className="text-xs mb-1 block"
               style={{ color: "var(--text-muted)" }}
             >
@@ -156,7 +140,10 @@ function EditCardModal({
             <input
               className="input w-full"
               placeholder="5000"
-              value={limit}
+              id="edit-card-limit"
+              aria-invalid={!!error}
+              aria-describedby={error ? "edit-card-error" : undefined}
+            value={limit}
               onChange={(e) => setLimit(e.target.value)}
             />
           </div>
@@ -167,23 +154,33 @@ function EditCardModal({
             >
               Cor
             </label>
-            <div className="flex gap-2 flex-wrap">
+            <div role="radiogroup" aria-label="Cor do cartão" className="flex gap-1 flex-wrap">
               {CARD_COLORS.map((c) => (
                 <button
                   key={c.hex}
+                  type="button"
+                  role="radio"
+                  aria-checked={color === c.hex}
+                  aria-label={`Cor ${c.label}`}
                   onClick={() => setColor(c.hex)}
-                  className="w-6 h-6 rounded-full border-2 transition-all"
-                  style={{
-                    background: c.hex,
-                    borderColor: color === c.hex ? "white" : "transparent",
-                  }}
+                  className="w-10 h-10 rounded-full flex items-center justify-center transition-all"
                   title={c.label}
-                />
+                >
+                  <span
+                    aria-hidden
+                    className="w-6 h-6 rounded-full border-2"
+                    style={{
+                      background: c.hex,
+                      borderColor: color === c.hex ? "white" : "transparent",
+                    }}
+                  />
+                </button>
               ))}
             </div>
           </div>
           <div>
             <label
+              htmlFor="edit-card-closing"
               className="text-xs mb-1 block"
               style={{ color: "var(--text-muted)" }}
             >
@@ -192,12 +189,16 @@ function EditCardModal({
             <input
               className="input w-full"
               placeholder="1–28"
-              value={closingDay}
+              id="edit-card-closing"
+              aria-invalid={!!error}
+              aria-describedby={error ? "edit-card-error" : undefined}
+            value={closingDay}
               onChange={(e) => setClosingDay(e.target.value)}
             />
           </div>
           <div>
             <label
+              htmlFor="edit-card-due"
               className="text-xs mb-1 block"
               style={{ color: "var(--text-muted)" }}
             >
@@ -206,14 +207,17 @@ function EditCardModal({
             <input
               className="input w-full"
               placeholder="1–28"
-              value={dueDay}
+              id="edit-card-due"
+              aria-invalid={!!error}
+              aria-describedby={error ? "edit-card-error" : undefined}
+            value={dueDay}
               onChange={(e) => setDueDay(e.target.value)}
             />
           </div>
         </div>
 
         {error && (
-          <p className="text-xs" style={{ color: "var(--red)" }}>
+          <p id="edit-card-error" role="alert" className="text-xs" style={{ color: "var(--red)" }}>
             {error}
           </p>
         )}
@@ -225,8 +229,7 @@ function EditCardModal({
         >
           {loading ? "Salvando..." : "Salvar alterações"}
         </button>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -274,16 +277,20 @@ function BillEntryRow({
           -{fmt(entry.amount)}
         </p>
         <button
+          type="button"
+          aria-label={`Editar lançamento ${entry.description}`}
           onClick={() => onEditTx(entry.txId)}
-          className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+          className="w-10 h-10 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
           style={{ background: "var(--bg-overlay)" }}
           title="Editar"
         >
           <FiEdit2 className="h-3 w-3" style={{ color: "var(--text-muted)" }} />
         </button>
         <button
+          type="button"
+          aria-label={`Apagar lançamento ${entry.description}`}
           onClick={() => onDeleteTx(entry.txId)}
-          className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+          className="w-10 h-10 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
           style={{ background: "var(--red-dim)" }}
           title="Apagar"
         >
@@ -471,7 +478,7 @@ function InstallmentsSection({
     <span className="flex items-center gap-1 shrink-0">
       <button
         onClick={() => onEditTx(txId)}
-        className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+        className="w-10 h-10 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
         style={{ background: "var(--bg-overlay)" }}
         title="Editar"
         aria-label="Editar parcelamento"
@@ -480,7 +487,7 @@ function InstallmentsSection({
       </button>
       <button
         onClick={() => onDeleteTx(txId)}
-        className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+        className="w-10 h-10 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
         style={{ background: "var(--red-dim)" }}
         title="Apagar"
         aria-label="Apagar parcelamento"
@@ -745,7 +752,7 @@ function CreditCardSection({
           <div className="flex items-center gap-2">
             <button
               onClick={onEdit}
-              className="w-8 h-8 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
+              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
               style={{
                 background: "var(--bg-overlay)",
                 border: "1px solid transparent",
@@ -760,7 +767,7 @@ function CreditCardSection({
             </button>
             <button
               onClick={onDelete}
-              className="w-8 h-8 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
+              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
               style={{
                 background: "var(--red-dim)",
                 border: "1px solid transparent",
@@ -779,6 +786,11 @@ function CreditCardSection({
         {/* Limite: único lugar com comprometido/disponível */}
         <div>
           <div
+            role="progressbar"
+            aria-label={`Limite comprometido do cartão ${card.name}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(usagePercent)}
             className="h-1.5 rounded-full overflow-hidden"
             style={{ background: "var(--bg-overlay)" }}
           >
@@ -880,7 +892,7 @@ function CreditCardSection({
                 canPrev && setSelectedKey(cycles[selectedIndex - 1].key)
               }
               disabled={!canPrev}
-              className="w-7 h-7 rounded-lg flex items-center justify-center transition-all"
+              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all"
               style={navButtonStyle(canPrev)}
               title="Fatura anterior"
               aria-label="Fatura anterior"
@@ -889,6 +901,7 @@ function CreditCardSection({
             </button>
             <span className="flex items-center gap-2">
               <span
+                aria-live="polite"
                 className="text-sm font-medium text-center"
                 style={{ color: "var(--text-primary)" }}
               >
@@ -901,7 +914,7 @@ function CreditCardSection({
                 canNext && setSelectedKey(cycles[selectedIndex + 1].key)
               }
               disabled={!canNext}
-              className="w-7 h-7 rounded-lg flex items-center justify-center transition-all"
+              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all"
               style={navButtonStyle(canNext)}
               title="Próxima fatura"
               aria-label="Próxima fatura"
@@ -1039,28 +1052,7 @@ function EditTransactionModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.6)" }}
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4"
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-subtle)",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <p className="font-semibold" style={{ color: "var(--text-primary)" }}>
-            Editar transação
-          </p>
-          <button onClick={onClose}>
-            <FiX className="h-4 w-4" style={{ color: "var(--text-muted)" }} />
-          </button>
-        </div>
-
+    <Modal title="Editar transação" onClose={onClose} maxWidthClass="max-w-sm">
         {isInstallment && (
           <p
             className="text-xs px-3 py-2 rounded-lg"
@@ -1072,10 +1064,13 @@ function EditTransactionModal({
 
         <div className="flex flex-col gap-3">
           <div>
-            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+            <label htmlFor="edit-tx-description" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
               Descrição
             </label>
             <input
+              id="edit-tx-description"
+              aria-invalid={!!error}
+              aria-describedby={error ? "edit-tx-error" : undefined}
               className="input w-full"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -1083,10 +1078,14 @@ function EditTransactionModal({
           </div>
 
           <div>
-            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+            <label htmlFor="edit-tx-amount" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
               {isInstallment ? `Valor por parcela (R$)` : "Valor (R$)"}
             </label>
             <input
+              id="edit-tx-amount"
+              inputMode="decimal"
+              aria-invalid={!!error}
+              aria-describedby={error ? "edit-tx-error" : undefined}
               className="input w-full"
               placeholder="0,00"
               value={amount}
@@ -1095,10 +1094,11 @@ function EditTransactionModal({
           </div>
 
           <div>
-            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+            <label htmlFor="edit-tx-category" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
               Categoria
             </label>
             <select
+              id="edit-tx-category"
               className="input w-full"
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
@@ -1114,7 +1114,7 @@ function EditTransactionModal({
         </div>
 
         {error && (
-          <p className="text-xs" style={{ color: "var(--red)" }}>
+          <p id="edit-tx-error" role="alert" className="text-xs" style={{ color: "var(--red)" }}>
             {error}
           </p>
         )}
@@ -1126,8 +1126,7 @@ function EditTransactionModal({
         >
           {loading ? "Salvando..." : "Salvar alterações"}
         </button>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -1208,6 +1207,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
           <label
+            htmlFor="new-card-name"
             className="text-xs mb-1 block"
             style={{ color: "var(--text-muted)" }}
           >
@@ -1216,12 +1216,16 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
           <input
             className="input w-full"
             placeholder="Ex: Nubank, Itaú..."
+            id="new-card-name"
+            aria-invalid={!!error}
+            aria-describedby={error ? "new-card-error" : undefined}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
         </div>
         <div>
           <label
+            htmlFor="new-card-limit"
             className="text-xs mb-1 block"
             style={{ color: "var(--text-muted)" }}
           >
@@ -1230,6 +1234,9 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
           <input
             className="input w-full"
             placeholder="5000"
+            id="new-card-limit"
+            aria-invalid={!!error}
+            aria-describedby={error ? "new-card-error" : undefined}
             value={limit}
             onChange={(e) => setLimit(e.target.value)}
           />
@@ -1241,23 +1248,33 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
           >
             Cor
           </label>
-          <div className="flex gap-2 flex-wrap">
+          <div role="radiogroup" aria-label="Cor do cartão" className="flex gap-1 flex-wrap">
             {CARD_COLORS.map((c) => (
               <button
                 key={c.hex}
+                type="button"
+                role="radio"
+                aria-checked={color === c.hex}
+                aria-label={`Cor ${c.label}`}
                 onClick={() => setColor(c.hex)}
-                className="w-6 h-6 rounded-full border-2 transition-all"
-                style={{
-                  background: c.hex,
-                  borderColor: color === c.hex ? "white" : "transparent",
-                }}
+                className="w-10 h-10 rounded-full flex items-center justify-center transition-all"
                 title={c.label}
-              />
+              >
+                <span
+                  aria-hidden
+                  className="w-6 h-6 rounded-full border-2"
+                  style={{
+                    background: c.hex,
+                    borderColor: color === c.hex ? "white" : "transparent",
+                  }}
+                />
+              </button>
             ))}
           </div>
         </div>
         <div>
           <label
+            htmlFor="new-card-closing"
             className="text-xs mb-1 block"
             style={{ color: "var(--text-muted)" }}
           >
@@ -1266,12 +1283,16 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
           <input
             className="input w-full"
             placeholder="1–28"
+            id="new-card-closing"
+            aria-invalid={!!error}
+            aria-describedby={error ? "new-card-error" : undefined}
             value={closingDay}
             onChange={(e) => setClosingDay(e.target.value)}
           />
         </div>
         <div>
           <label
+            htmlFor="new-card-due"
             className="text-xs mb-1 block"
             style={{ color: "var(--text-muted)" }}
           >
@@ -1280,6 +1301,9 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
           <input
             className="input w-full"
             placeholder="1–28"
+            id="new-card-due"
+            aria-invalid={!!error}
+            aria-describedby={error ? "new-card-error" : undefined}
             value={dueDay}
             onChange={(e) => setDueDay(e.target.value)}
           />
@@ -1287,7 +1311,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
       </div>
 
       {error && (
-        <p className="text-xs" style={{ color: "var(--red)" }}>
+        <p id="new-card-error" role="alert" className="text-xs" style={{ color: "var(--red)" }}>
           {error}
         </p>
       )}

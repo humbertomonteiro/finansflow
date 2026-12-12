@@ -323,10 +323,12 @@ export const TransactionList = ({
         )}
 
         <button
+          type="button"
+          aria-pressed={isSelecting}
           onClick={() =>
             isSelecting ? exitSelectionMode() : setIsSelecting(true)
           }
-          className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full transition-all cursor-pointer ml-auto sort-btn"
+          className="flex items-center gap-1.5 text-xs px-3 py-1.5 min-h-[40px] rounded-full transition-all cursor-pointer ml-auto sort-btn"
         >
           {isSelecting ? (
             <>
@@ -376,8 +378,12 @@ export const TransactionList = ({
                 <div className="flex items-center gap-2">
                   {isSelecting && (
                     <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={allGroupSelected ? true : someGroupSelected ? "mixed" : false}
+                      aria-label={`Selecionar transações de ${format(group.date, "d 'de' MMMM", { locale: ptBR })}`}
                       onClick={toggleGroupSelect}
-                      className="text-gray-500 hover:text-violet-400 transition-colors cursor-pointer"
+                      className="h-10 w-10 -m-2 flex items-center justify-center text-gray-500 hover:text-violet-400 transition-colors cursor-pointer"
                     >
                       {allGroupSelected ? (
                         <FiCheckSquare className="h-4 w-4 text-violet-400" />
@@ -444,11 +450,13 @@ export const TransactionList = ({
                   {selectionMetrics.count !== 1 ? "s" : ""}
                 </span>
                 <button
+                  type="button"
+                  aria-label="Sair do modo de seleção"
                   onClick={exitSelectionMode}
-                  className="transition-colors cursor-pointer"
+                  className="h-10 w-10 -m-2 flex items-center justify-center transition-colors cursor-pointer"
                   style={{ color: "var(--text-muted)" }}
                 >
-                  <FiX className="h-4 w-4" />
+                  <FiX className="h-4 w-4" aria-hidden />
                 </button>
               </div>
 

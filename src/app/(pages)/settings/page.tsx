@@ -398,6 +398,8 @@ export default function Settings() {
         <li>
           <button
             onClick={() => togglePanel("accounts")}
+            aria-expanded={activePanel === "accounts"}
+            aria-controls="settings-panel-accounts"
             className="w-full flex items-center justify-between gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
             style={{
               borderBottom: "1px solid var(--border-subtle)",
@@ -407,13 +409,14 @@ export default function Settings() {
               <MdOutlineAccountBalance className="h-5 w-5" />
               Contas
             </span>
-            <span className="text-xs text-gray-600">
+            <span className="text-xs" style={{ color: "var(--text-muted)" }}>
               {accounts?.length ?? 0}/3
             </span>
           </button>
 
           {activePanel === "accounts" && (
             <div
+              id="settings-panel-accounts"
               className="rounded-sm mx-2 my-2 p-4 flex flex-col gap-4"
               style={{ background: "var(--bg-surface)" }}
             >
@@ -445,11 +448,13 @@ export default function Settings() {
                         </p>
                       </div>
                       <button
+                        type="button"
+                        aria-label={`Remover conta ${account.name}`}
                         onClick={() => handleRemoveAccount(account)}
                         disabled={accountLoading}
-                        className="h-8 w-8 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
+                        className="h-10 w-10 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
                       >
-                        <MdDelete className="h-4 w-4" />
+                        <MdDelete className="h-4 w-4" aria-hidden />
                       </button>
                     </div>
                   ))
@@ -475,28 +480,41 @@ export default function Settings() {
                   >
                     Nova conta
                   </p>
-                  <input
-                    className="input"
-                    type="text"
-                    placeholder="Nome da conta (ex: Nubank, Carteira)"
-                    value={newAccountName}
-                    onChange={(e) => setNewAccountName(e.target.value)}
-                  />
-                  <input
-                    className="input"
-                    type="text"
-                    placeholder="Saldo inicial (ex: 1500,00)"
-                    value={newAccountBalance}
-                    onChange={(e) => setNewAccountBalance(e.target.value)}
-                  />
+                  <div>
+                    <label htmlFor="settings-account-name" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Nome da conta</label>
+                    <input
+                      id="settings-account-name"
+                      aria-invalid={!!accountError}
+                      aria-describedby={accountError ? "settings-account-error" : undefined}
+                      className="input"
+                      type="text"
+                      placeholder="Nome da conta (ex: Nubank, Carteira)"
+                      value={newAccountName}
+                      onChange={(e) => setNewAccountName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="settings-account-balance" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Saldo inicial (R$)</label>
+                    <input
+                      id="settings-account-balance"
+                      inputMode="decimal"
+                      aria-invalid={!!accountError}
+                      aria-describedby={accountError ? "settings-account-error" : undefined}
+                      className="input"
+                      type="text"
+                      placeholder="Saldo inicial (ex: 1500,00)"
+                      value={newAccountBalance}
+                      onChange={(e) => setNewAccountBalance(e.target.value)}
+                    />
+                  </div>
                   {accountError && (
-                    <p className="text-red-400 text-xs flex items-center gap-1">
-                      <FiAlertCircle className="h-3 w-3" /> {accountError}
+                    <p id="settings-account-error" role="alert" className="text-xs flex items-center gap-1" style={{ color: "var(--red)" }}>
+                      <FiAlertCircle className="h-3 w-3" aria-hidden /> {accountError}
                     </p>
                   )}
                   {accountSuccess && (
-                    <p className="text-green-400 text-xs flex items-center gap-1">
-                      <MdCheck className="h-3 w-3" /> {accountSuccess}
+                    <p role="status" className="text-xs flex items-center gap-1" style={{ color: "var(--green)" }}>
+                      <MdCheck className="h-3 w-3" aria-hidden /> {accountSuccess}
                     </p>
                   )}
                   <button
@@ -534,6 +552,8 @@ export default function Settings() {
         <li>
           <button
             onClick={() => togglePanel("credit-cards")}
+            aria-expanded={activePanel === "credit-cards"}
+            aria-controls="settings-panel-credit-cards"
             className="w-full flex items-center justify-between gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
             style={{ borderBottom: "1px solid var(--border-subtle)" }}
           >
@@ -546,6 +566,7 @@ export default function Settings() {
 
           {activePanel === "credit-cards" && (
             <div
+              id="settings-panel-credit-cards"
               className="rounded-sm mx-2 my-2 p-4 flex flex-col gap-4"
               style={{ background: "var(--bg-surface)" }}
             >
@@ -593,13 +614,15 @@ export default function Settings() {
                         </div>
                       </div>
                       <button
+                        type="button"
+                        aria-label={`Remover cartão ${card.name}`}
                         onClick={() =>
                           handleRemoveCreditCard(card.id, card.name)
                         }
                         disabled={cardLoading}
-                        className="h-8 w-8 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
+                        className="h-10 w-10 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
                       >
-                        <MdDelete className="h-4 w-4" />
+                        <MdDelete className="h-4 w-4" aria-hidden />
                       </button>
                     </div>
                   ))
@@ -622,26 +645,42 @@ export default function Settings() {
                   <p className="text-gray-400 text-sm font-medium">
                     Novo cartão
                   </p>
-                  <input
-                    className="input"
-                    type="text"
-                    placeholder="Nome do cartão (ex: Nubank, Inter)"
-                    value={newCardName}
-                    onChange={(e) => setNewCardName(e.target.value)}
-                  />
-                  <input
-                    className="input"
-                    type="text"
-                    placeholder="Limite de crédito (ex: 5.000,00)"
-                    value={newCardLimit}
-                    onChange={(e) => setNewCardLimit(e.target.value)}
-                  />
+                  <div>
+                    <label htmlFor="settings-card-name" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Nome do cartão</label>
+                    <input
+                      id="settings-card-name"
+                      aria-invalid={!!cardError}
+                      aria-describedby={cardError ? "settings-card-error" : undefined}
+                      className="input"
+                      type="text"
+                      placeholder="Nome do cartão (ex: Nubank, Inter)"
+                      value={newCardName}
+                      onChange={(e) => setNewCardName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="settings-card-limit" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Limite de crédito (R$)</label>
+                    <input
+                      id="settings-card-limit"
+                      inputMode="decimal"
+                      aria-invalid={!!cardError}
+                      aria-describedby={cardError ? "settings-card-error" : undefined}
+                      className="input"
+                      type="text"
+                      placeholder="Limite de crédito (ex: 5.000,00)"
+                      value={newCardLimit}
+                      onChange={(e) => setNewCardLimit(e.target.value)}
+                    />
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <p className="text-gray-500 text-xs mb-1">
+                      <label htmlFor="settings-card-closing" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
                         Dia de fechamento
-                      </p>
+                      </label>
                       <input
+                        id="settings-card-closing"
+                        aria-invalid={!!cardError}
+                        aria-describedby={cardError ? "settings-card-error" : undefined}
                         className="input"
                         type="number"
                         min={1}
@@ -652,10 +691,13 @@ export default function Settings() {
                       />
                     </div>
                     <div>
-                      <p className="text-gray-500 text-xs mb-1">
+                      <label htmlFor="settings-card-due" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
                         Dia de vencimento
-                      </p>
+                      </label>
                       <input
+                        id="settings-card-due"
+                        aria-invalid={!!cardError}
+                        aria-describedby={cardError ? "settings-card-error" : undefined}
                         className="input"
                         type="number"
                         min={1}
@@ -667,35 +709,43 @@ export default function Settings() {
                     </div>
                   </div>
                   <div>
-                    <p className="text-gray-500 text-xs mb-2">Cor do cartão</p>
-                    <div className="flex gap-2 flex-wrap">
+                    <p id="settings-card-color-label" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Cor do cartão</p>
+                    <div role="radiogroup" aria-labelledby="settings-card-color-label" className="flex gap-1 flex-wrap">
                       {CARD_COLORS.map((c) => (
                         <button
                           key={c.hex}
                           type="button"
+                          role="radio"
+                          aria-checked={newCardColor === c.hex}
+                          aria-label={`Cor ${c.label}`}
                           title={c.label}
                           onClick={() => setNewCardColor(c.hex)}
-                          className="w-7 h-7 rounded-sm transition-all"
-                          style={{
-                            background: c.hex,
-                            outline:
-                              newCardColor === c.hex
-                                ? `2px solid white`
-                                : "none",
-                            outlineOffset: "2px",
-                          }}
-                        />
+                          className="w-10 h-10 rounded-sm flex items-center justify-center transition-all"
+                        >
+                          <span
+                            aria-hidden
+                            className="w-7 h-7 rounded-sm"
+                            style={{
+                              background: c.hex,
+                              outline:
+                                newCardColor === c.hex
+                                  ? `2px solid white`
+                                  : "none",
+                              outlineOffset: "2px",
+                            }}
+                          />
+                        </button>
                       ))}
                     </div>
                   </div>
                   {cardError && (
-                    <p className="text-red-400 text-xs flex items-center gap-1">
-                      <FiAlertCircle className="h-3 w-3" /> {cardError}
+                    <p id="settings-card-error" role="alert" className="text-xs flex items-center gap-1" style={{ color: "var(--red)" }}>
+                      <FiAlertCircle className="h-3 w-3" aria-hidden /> {cardError}
                     </p>
                   )}
                   {cardSuccess && (
-                    <p className="text-green-400 text-xs flex items-center gap-1">
-                      <MdCheck className="h-3 w-3" /> {cardSuccess}
+                    <p role="status" className="text-xs flex items-center gap-1" style={{ color: "var(--green)" }}>
+                      <MdCheck className="h-3 w-3" aria-hidden /> {cardSuccess}
                     </p>
                   )}
                   <button
@@ -729,6 +779,8 @@ export default function Settings() {
         <li>
           <button
             onClick={() => togglePanel("categories")}
+            aria-expanded={activePanel === "categories"}
+            aria-controls="settings-panel-categories"
             className="w-full flex items-center justify-between gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
             style={{ borderBottom: "1px solid var(--border-subtle)" }}
           >
@@ -743,6 +795,7 @@ export default function Settings() {
 
           {activePanel === "categories" && (
             <div
+              id="settings-panel-categories"
               className="rounded-sm mx-2 my-2 p-4 flex flex-col gap-4"
               style={{ background: "var(--bg-surface)" }}
             >
@@ -763,11 +816,13 @@ export default function Settings() {
                           {cat.name}
                         </span>
                         <button
+                          type="button"
+                          aria-label={`Remover categoria ${cat.name}`}
                           onClick={() => handleRemoveCategory(cat)}
                           disabled={categoryLoading}
-                          className="h-7 w-7 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
+                          className="h-10 w-10 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
                         >
-                          <MdDelete className="h-3 w-3" />
+                          <MdDelete className="h-3 w-3" aria-hidden />
                         </button>
                       </div>
                     ))}
@@ -787,21 +842,27 @@ export default function Settings() {
                   >
                     Nova categoria
                   </p>
-                  <input
-                    className="input"
-                    type="text"
-                    placeholder="Ex: Viagens, Pets, Academia..."
-                    value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
-                  />
+                  <div>
+                    <label htmlFor="settings-category-name" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Nome da categoria</label>
+                    <input
+                      id="settings-category-name"
+                      aria-invalid={!!categoryError}
+                      aria-describedby={categoryError ? "settings-category-error" : undefined}
+                      className="input"
+                      type="text"
+                      placeholder="Ex: Viagens, Pets, Academia..."
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                    />
+                  </div>
                   {categoryError && (
-                    <p className="text-red-400 text-xs flex items-center gap-1">
-                      <FiAlertCircle className="h-3 w-3" /> {categoryError}
+                    <p id="settings-category-error" role="alert" className="text-xs flex items-center gap-1" style={{ color: "var(--red)" }}>
+                      <FiAlertCircle className="h-3 w-3" aria-hidden /> {categoryError}
                     </p>
                   )}
                   {categorySuccess && (
-                    <p className="text-green-400 text-xs flex items-center gap-1">
-                      <MdCheck className="h-3 w-3" /> {categorySuccess}
+                    <p role="status" className="text-xs flex items-center gap-1" style={{ color: "var(--green)" }}>
+                      <MdCheck className="h-3 w-3" aria-hidden /> {categorySuccess}
                     </p>
                   )}
                   <button
@@ -831,6 +892,8 @@ export default function Settings() {
         <li>
           <button
             onClick={() => togglePanel("balance")}
+            aria-expanded={activePanel === "balance"}
+            aria-controls="settings-panel-balance"
             className="w-full flex items-center gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
             style={{ borderBottom: "1px solid var(--border-subtle)" }}
           >
@@ -840,6 +903,7 @@ export default function Settings() {
 
           {activePanel === "balance" && (
             <div
+              id="settings-panel-balance"
               className="rounded-sm mx-2 my-2 p-4 flex flex-col gap-3"
               style={{ background: "var(--bg-surface)" }}
             >
@@ -850,13 +914,13 @@ export default function Settings() {
 
               {/* Seletor de conta */}
               <div>
-                <p
-                  className="text-xs mb-1"
-                  style={{ color: "var(--text-secondary)" }}
-                >
+                <label htmlFor="settings-balance-account" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
                   Conta
-                </p>
+                </label>
                 <select
+                  id="settings-balance-account"
+                  aria-invalid={!!balanceError}
+                  aria-describedby={balanceError ? "settings-balance-error" : undefined}
                   className="input"
                   value={balanceAccountId}
                   onChange={(e) => {
@@ -881,13 +945,13 @@ export default function Settings() {
               {balanceAccountId && (
                 <>
                   <div>
-                    <p
-                      className="text-xs mb-1"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
+                    <label htmlFor="settings-balance-name" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
                       Nome da conta
-                    </p>
+                    </label>
                     <input
+                      id="settings-balance-name"
+                      aria-invalid={!!balanceError}
+                      aria-describedby={balanceError ? "settings-balance-error" : undefined}
                       className="input"
                       type="text"
                       value={renameName}
@@ -896,13 +960,14 @@ export default function Settings() {
                     />
                   </div>
                   <div>
-                    <p
-                      className="text-xs mb-1"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
+                    <label htmlFor="settings-balance-value" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
                       Saldo atual (R$)
-                    </p>
+                    </label>
                     <input
+                      id="settings-balance-value"
+                      inputMode="decimal"
+                      aria-invalid={!!balanceError}
+                      aria-describedby={balanceError ? "settings-balance-error" : undefined}
                       className="input"
                       type="text"
                       value={newBalance}
@@ -914,13 +979,13 @@ export default function Settings() {
               )}
 
               {balanceError && (
-                <p className="text-red-400 text-xs flex items-center gap-1">
-                  <FiAlertCircle className="h-3 w-3" /> {balanceError}
+                <p id="settings-balance-error" role="alert" className="text-xs flex items-center gap-1" style={{ color: "var(--red)" }}>
+                  <FiAlertCircle className="h-3 w-3" aria-hidden /> {balanceError}
                 </p>
               )}
               {balanceSuccess && (
-                <p className="text-green-400 text-xs flex items-center gap-1">
-                  <MdCheck className="h-3 w-3" /> {balanceSuccess}
+                <p role="status" className="text-xs flex items-center gap-1" style={{ color: "var(--green)" }}>
+                  <MdCheck className="h-3 w-3" aria-hidden /> {balanceSuccess}
                 </p>
               )}
 
@@ -955,6 +1020,8 @@ export default function Settings() {
               togglePanel("diagnostic");
               if (activePanel !== "diagnostic") runDiagnostic();
             }}
+            aria-expanded={activePanel === "diagnostic"}
+            aria-controls="settings-panel-diagnostic"
             className="w-full flex items-center gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
             style={{
               borderBottom: "1px solid var(--border-subtle)",
@@ -966,6 +1033,7 @@ export default function Settings() {
 
           {activePanel === "diagnostic" && (
             <div
+              id="settings-panel-diagnostic"
               className="rounded-sm mx-2 mb-2 p-4 flex flex-col gap-4"
               style={{ background: "var(--bg-surface)" }}
             >
@@ -1070,6 +1138,8 @@ export default function Settings() {
         <li>
           <button
             onClick={() => togglePanel("reset")}
+            aria-expanded={activePanel === "reset"}
+            aria-controls="settings-panel-reset"
             className="w-full flex items-center gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
             style={{ borderBottom: "1px solid var(--border-subtle)" }}
           >
@@ -1077,7 +1147,7 @@ export default function Settings() {
             Começar do zero
           </button>
           {activePanel === "reset" && (
-            <div className="rounded-sm mx-2 mb-2 p-4">
+            <div id="settings-panel-reset" className="rounded-sm mx-2 mb-2 p-4">
               <p className="text-red-400 text-sm mb-3">
                 Atenção: Esta ação irá apagar todas as suas transações e contas.
                 Esta operação é irreversível.
@@ -1094,14 +1164,17 @@ export default function Settings() {
         </li>
 
         {/* ── SAIR ── */}
-        <li
-          onClick={handleLogout}
-          className="flex gap-4 p-4 hover:bg-red-900 hover:text-gray-200 transition-all cursor-pointer hover:rounded-sm"
-        >
-          <div className="flex items-center gap-4">
-            <IoExitOutline className="h-5 w-5" />
-            {loading ? "Carregando..." : "Sair"}
-          </div>
+        <li>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full flex gap-4 p-4 hover:bg-red-900 hover:text-gray-200 transition-all cursor-pointer hover:rounded-sm"
+          >
+            <span className="flex items-center gap-4">
+              <IoExitOutline className="h-5 w-5" aria-hidden />
+              {loading ? "Carregando..." : "Sair"}
+            </span>
+          </button>
         </li>
       </ul>
     </div>

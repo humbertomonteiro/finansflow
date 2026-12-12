@@ -101,6 +101,11 @@ function CardMini({
             </span>
           </div>
           <div
+            role="progressbar"
+            aria-label={`Limite comprometido do cartão ${card.name}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(usedPct)}
             className="h-1.5 rounded-full overflow-hidden"
             style={{ background: "var(--bg-overlay)" }}
           >
@@ -144,6 +149,8 @@ function CardMini({
                 </div>
               </div>
               <button
+                type="button"
+                aria-label={`Pagar fatura do cartão ${card.name}`}
                 onClick={() => onPay(payable)}
                 className="shrink-0 text-[10px] px-2 py-1 rounded-lg font-semibold transition-all cursor-pointer"
                 style={{

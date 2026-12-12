@@ -52,13 +52,20 @@ export const BoxUser = () => {
         <div>
           {edit ? (
             <input
+              aria-label="Nome"
               className="input h-8 text-sm"
               style={{ width: "160px" }}
               type="text"
               value={newName}
               autoFocus
               onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSave()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleSave();
+                if (e.key === "Escape") {
+                  setEdit(false);
+                  setNewName(user?.name || "");
+                }
+              }}
             />
           ) : (
             <p
@@ -79,18 +86,22 @@ export const BoxUser = () => {
         {edit ? (
           <>
             <button
+              type="button"
+              aria-label="Salvar nome"
               onClick={handleSave}
-              className="w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
               style={{ background: "var(--green-dim)", color: "var(--green)" }}
             >
-              <FiCheck className="h-4 w-4" />
+              <FiCheck className="h-4 w-4" aria-hidden />
             </button>
             <button
+              type="button"
+              aria-label="Cancelar edição do nome"
               onClick={() => {
                 setEdit(false);
                 setNewName(user?.name || "");
               }}
-              className="w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
               style={{ color: "var(--text-muted)" }}
               onMouseEnter={(e) =>
                 (e.currentTarget.style.background = "var(--bg-hover)")
@@ -104,8 +115,10 @@ export const BoxUser = () => {
           </>
         ) : (
           <button
+            type="button"
+            aria-label="Editar nome"
             onClick={() => setEdit(true)}
-            className="w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+            className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
             style={{ color: "var(--text-muted)" }}
             onMouseEnter={(e) =>
               (e.currentTarget.style.background = "var(--bg-hover)")

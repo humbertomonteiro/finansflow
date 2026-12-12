@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { Modal } from "@/app/components/shared/Modal";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/app/hooks/useUser";
 import { Title } from "@/app/components/shared/Title";
@@ -13,7 +13,7 @@ import {
   MdClose,
   MdOutlineFlagCircle,
 } from "react-icons/md";
-import { FiAlertTriangle, FiX, FiChevronRight } from "react-icons/fi";
+import { FiAlertTriangle, FiChevronRight } from "react-icons/fi";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 
@@ -27,27 +27,10 @@ function AddGoalModal({
   onClose: () => void;
   onSave: (categoryId: string, limit: number) => Promise<void>;
 }) {
-  const [mounted, setMounted] = useState(false);
   const [categoryId, setCategoryId] = useState("");
   const [limitStr, setLimitStr] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,70 +55,22 @@ function AddGoalModal({
     }
   };
 
-  if (!mounted) return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      style={{ background: "rgba(7,11,20,0.85)", backdropFilter: "blur(6px)" }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        className="w-full max-w-sm flex flex-col rounded-sm animate-fade-in-scale overflow-hidden"
-        style={{
-          background: "var(--bg-elevated)",
-          border: "1px solid var(--border-strong)",
-          boxShadow: "0 0 60px rgba(0,0,0,0.6)",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div
-          className="flex items-center justify-between px-5 py-4 shrink-0"
-          style={{ borderBottom: "1px solid var(--border-subtle)" }}
-        >
-          <div className="flex items-center gap-2">
-            <div
-              className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-              style={{
-                background: "var(--accent-dim)",
-                border: "1px solid var(--border-accent)",
-              }}
-            >
-              <MdAdd
-                className="h-4 w-4"
-                style={{ color: "var(--accent-light)" }}
-              />
-            </div>
-            <p
-              className="text-sm font-semibold"
-              style={{ color: "var(--text-primary)" }}
-            >
-              Nova meta de gasto
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors"
-            style={{ color: "var(--text-muted)" }}
-          >
-            <FiX className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Form */}
+  return (
+    <Modal title="Nova meta de gasto" onClose={onClose} maxWidthClass="max-w-sm">
         <form onSubmit={handleSubmit} className="px-5 py-4 flex flex-col gap-4">
           <div>
-            <p
-              className="text-xs font-medium mb-1.5"
+            <label
+              htmlFor="goal-category"
+              className="text-xs font-medium mb-1.5 block"
               style={{ color: "var(--text-muted)" }}
             >
               Categoria
-            </p>
+            </label>
             <select
+              id="goal-category"
               className="input"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "goal-form-error" : undefined}
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
               autoFocus
@@ -150,14 +85,19 @@ function AddGoalModal({
           </div>
 
           <div>
-            <p
-              className="text-xs font-medium mb-1.5"
+            <label
+              htmlFor="goal-limit"
+              className="text-xs font-medium mb-1.5 block"
               style={{ color: "var(--text-muted)" }}
             >
               Limite mensal (R$)
-            </p>
+            </label>
             <input
+              id="goal-limit"
               className="input"
+              inputMode="decimal"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "goal-form-error" : undefined}
               type="text"
               placeholder="Ex: 500,00"
               value={limitStr}
@@ -167,6 +107,8 @@ function AddGoalModal({
 
           {error && (
             <p
+              id="goal-form-error"
+              role="alert"
               className="text-xs flex items-center gap-1.5"
               style={{ color: "var(--red)" }}
             >
@@ -196,9 +138,7 @@ function AddGoalModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 
@@ -218,19 +158,6 @@ function GoalDetailModal({
   transactions: ITransaction[];
   onClose: () => void;
 }) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = ""; };
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const fmt = (v: number) =>
     v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -255,49 +182,8 @@ function GoalDetailModal({
     [transactions, categoryId]
   );
 
-  if (!mounted) return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      style={{ background: "rgba(7,11,20,0.85)", backdropFilter: "blur(6px)" }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div
-        className="w-full max-w-md flex flex-col rounded-sm animate-fade-in-scale overflow-hidden"
-        style={{
-          background: "var(--bg-elevated)",
-          border: "1px solid var(--border-strong)",
-          boxShadow: "0 0 60px rgba(0,0,0,0.6)",
-          maxHeight: "80vh",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div
-          className="flex items-center justify-between px-5 py-4 shrink-0"
-          style={{ borderBottom: "1px solid var(--border-subtle)" }}
-        >
-          <div className="flex items-center gap-2">
-            <div
-              className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-              style={{ background: "var(--accent-dim)", border: "1px solid var(--border-accent)" }}
-            >
-              <MdOutlineFlagCircle className="h-4 w-4" style={{ color: "var(--accent-light)" }} />
-            </div>
-            <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-              {categoryName}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors"
-            style={{ color: "var(--text-muted)" }}
-          >
-            <FiX className="h-4 w-4" />
-          </button>
-        </div>
-
+  return (
+    <Modal title={categoryName} onClose={onClose} maxWidthClass="max-w-md">
         {/* Resumo da meta */}
         <div className="px-5 py-4 shrink-0" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
           <div className="flex justify-between items-baseline mb-2">
@@ -383,9 +269,7 @@ function GoalDetailModal({
             </>
           )}
         </div>
-      </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 
@@ -702,6 +586,8 @@ export default function Goals() {
                           <span className="inline-flex items-center gap-1">
                             <input
                               type="text"
+                              inputMode="decimal"
+                              aria-label={`Novo limite de ${getCategoryName(categoryId)}`}
                               value={editValue}
                               onChange={(e) => setEditValue(e.target.value)}
                               className="w-24 rounded px-2 py-0.5 text-xs"
@@ -718,16 +604,20 @@ export default function Goals() {
                               }}
                             />
                             <button
+                              type="button"
+                              aria-label="Salvar limite"
                               onClick={() => handleSaveEdit(categoryId)}
-                              className="cursor-pointer"
+                              className="cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
                               style={{ color: "var(--green)" }}
                               disabled={saving}
                             >
                               <MdCheck className="h-4 w-4" />
                             </button>
                             <button
+                              type="button"
+                              aria-label="Cancelar edição"
                               onClick={() => setEditingId(null)}
-                              className="cursor-pointer"
+                              className="cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
                               style={{ color: "var(--text-muted)" }}
                             >
                               <MdClose className="h-4 w-4" />
@@ -750,18 +640,22 @@ export default function Goals() {
 
                     <div className="flex items-center gap-1 ml-2">
                       <button
+                        type="button"
+                        aria-label={`Editar meta de ${getCategoryName(categoryId)}`}
                         onClick={() => {
                           setEditingId(categoryId);
                           setEditValue(String(limit));
                         }}
-                        className="h-8 w-8 rounded-full flex items-center justify-center cursor-pointer transition-colors"
+                        className="h-10 w-10 rounded-full flex items-center justify-center cursor-pointer transition-colors"
                         style={{ color: "var(--accent-light)" }}
                       >
                         <MdEdit className="h-4 w-4" />
                       </button>
                       <button
+                        type="button"
+                        aria-label={`Excluir meta de ${getCategoryName(categoryId)}`}
                         onClick={() => deleteGoal(goalId)}
-                        className="h-8 w-8 rounded-full flex items-center justify-center cursor-pointer transition-colors"
+                        className="h-10 w-10 rounded-full flex items-center justify-center cursor-pointer transition-colors"
                         style={{ color: "var(--red)" }}
                       >
                         <MdDelete className="h-4 w-4" />
@@ -772,6 +666,11 @@ export default function Goals() {
                   {/* Barra de progresso */}
                   <div>
                     <div
+                      role="progressbar"
+                      aria-label={`Uso da meta de ${getCategoryName(categoryId)}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(percent)}
                       className="h-2 rounded-full overflow-hidden"
                       style={{ background: "var(--bg-overlay)" }}
                     >

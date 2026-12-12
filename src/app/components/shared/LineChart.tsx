@@ -34,6 +34,8 @@ interface LineChartProps {
   };
 }
 
+const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
 export function LineChart({ data }: LineChartProps) {
   const { resolvedTheme } = useTheme();
   const isLight = resolvedTheme === "light";
@@ -108,5 +110,15 @@ export function LineChart({ data }: LineChartProps) {
     },
   };
 
-  return <Line options={options} data={chartData} />;
+  const last = data.labels.length - 1;
+  const chartLabel =
+    last >= 0
+      ? `Gráfico de evolução mensal de receitas e despesas. Em ${data.labels[last]}: receitas de ${fmtBRL(data.revenues[last])} e despesas de ${fmtBRL(data.expenses[last])}.`
+      : "Gráfico de evolução mensal de receitas e despesas, sem dados.";
+
+  return (
+    <div role="img" aria-label={chartLabel} className="h-full w-full">
+      <Line options={options} data={chartData} />
+    </div>
+  );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import { useFocusTrap } from "@/app/hooks/useFocusTrap";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/app/hooks/useUser";
@@ -203,6 +204,12 @@ export function GlobalSearch() {
   const [selected, setSelected] = useState<ITransaction | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeSearch = useCallback(() => {
+    setOpen(false);
+    setQuery("");
+  }, []);
+  useFocusTrap(dialogRef, closeSearch, open);
 
   useEffect(() => setMounted(true), []);
 
@@ -323,7 +330,12 @@ export function GlobalSearch() {
           >
             {/* Caixa de busca */}
             <div
-              className="mx-auto w-full max-w-2xl mt-[10vh] flex flex-col overflow-hidden animate-fade-in-scale"
+              ref={dialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Busca global de transações"
+              tabIndex={-1}
+              className="mx-auto w-full max-w-2xl mt-[10vh] flex flex-col overflow-hidden animate-fade-in-scale outline-none"
               style={{
                 background: "var(--bg-elevated)",
                 border: "1px solid var(--border-strong)",
@@ -344,11 +356,12 @@ export function GlobalSearch() {
                 />
                 <input
                   ref={inputRef}
-                  type="text"
+                  type="search"
+                  aria-label="Buscar transações por descrição"
                   placeholder="Buscar transações por descrição..."
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="flex-1 bg-transparent text-base outline-none"
+                  className="flex-1 bg-transparent text-base"
                   style={{
                     color: "var(--text-primary)",
                     fontFamily: "var(--font-sans)",
@@ -356,8 +369,10 @@ export function GlobalSearch() {
                 />
                 {query ? (
                   <button
+                    type="button"
+                    aria-label="Limpar busca"
                     onClick={() => setQuery("")}
-                    className="w-6 h-6 rounded flex items-center justify-center cursor-pointer transition-all"
+                    className="w-10 h-10 rounded flex items-center justify-center cursor-pointer transition-all"
                     style={{ color: "var(--text-muted)" }}
                     onMouseEnter={(e) =>
                       (e.currentTarget.style.background = "var(--bg-hover)")
@@ -366,7 +381,7 @@ export function GlobalSearch() {
                       (e.currentTarget.style.background = "transparent")
                     }
                   >
-                    <FiX className="h-4 w-4" />
+                    <FiX className="h-4 w-4" aria-hidden />
                   </button>
                 ) : (
                   <kbd

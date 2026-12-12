@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useFocusTrap } from "@/app/hooks/useFocusTrap";
 import { useAmountInput } from "@/app/hooks/useAmountInput";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -63,6 +64,10 @@ export function DashboardCardModal({ type, onClose }: DashboardCardModalProps) {
     return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useFocusTrap(dialogRef, onClose);
+
   if (!type || !mounted) return null;
 
   const titles: Record<
@@ -112,7 +117,12 @@ export function DashboardCardModal({ type, onClose }: DashboardCardModalProps) {
       }}
     >
       <div
-        className="w-full max-w-md max-h-[85vh] flex flex-col rounded-sm animate-fade-in-scale overflow-hidden"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="w-full max-w-md max-h-[85vh] flex flex-col rounded-sm animate-fade-in-scale overflow-hidden outline-none"
         style={{
           background: "var(--bg-elevated)",
           border: "1px solid var(--border-strong)",
@@ -128,6 +138,7 @@ export function DashboardCardModal({ type, onClose }: DashboardCardModalProps) {
           <div className="flex items-center gap-2.5">
             <span style={{ color }}>{icon}</span>
             <h2
+              id={titleId}
               className="text-base font-semibold"
               style={{ color: "var(--text-primary)" }}
             >
@@ -135,8 +146,10 @@ export function DashboardCardModal({ type, onClose }: DashboardCardModalProps) {
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-7 h-7 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+            aria-label="Fechar"
+            className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
             style={{ color: "var(--text-muted)" }}
             onMouseEnter={(e) =>
               (e.currentTarget.style.background = "var(--bg-hover)")
@@ -145,7 +158,7 @@ export function DashboardCardModal({ type, onClose }: DashboardCardModalProps) {
               (e.currentTarget.style.background = "transparent")
             }
           >
-            <FiX className="h-4 w-4" />
+            <FiX className="h-4 w-4" aria-hidden />
           </button>
         </div>
 
@@ -254,21 +267,38 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
                 border: "1px solid var(--border-accent)",
               }}
             >
+              <label
+                htmlFor={`edit-account-name-${acc.id}`}
+                className="text-xs"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                Nome da conta
+              </label>
               <input
+                id={`edit-account-name-${acc.id}`}
                 className="input text-sm"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
                 placeholder="Nome da conta"
                 autoFocus
               />
+              <label
+                htmlFor={`edit-account-balance-${acc.id}`}
+                className="text-xs"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                Saldo
+              </label>
               <div className="relative">
                 <span
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-sm"
                   style={{ color: "var(--text-secondary)" }}
+                  aria-hidden
                 >
                   R$
                 </span>
                 <input
+                  id={`edit-account-balance-${acc.id}`}
                   className="input money text-sm"
                   style={{ paddingLeft: "2.25rem" }}
                   type="text"
@@ -279,7 +309,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
                 />
               </div>
               {error && (
-                <p className="text-xs" style={{ color: "var(--red)" }}>
+                <p role="alert" className="text-xs" style={{ color: "var(--red)" }}>
                   {error}
                 </p>
               )}
@@ -346,8 +376,10 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
                   />
                 </div>
                 <button
+                  type="button"
                   onClick={() => startEdit(acc)}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-all"
+                  aria-label={`Editar conta ${acc.name}`}
+                  className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer transition-all"
                   style={{ color: "var(--text-muted)" }}
                   onMouseEnter={(e) =>
                     (e.currentTarget.style.background = "var(--bg-hover)")
@@ -356,7 +388,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
                     (e.currentTarget.style.background = "transparent")
                   }
                 >
-                  <FiEdit2 className="h-3.5 w-3.5" />
+                  <FiEdit2 className="h-3.5 w-3.5" aria-hidden />
                 </button>
               </div>
             </div>

@@ -48,7 +48,7 @@ export const NavigateMonth = () => {
       <button
         onClick={handlePrev}
         aria-label="Mês anterior"
-        className="w-7 h-7 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+        className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
         style={{ color: "var(--text-secondary)" }}
         onMouseEnter={(e) =>
           (e.currentTarget.style.background = "var(--bg-hover)")
@@ -62,13 +62,14 @@ export const NavigateMonth = () => {
         <button
           type="button"
           onClick={handleLabelClick}
-          className="px-3 text-sm font-medium capitalize cursor-pointer select-none"
+          aria-label={`Selecionar mês (atual: ${label})`}
+          className="px-3 min-h-[40px] text-sm font-medium capitalize cursor-pointer select-none"
           style={{
             color: "var(--text-primary)",
             fontFamily: "var(--font-sans)",
           }}
         >
-          {label}
+          <span aria-live="polite">{label}</span>
         </button>
         {/* Input escondido — acionado via showPicker() para não sobrepor os chevrons */}
         <input
@@ -90,7 +91,7 @@ export const NavigateMonth = () => {
       <button
         onClick={handleNext}
         aria-label="Próximo mês"
-        className="w-7 h-7 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+        className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
         style={{ color: "var(--text-secondary)" }}
         onMouseEnter={(e) =>
           (e.currentTarget.style.background = "var(--bg-hover)")

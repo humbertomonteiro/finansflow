@@ -81,8 +81,19 @@ export function CategoryExpensesChart({
     );
   }
 
+  const chartLabel =
+    "Gráfico de despesas por categoria: " +
+    dataCategoryExpenses.expenses
+      .map(
+        (e) =>
+          `${e.categoryName} ${e.percentage.toFixed(1)}% (${e.amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})`
+      )
+      .join(", ");
+
   return (
     <div
+      role="img"
+      aria-label={chartLabel}
       className="rounded-sm p-4 flex justify-center items-center"
       style={{
         background: "var(--bg-surface)",

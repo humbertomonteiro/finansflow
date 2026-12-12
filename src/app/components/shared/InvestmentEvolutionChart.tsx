@@ -33,6 +33,8 @@ interface InvestmentEvolutionChartProps {
   };
 }
 
+const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
 export function InvestmentEvolutionChart({ data }: InvestmentEvolutionChartProps) {
   const { resolvedTheme } = useTheme();
   const isLight = resolvedTheme === "light";
@@ -102,5 +104,15 @@ export function InvestmentEvolutionChart({ data }: InvestmentEvolutionChartProps
     },
   };
 
-  return <Line options={options} data={chartData} />;
+  const last = data.labels.length - 1;
+  const chartLabel =
+    last >= 0
+      ? `Gráfico de evolução dos investimentos. Em ${data.labels[last]}: valor investido de ${fmtBRL(data.principal[last])} e valor projetado de ${fmtBRL(data.projectedValue[last])}.`
+      : "Gráfico de evolução dos investimentos, sem dados.";
+
+  return (
+    <div role="img" aria-label={chartLabel} className="h-full w-full">
+      <Line options={options} data={chartData} />
+    </div>
+  );
 }
