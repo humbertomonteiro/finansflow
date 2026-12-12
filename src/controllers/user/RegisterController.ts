@@ -1,18 +1,18 @@
-import { CreateUserUseCase } from "@/domain/usecases/user/CreateUserUseCase";
-import { CreateAccountUsecase } from "@/domain/usecases/account/CreateAccountUsecase";
+import { RegisterUserUseCase } from "@/domain/usecases/user/RegisterUserUseCase";
 import { UserRepositoryFirestore } from "@/infra/repositories/FirebaseUserRepository";
 import { AccountRepositoryFirestore } from "@/infra/repositories/FirebaseAccountRepository";
-import { AddAccountUsecase } from "@/domain/usecases/account/AddAccountUsecase";
+import { FirestoreBatchWriter } from "@/infra/repositories/FirestoreBatchWriter";
 import { auth } from "@/infra/services/firebaseConfig";
 import { createUserWithEmailAndPassword, deleteUser } from "firebase/auth";
 import { mapAuthError } from "./authErrors";
 
 /**
  * Cadastro: primeiro o Firebase Auth (que garante a unicidade do e-mail
- * com `auth/email-already-in-use`), depois o perfil e a conta inicial no
- * Firestore. Nenhum hash de senha é gerado ou gravado fora do Firebase
- * Auth (auditoria S1/S2). Se a criação do perfil falhar, a credencial
- * recém-criada é removida para não deixar conta órfã.
+ * com `auth/email-already-in-use`), depois o perfil em `users/{uid}` e
+ * a conta inicial num único commit atômico (B6). Nenhum hash de senha
+ * é gerado ou gravado fora do Firebase Auth. Se a criação do perfil
+ * falhar, a credencial recém-criada é removida para não deixar conta
+ * órfã.
  */
 export const registerController = async (
   name: string,
@@ -27,28 +27,17 @@ export const registerController = async (
   }
 
   try {
-    const userRepository = new UserRepositoryFirestore();
-    const createUserUseCase = new CreateUserUseCase(userRepository);
+    const registerUserUseCase = new RegisterUserUseCase(
+      new UserRepositoryFirestore(),
+      new AccountRepositoryFirestore(),
+      new FirestoreBatchWriter()
+    );
 
-    const accountRepository = new AccountRepositoryFirestore();
-    const createAccountUseCase = new CreateAccountUsecase(accountRepository);
-    const addAccountUseCase = new AddAccountUsecase(userRepository);
-
-    const user = await createUserUseCase.execute({
+    const user = await registerUserUseCase.execute({
+      uid: credential.user.uid,
       name,
       email,
-      accountsIds: [],
-      categoriesIds: [],
     });
-
-    const account = await createAccountUseCase.execute({
-      name: "Conta",
-      balance: 0,
-      transactionsIds: [],
-      updatedAt: new Date(),
-    });
-
-    await addAccountUseCase.execute(user.id, account.id);
 
     return user;
   } catch {

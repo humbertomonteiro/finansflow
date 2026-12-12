@@ -1,0 +1,1 @@
+{"fieldOverrides":[],"indexes":[{"collectionGroup":"transactions","fields":[{"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"dueDate","order":"ASCENDING"}],"queryScope":"COLLECTION"}]}

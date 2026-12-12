@@ -1,8 +1,9 @@
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
-import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { IAccount } from "@/domain/interfaces/account/IAccount";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { CardInvoiceResolver } from "@/utils/cardInvoices";
+import { findOccurrence } from "@/domain/usecases/transaction/occurrences";
+import { addMoney, subtractMoney, sumMoney } from "@/utils/money";
 
 export interface MetricsType {
   balance: number;
@@ -14,6 +15,13 @@ export interface MetricsType {
   projectedBalance: number;
 }
 
+/**
+ * Métricas do mês a partir da expansão única de ocorrências (B15):
+ * o próprio usecase expande/filtra o mês (antes dependia do
+ * chamador passar a lista já expandida e lia `paymentHistory[0]`
+ * sem comparar mês/ano). `projectedBalance` é o saldo atual mais o
+ * líquido pendente do mês — não é mais o campo morto sempre zero.
+ */
 export class MetricsUsecase {
   async execute(
     transactions: ITransaction[] | null,
@@ -22,47 +30,10 @@ export class MetricsUsecase {
     year: number,
     cardInvoices?: CardInvoiceResolver
   ): Promise<MetricsType> {
-    if (!accounts || accounts.length === 0) {
-      console.log("Nenhuma conta fornecida");
-      return {
-        balance: 0,
-        revenues: 0,
-        expenses: 0,
-        futureBalance: 0,
-        revenuesPaid: 0,
-        expensesPaid: 0,
-        projectedBalance: 0,
-      };
-    }
-
-    if (!transactions) {
-      console.log("Nenhuma transação fornecida");
-      const baseBalance = accounts.reduce(
-        (sum, account) => sum + (account.balance || 0),
-        0
-      );
-      return {
-        balance: baseBalance,
-        revenues: 0,
-        expenses: 0,
-        futureBalance: 0,
-        revenuesPaid: 0,
-        expensesPaid: 0,
-        projectedBalance: 0,
-      };
-    }
-
-    // Validar mês e ano
     if (month < 1 || month > 12) throw new Error("Mês inválido");
     if (year < 2000) throw new Error("Ano inválido");
 
-    // Calcular saldo base (soma dos saldos das contas)
-    const balance = accounts.reduce(
-      (sum, account) => sum + (account.balance || 0),
-      0
-    );
-
-    // Inicializar métricas
+    const balance = sumMoney((accounts ?? []).map((a) => a.balance || 0));
     const metrics: MetricsType = {
       balance,
       revenues: 0,
@@ -70,12 +41,14 @@ export class MetricsUsecase {
       futureBalance: 0,
       revenuesPaid: 0,
       expensesPaid: 0,
-      projectedBalance: 0,
+      projectedBalance: balance,
     };
+    if (!transactions) return metrics;
 
     for (const transaction of transactions) {
       if (transaction.type === TransactionTypes.TRANSFER) continue;
-      // "Fatura X" só liquida as compras do cartão — contar as duas coisas duplicaria
+      // Pagamento de fatura só liquida as compras do cartão — contar
+      // os dois duplicaria a despesa.
       if (cardInvoices?.isInvoicePayment(transaction)) continue;
 
       const isCard = !!transaction.creditCardId;
@@ -86,52 +59,40 @@ export class MetricsUsecase {
         (!!transaction.categoryId || isCard);
       if (!isDeposit && !isExpense) continue;
 
-      let amount: number;
-      let isPaid: boolean;
-      let payDate: Date;
+      const occurrence = findOccurrence(transaction, year, month);
+      if (!occurrence) continue;
 
-      if (transaction.kind === TransactionKind.FIXED) {
-        const pay = transaction.paymentHistory.find((p) => {
-          const d = new Date(p.dueDate);
-          return d.getFullYear() === year && d.getMonth() + 1 === month;
-        });
-
-        if (!pay) {
-          if (transaction.recurrence?.endDate) continue;
-          amount = transaction.amount;
-          isPaid = false;
-          payDate = new Date(
-            year,
-            month - 1,
-            new Date(transaction.dueDate).getDate()
-          );
-        } else {
-          amount = pay.amount;
-          isPaid = pay.isPaid;
-          payDate = new Date(pay.dueDate);
-        }
-      } else {
-        const pay = transaction.paymentHistory[0];
-        amount = pay?.amount ?? transaction.amount;
-        isPaid = pay?.isPaid ?? false;
-        payDate = new Date(pay?.dueDate ?? transaction.dueDate);
-      }
-
-      // Compra no cartão conta como "paga" quando a fatura dela foi quitada
-      if (isCard && !isPaid && cardInvoices) {
-        isPaid = cardInvoices.isResolved(transaction.creditCardId!, payDate);
+      let isPaid = occurrence.isPaid;
+      // Compra no cartão conta como paga quando o ciclo dela está
+      // integralmente quitado (pagamento parcial não quita).
+      if (isCard && cardInvoices) {
+        isPaid = cardInvoices.isResolved(
+          transaction.creditCardId!,
+          occurrence.dueDate
+        );
       }
 
       if (isDeposit) {
-        metrics.revenues += amount;
-        if (isPaid) metrics.revenuesPaid += amount;
+        metrics.revenues = addMoney(metrics.revenues, occurrence.amount);
+        if (isPaid) {
+          metrics.revenuesPaid = addMoney(metrics.revenuesPaid, occurrence.amount);
+        }
       } else {
-        metrics.expenses += amount;
-        if (isPaid) metrics.expensesPaid += amount;
+        metrics.expenses = addMoney(metrics.expenses, occurrence.amount);
+        if (isPaid) {
+          metrics.expensesPaid = addMoney(metrics.expensesPaid, occurrence.amount);
+        }
       }
     }
 
-    metrics.futureBalance = metrics.revenues - metrics.expenses;
+    metrics.futureBalance = subtractMoney(metrics.revenues, metrics.expenses);
+    metrics.projectedBalance = addMoney(
+      balance,
+      subtractMoney(
+        subtractMoney(metrics.revenues, metrics.revenuesPaid),
+        subtractMoney(metrics.expenses, metrics.expensesPaid)
+      )
+    );
 
     return metrics;
   }

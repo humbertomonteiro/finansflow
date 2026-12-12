@@ -9,6 +9,7 @@ import { ICreditCard } from "@/domain/interfaces/creditcard/ICreditCard";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { getBillingPeriods } from "@/utils/getBillingPeriod";
+import { getLastClosedCycle } from "@/utils/cardInvoices";
 import { createTransactionController } from "@/controllers/transaction/CreateTransactionController";
 import { payerTransactionController } from "@/controllers/transaction/PayerTransactionController";
 import { BsCreditCard2Front } from "react-icons/bs";
@@ -159,6 +160,8 @@ export default function Transactions() {
         amount: payingCard.amount,
         dueDate: today,
         categoryId: "",
+        invoiceCardId: payingCard.card.id,
+        invoiceCycle: getLastClosedCycle(payingCard.card, today).key,
         recurrence: {},
       });
       await payerTransactionController(

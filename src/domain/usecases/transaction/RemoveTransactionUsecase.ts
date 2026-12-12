@@ -1,368 +1,385 @@
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
-import { IAccount } from "@/domain/interfaces/account/IAccount";
 import { IRepository } from "@/domain/interfaces/repository/repository";
-import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
+import {
+  IBatchWriter,
+  StagedWrite,
+  stageDelete,
+  stageSave
+} from "@/domain/interfaces/repository/IBatchWriter";
 import { Transaction } from "@/domain/entities/transaction/Transaction";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { Account } from "@/domain/entities/account/Account";
+import { CreditCard } from "@/domain/entities/creditcard/CreditCard";
+import { User } from "@/domain/entities/user/User";
+import { Investment } from "@/domain/entities/investment/Investment";
+import { IPaymentHistory } from "@/domain/interfaces/transaction/IPaymentHistory";
+import { addMoney, subtractMoney, sumMoney } from "@/utils/money";
+import {
+  civilFromDate,
+  compareCivil,
+  occurrenceDate
+} from "@/utils/civilDate";
+import { findOccurrence } from "./occurrences";
+import {
+  assertTransactionOwnership,
+  loadOwnedAccount
+} from "./transactionOwnership";
 
 export interface BalanceUpdate {
   message: string;
   balanceUpdate: number;
-  removeCurrentMonth?: RemoveCurrentMonth;
   needsAccountRefresh?: boolean;
 }
 
-interface RemoveCurrentMonth {
-  account: Account;
-  index?: number[];
-  date?: { year: number; month: number }[];
-}
-
+/**
+ * Remoção de transações com escopos (B1/B2/B4/B5/B10/B20).
+ *
+ * - Os escopos valem também para compras de cartão (sem ajuste de
+ *   saldo bancário): "só esta parcela" exclui a parcela, não o
+ *   parcelamento inteiro.
+ * - SIMPLE com CURRENT_MONTH equivale a deletar (a listagem não
+ *   conhece exclusões de simples).
+ * - Reversões respeitam `paidAccountId` de cada pagamento: quem
+ *   pagou de outra conta tem o estorno na conta certa.
+ * - Transferências revertem origem e destino.
+ * - Tudo (transação + saldos + vínculos + etiqueta de investimento
+ *   quando o documento some) é gravado num único commit atômico.
+ */
 export class RemoveTransactionUsecase {
   constructor(
-    private readonly transactionRepository: IRepository<ITransaction>,
-    private readonly accountRepository: IRepository<IAccount>
+    private readonly transactionRepository: IRepository<Transaction>,
+    private readonly accountRepository: IRepository<Account>,
+    private readonly batch: IBatchWriter,
+    private readonly userRepository?: IRepository<User>,
+    private readonly creditCardRepository?: IRepository<CreditCard>,
+    private readonly investmentRepository?: IRepository<Investment>
   ) {}
 
   async execute(
+    userId: string,
     transactionId: string,
-    scopo: TransactionRemovalScope,
+    scope: TransactionRemovalScope,
     year?: number,
     month?: number
   ): Promise<BalanceUpdate> {
-    const transactionData = await this.transactionRepository.findById(
-      transactionId
-    );
+    const data = await this.transactionRepository.findById(transactionId);
+    if (!data) throw new Error("Transaction not found");
+    const tx = Transaction.fromData(data);
 
-    if (!transactionData) {
-      throw new Error("Transaction not found");
-    }
-
-    const transaction = Transaction.fromData(transactionData);
-
-    // Credit card transactions have no accountId — just delete and return
-    if (transaction.creditCardId || !transaction.accountId) {
-      await this.transactionRepository.delete(transactionData.id);
-      return { message: "Transaction removed.", balanceUpdate: 0 };
-    }
-
-    const accountData = await this.accountRepository.findById(
-      transaction.accountId
-    );
-
-    if (!accountData) {
-      throw new Error("Account not found");
-    }
-
-    const account = Account.fromData(accountData);
-
-    // Transferências precisam reverter ambas as contas
-    if (transaction.type === TransactionTypes.TRANSFER) {
-      return this.removeTransfer(transaction, account);
-    }
-
-    let message = "";
-    let updatedAccount: Account = account;
-    let removedObject: RemoveCurrentMonth = { account };
-
-    switch (scopo) {
-      case TransactionRemovalScope.ALL:
-        updatedAccount = await this.removeAll(transaction, account);
-        message = `Transaction ${transaction.id} and all its occurrences were removed successfully.`;
-        break;
-      case TransactionRemovalScope.CURRENT_MONTH:
-        if (!year || !month) {
-          throw new Error("Year and Month required");
-        }
-        removedObject = await this.removeCurrentMonth(
-          transaction,
-          account,
-          year,
-          month
-        );
-
-        updatedAccount = removedObject.account;
-
-        message = `Occurrence for ${month}/${year} of transaction ${transaction.id} was removed successfully.`;
-        break;
-      case TransactionRemovalScope.FROM_MONTH_ONWARD:
-        if (!year || !month) {
-          throw new Error("Year and Month required");
-        }
-        updatedAccount = await this.removeFromMonthOnward(
-          transaction,
-          account,
-          year,
-          month
-        );
-        message = `Occurrences from ${month}/${year} onward for transaction ${transaction.id} were removed successfully.`;
-        break;
-    }
-
-    await this.accountRepository.update(account.id, updatedAccount);
-
-    return {
-      message,
-      balanceUpdate: updatedAccount.balance,
-      removeCurrentMonth: removedObject,
-    };
-  }
-
-  private async removeTransfer(
-    transaction: Transaction,
-    sourceAccount: Account
-  ): Promise<BalanceUpdate> {
-    const paidTotal = transaction.paymentHistory
-      .filter((p) => p.isPaid)
-      .reduce((sum, p) => sum + p.amount, 0);
-
-    let updatedSource = sourceAccount;
-
-    if (paidTotal > 0) {
-      // Reverte o débito na conta de origem
-      updatedSource = updatedSource.update({ balance: updatedSource.balance + paidTotal });
-
-      // Reverte o crédito na conta de destino
-      if (transaction.targetAccountId) {
-        const targetData = await this.accountRepository.findById(transaction.targetAccountId);
-        if (targetData) {
-          const targetAccount = Account.fromData(targetData);
-          const updatedTarget = targetAccount.update({ balance: targetAccount.balance - paidTotal });
-          await this.accountRepository.update(targetAccount.id, updatedTarget);
-        }
-      }
-    }
-
-    // Remove o ID da lista da conta de origem
-    updatedSource = updatedSource.update({
-      transactionsIds: updatedSource.transactionsIds.filter((id) => id !== transaction.id),
+    await assertTransactionOwnership(tx, userId, {
+      accountRepository: this.accountRepository,
+      creditCardRepository: this.creditCardRepository,
+      userRepository: this.userRepository,
     });
 
-    await this.transactionRepository.delete(transaction.id);
-    await this.accountRepository.update(sourceAccount.id, updatedSource);
+    if (tx.type === TransactionTypes.TRANSFER) {
+      return this.removeTransfer(userId, tx);
+    }
+
+    const isCard = !!tx.creditCardId;
+
+    switch (scope) {
+      case TransactionRemovalScope.ALL:
+        return this.removeAll(userId, tx, isCard);
+      case TransactionRemovalScope.CURRENT_MONTH: {
+        if (!year || !month) throw new Error("Year and Month required");
+        if (tx.kind === TransactionKind.SIMPLE) {
+          return this.removeAll(userId, tx, isCard);
+        }
+        return this.removeCurrentMonth(userId, tx, isCard, year, month);
+      }
+      case TransactionRemovalScope.FROM_MONTH_ONWARD: {
+        if (!year || !month) throw new Error("Year and Month required");
+        if (tx.kind === TransactionKind.SIMPLE) {
+          return this.removeAll(userId, tx, isCard);
+        }
+        return this.removeFromMonthOnward(userId, tx, isCard, year, month);
+      }
+      default:
+        throw new Error("Escopo de remoção inválido");
+    }
+  }
+
+  // ── Reversões de saldo ────────────────────────────────────────────────────
+
+  /** Estorna pagamentos pagos, cada um na conta que o pagou (B10). */
+  private async stageReversals(
+    userId: string,
+    tx: Transaction,
+    payments: IPaymentHistory[],
+    writes: StagedWrite[]
+  ): Promise<Map<string, Account>> {
+    const accounts = new Map<string, Account>();
+    if (tx.creditCardId) return accounts;
+
+    for (const payment of payments) {
+      if (!payment.isPaid) continue;
+      const accountId = payment.paidAccountId ?? tx.accountId;
+      if (!accountId) continue;
+      const account =
+        accounts.get(accountId) ??
+        (await loadOwnedAccount(
+          this.accountRepository,
+          accountId,
+          userId,
+          this.userRepository
+        ));
+      const balance =
+        tx.type === TransactionTypes.DEPOSIT
+          ? subtractMoney(account.balance, payment.amount)
+          : addMoney(account.balance, payment.amount);
+      accounts.set(
+        accountId,
+        account.update({ balance, updatedAt: new Date() })
+      );
+    }
+
+    for (const account of accounts.values()) {
+      writes.push(stageSave(this.accountRepository, account));
+    }
+    return accounts;
+  }
+
+  private async stageInvestmentCleanup(
+    userId: string,
+    tx: Transaction,
+    writes: StagedWrite[]
+  ): Promise<void> {
+    if (!this.investmentRepository?.findByUserId) return;
+    const investments = await this.investmentRepository.findByUserId(userId);
+    for (const investment of investments) {
+      if (investment.transactionId === tx.id) {
+        writes.push(stageDelete(this.investmentRepository, investment.id));
+      }
+    }
+  }
+
+  private mainAccountBalance(
+    tx: Transaction,
+    accounts: Map<string, Account>
+  ): number {
+    if (tx.accountId && accounts.has(tx.accountId)) {
+      return accounts.get(tx.accountId)!.balance;
+    }
+    return 0;
+  }
+
+  // ── Escopos ───────────────────────────────────────────────────────────────
+
+  private async removeAll(
+    userId: string,
+    tx: Transaction,
+    isCard: boolean
+  ): Promise<BalanceUpdate> {
+    const writes: StagedWrite[] = [];
+    const accounts = await this.stageReversals(
+      userId,
+      tx,
+      tx.paymentHistory,
+      writes
+    );
+
+    if (!isCard && tx.accountId) {
+      const account =
+        accounts.get(tx.accountId) ??
+        (await loadOwnedAccount(
+          this.accountRepository,
+          tx.accountId,
+          userId,
+          this.userRepository
+        ));
+      const updated = account.removeTransaction(tx.id);
+      // Substitui a escrita anterior da conta (mesmo commit).
+      const existingIndex = writes.findIndex(
+        (w) => w.collection === "accounts" && w.id === account.id
+      );
+      const write = stageSave(this.accountRepository, updated);
+      if (existingIndex >= 0) writes[existingIndex] = write;
+      else writes.push(write);
+      accounts.set(tx.accountId, updated);
+    }
+
+    writes.push(stageDelete(this.transactionRepository, tx.id));
+    await this.stageInvestmentCleanup(userId, tx, writes);
+    await this.batch.commit(writes);
 
     return {
-      message: `Transfer ${transaction.id} removed successfully.`,
-      balanceUpdate: updatedSource.balance,
+      message: `Transaction ${tx.id} and all its occurrences were removed successfully.`,
+      balanceUpdate: this.mainAccountBalance(tx, accounts),
       needsAccountRefresh: true,
     };
   }
 
-  private async removeAll(
-    transaction: Transaction,
-    account: Account
-  ): Promise<Account> {
-    try {
-      const isPaymentPaid = this.hasPaymentIsPaid(transaction);
-      let currentAccountState = account;
-
-      if (isPaymentPaid) {
-        const valuesRemoved = this.totalValuesIsPaidDeleted(transaction);
-
-        currentAccountState = this.adjustBalance(
-          transaction,
-          currentAccountState,
-          valuesRemoved
-        );
-      }
-
-      const updatedTransactionsIds = currentAccountState.transactionsIds.filter(
-        (id) => id !== transaction.id
-      );
-
-      currentAccountState = currentAccountState.update({
-        transactionsIds: updatedTransactionsIds,
-      });
-
-      await this.transactionRepository.delete(transaction.id);
-
-      return currentAccountState;
-    } catch (error) {
-      console.log(error);
-      throw error;
-    }
-  }
-
   private async removeCurrentMonth(
-    transaction: Transaction,
-    account: Account,
+    userId: string,
+    tx: Transaction,
+    isCard: boolean,
     year: number,
     month: number
-  ): Promise<RemoveCurrentMonth> {
-    const { kind, paymentHistory, id, recurrence } = transaction;
-    let updateAccount: Account = account;
-
-    try {
-      if (kind === TransactionKind.INSTALLMENT) {
-        const paymentIndex = paymentHistory.findIndex(
-          (payment) =>
-            payment.dueDate.getUTCFullYear() === year &&
-            payment.dueDate.getUTCMonth() + 1 === month
-        );
-
-        if (paymentIndex === -1) {
-          throw new Error(`No occurrence found for ${month}/${year}.`);
-        }
-
-        const paymentEntry = paymentHistory[paymentIndex];
-
-        if (paymentEntry.isPaid) {
-          // Reverte somente o valor desta parcela, nunca o total do
-          // parcelamento (B1).
-          updateAccount = this.adjustBalance(
-            transaction,
-            account,
-            paymentEntry.amount
-          );
-        }
-
-        const excludedInstallments = recurrence.excludedInstallments || [];
-        const updatedExcluded = [...excludedInstallments, paymentIndex + 1];
-
-        const newTransaction = transaction.update({
-          recurrence: {
-            ...recurrence,
-            excludedInstallments: updatedExcluded,
-          },
-        });
-
-        await this.transactionRepository.update(id, newTransaction);
-        return { account: updateAccount, index: updatedExcluded };
-      } else {
-        let excludes = [];
-
-        if (!recurrence.excludedFixeds) {
-          excludes = recurrence.excludedFixeds = [{ year, month }];
-        } else {
-          excludes = recurrence.excludedFixeds = [
-            ...recurrence.excludedFixeds,
-            { year, month },
-          ];
-        }
-
-        const hasPayment = paymentHistory
-          .filter(
-            (payment) =>
-              payment.dueDate.getFullYear() === year &&
-              payment.dueDate.getMonth() + 1 === month
-          )
-          .some((payment) => payment.isPaid);
-
-        if (hasPayment) {
-          updateAccount = this.adjustBalance(
-            transaction,
-            account,
-            transaction.amount
-          );
-        }
-
-        const newTransaction = transaction.update({
-          ...transaction,
-          recurrence: {
-            ...recurrence,
-            excludedFixeds: excludes,
-          },
-        });
-
-        await this.transactionRepository.update(id, newTransaction);
-        return { account: updateAccount, date: excludes };
-      }
-    } catch (error) {
-      throw error;
+  ): Promise<BalanceUpdate> {
+    const occurrence = findOccurrence(tx, year, month);
+    if (!occurrence) {
+      throw new Error(`No occurrence found for ${month}/${year}.`);
     }
+
+    const writes: StagedWrite[] = [];
+    const accounts = await this.stageReversals(
+      userId,
+      tx,
+      [occurrence.entry],
+      writes
+    );
+
+    let updatedTx: Transaction;
+    if (tx.kind === TransactionKind.INSTALLMENT) {
+      const excluded = new Set(tx.recurrence.excludedInstallments ?? []);
+      excluded.add(occurrence.entryIndex + 1);
+      updatedTx = tx.update({
+        recurrence: {
+          ...tx.recurrence,
+          excludedInstallments: [...excluded].sort((a, b) => a - b),
+        },
+      });
+    } else {
+      // FIXED
+      const excluded = tx.recurrence.excludedFixeds ?? [];
+      const already = excluded.some(
+        (ef) => ef.year === year && ef.month === month
+      );
+      updatedTx = tx.update({
+        recurrence: {
+          ...tx.recurrence,
+          excludedFixeds: already ? excluded : [...excluded, { year, month }],
+        },
+      });
+    }
+
+    writes.push(stageSave(this.transactionRepository, updatedTx));
+    await this.batch.commit(writes);
+
+    return {
+      message: `Occurrence for ${month}/${year} of transaction ${tx.id} was removed successfully.`,
+      balanceUpdate: this.mainAccountBalance(tx, accounts),
+      needsAccountRefresh: !isCard,
+    };
   }
 
   private async removeFromMonthOnward(
-    transaction: Transaction,
-    account: Account,
+    userId: string,
+    tx: Transaction,
+    isCard: boolean,
     year: number,
     month: number
-  ): Promise<Account> {
-    const { recurrence, dueDate, id } = transaction;
-    const valuesRemoved = this.totalValuesIsPaidDeleted(
-      transaction,
-      year,
-      month
+  ): Promise<BalanceUpdate> {
+    const occurrence = findOccurrence(tx, year, month);
+    if (!occurrence) {
+      throw new Error(`No occurrence found for ${month}/${year}.`);
+    }
+
+    const writes: StagedWrite[] = [];
+    const affectedPayments = tx.paymentHistory.filter(
+      (p) => compareCivil(p.dueDate, occurrence.dueDate) >= 0
     );
-    let updateAccount: Account = account;
-
-    if (valuesRemoved > 0) {
-      updateAccount = this.adjustBalance(transaction, account, valuesRemoved);
-    }
-
-    const newEndDate = new Date(
-      Date.UTC(year, month - 1, dueDate.getUTCDate())
+    const accounts = await this.stageReversals(
+      userId,
+      tx,
+      affectedPayments,
+      writes
     );
-    newEndDate.setUTCDate(newEndDate.getUTCDate() - 1);
 
-    if (newEndDate < dueDate) {
-      await this.transactionRepository.delete(id);
-      const updatedTransactionsIds = updateAccount.transactionsIds.filter(
-        (tId) => tId !== id
-      );
-      // Parte de updateAccount para não descartar a reversão de saldo já
-      // calculada acima (B2).
-      updateAccount = updateAccount.update({
-        transactionsIds: updatedTransactionsIds,
-      });
-      return updateAccount;
-    }
+    // Novo fim: véspera civil da ocorrência alvo.
+    const start = civilFromDate(tx.dueDate);
+    const targetOccurrence = occurrenceDate(year, month, start.day);
+    const newEndDate = new Date(targetOccurrence.getTime() - 24 * 60 * 60 * 1000);
 
-    const newTransaction = transaction.update({
-      recurrence: {
-        ...recurrence,
-        endDate: newEndDate,
-      },
-    });
-
-    await this.transactionRepository.update(id, newTransaction);
-
-    return updateAccount;
-  }
-
-  private totalValuesIsPaidDeleted(
-    transaction: Transaction,
-    year?: number,
-    month?: number
-  ): number {
-    if (!year || !month) {
-      return transaction.paymentHistory
-        .filter((payment) => payment.isPaid)
-        .reduce((acc, payment) => acc + payment.amount, 0);
-    }
-
-    const startDate = new Date(Date.UTC(year, month - 1, 1));
-
-    return transaction.paymentHistory
-      .filter((payment) => payment.isPaid && payment.dueDate >= startDate)
-      .reduce((acc, payment) => acc + payment.amount, 0);
-  }
-
-  private hasPaymentIsPaid(transaction: Transaction) {
-    return transaction.paymentHistory.some((payment) => payment.isPaid);
-  }
-
-  private adjustBalance(
-    transaction: Transaction,
-    account: Account,
-    valuesRemoved: number
-  ): Account {
-    let updatedAccount;
-
-    if (transaction.type === TransactionTypes.DEPOSIT) {
-      updatedAccount = account.update({
-        balance: account.balance - valuesRemoved,
-      });
-    } else if (transaction.type === TransactionTypes.WITHDRAW) {
-      updatedAccount = account.update({
-        balance: account.balance + valuesRemoved,
-      });
+    if (compareCivil(newEndDate, tx.dueDate) < 0) {
+      // Nada resta antes do mês alvo: o documento inteiro sai.
+      if (!isCard && tx.accountId) {
+        const account =
+          accounts.get(tx.accountId) ??
+          (await loadOwnedAccount(
+            this.accountRepository,
+            tx.accountId,
+            userId,
+            this.userRepository
+          ));
+        const updated = account.removeTransaction(tx.id);
+        const existingIndex = writes.findIndex(
+          (w) => w.collection === "accounts" && w.id === account.id
+        );
+        const write = stageSave(this.accountRepository, updated);
+        if (existingIndex >= 0) writes[existingIndex] = write;
+        else writes.push(write);
+        accounts.set(tx.accountId, updated);
+      }
+      writes.push(stageDelete(this.transactionRepository, tx.id));
+      await this.stageInvestmentCleanup(userId, tx, writes);
     } else {
-      return account;
+      const updatedTx = tx.update({
+        recurrence: { ...tx.recurrence, endDate: newEndDate },
+      });
+      writes.push(stageSave(this.transactionRepository, updatedTx));
     }
 
-    return updatedAccount;
+    await this.batch.commit(writes);
+
+    return {
+      message: `Occurrences from ${month}/${year} onward for transaction ${tx.id} were removed successfully.`,
+      balanceUpdate: this.mainAccountBalance(tx, accounts),
+      needsAccountRefresh: !isCard,
+    };
+  }
+
+  private async removeTransfer(
+    userId: string,
+    tx: Transaction
+  ): Promise<BalanceUpdate> {
+    if (!tx.accountId || !tx.targetAccountId) {
+      throw new Error("Transferência sem conta de origem ou destino");
+    }
+    const writes: StagedWrite[] = [];
+    const paidTotal = sumMoney(
+      tx.paymentHistory.filter((p) => p.isPaid).map((p) => p.amount)
+    );
+
+    const source = await loadOwnedAccount(
+      this.accountRepository,
+      tx.accountId,
+      userId,
+      this.userRepository
+    );
+    let updatedSource = source.removeTransaction(tx.id);
+    if (paidTotal > 0) {
+      updatedSource = updatedSource.update({
+        balance: addMoney(updatedSource.balance, paidTotal),
+        updatedAt: new Date(),
+      });
+      const target = await this.accountRepository.findById(
+        tx.targetAccountId
+      );
+      if (target) {
+        const targetAccount = Account.fromData(target);
+        writes.push(
+          stageSave(
+            this.accountRepository,
+            targetAccount.update({
+              balance: subtractMoney(targetAccount.balance, paidTotal),
+              updatedAt: new Date(),
+            })
+          )
+        );
+      }
+    }
+    writes.push(stageSave(this.accountRepository, updatedSource));
+    writes.push(stageDelete(this.transactionRepository, tx.id));
+    await this.stageInvestmentCleanup(userId, tx, writes);
+    await this.batch.commit(writes);
+
+    return {
+      message: `Transfer ${tx.id} removed successfully.`,
+      balanceUpdate: updatedSource.balance,
+      needsAccountRefresh: true,
+    };
   }
 }

@@ -15,14 +15,19 @@ import {
 } from "firebase/firestore";
 
 export class InvestmentRepositoryFirestore implements IRepository<Investment> {
-  private collection = "investments";
+  readonly collectionName = "investments";
+  private collection = this.collectionName;
+
+  serialize(investment: Investment): unknown {
+    return {
+      ...investment.toJSON(),
+      updatedAt: Timestamp.fromDate(investment.updatedAt),
+    };
+  }
 
   async save(investment: Investment): Promise<Investment> {
     const docRef = doc(db, this.collection, investment.id);
-    await setDoc(docRef, {
-      ...investment.toJSON(),
-      updatedAt: Timestamp.fromDate(investment.updatedAt),
-    });
+    await setDoc(docRef, this.serialize(investment) as Record<string, unknown>);
     return investment;
   }
 

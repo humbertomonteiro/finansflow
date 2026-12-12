@@ -96,7 +96,8 @@ function expandOccurrences(
   return result;
 }
 
-export default function DiagnosticoPage() {
+function DiagnosticoPageInner() {
+
   const {
     allTransactions,
     accounts,
@@ -473,4 +474,12 @@ export default function DiagnosticoPage() {
       </section>
     </div>
   );
+}
+
+export default function DiagnosticoPage() {
+  // Diagnóstico interno: indisponível em produção (S4).
+  if (process.env.NODE_ENV === "production") {
+    return <p style={{ padding: "24px" }}>Página indisponível.</p>;
+  }
+  return <DiagnosticoPageInner />;
 }

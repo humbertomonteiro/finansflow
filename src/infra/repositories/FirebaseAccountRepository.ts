@@ -14,14 +14,19 @@ import {
 } from "firebase/firestore";
 
 export class AccountRepositoryFirestore implements IRepository<Account> {
-  private collection = "accounts";
+  readonly collectionName = "accounts";
+  private collection = this.collectionName;
+
+  serialize(account: Account): unknown {
+    return {
+      ...account.toJSON(),
+      updatedAt: Timestamp.fromDate(account.updatedAt),
+    };
+  }
 
   async save(account: Account): Promise<Account> {
     const docRef = doc(db, this.collection, account.id);
-    await setDoc(docRef, {
-      ...account.toJSON(),
-      updatedAt: Timestamp.fromDate(account.updatedAt),
-    });
+    await setDoc(docRef, this.serialize(account) as Record<string, unknown>);
 
     return account;
   }
@@ -83,24 +88,25 @@ export class AccountRepositoryFirestore implements IRepository<Account> {
     await deleteDoc(docRef);
   }
 
-  async findByEmail(email: string): Promise<Account | null> {
+  async findByUserId(userId: string): Promise<Account[]> {
     const q = query(
       collection(db, this.collection),
-      where("email", "==", email)
+      where("userId", "==", userId)
     );
     const snapshot = await getDocs(q);
-    const accountDoc = snapshot.docs[0];
-    if (!accountDoc) return null;
-    const data = accountDoc.data();
-    return Account.fromData({
-      id: data.id,
-      name: data.name,
-      balance: data.balance || 0,
-      transactionsIds: data.transactionsIds || [],
-      updatedAt:
-        data.updatedAt instanceof Timestamp
-          ? data.updatedAt.toDate()
-          : new Date(data.updatedAt),
+    return snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return Account.fromData({
+        id: data.id,
+        userId: data.userId,
+        name: data.name,
+        balance: data.balance,
+        transactionsIds: data.transactionsIds || [],
+        updatedAt:
+          data.updatedAt instanceof Timestamp
+            ? data.updatedAt.toDate()
+            : new Date(data.updatedAt),
+      });
     });
   }
 }

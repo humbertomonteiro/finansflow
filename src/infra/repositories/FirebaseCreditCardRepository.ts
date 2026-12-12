@@ -15,14 +15,19 @@ import {
 } from "firebase/firestore";
 
 export class CreditCardRepositoryFirestore implements IRepository<CreditCard> {
-  private collection = "credit_cards";
+  readonly collectionName = "credit_cards";
+  private collection = this.collectionName;
+
+  serialize(card: CreditCard): unknown {
+    return {
+      ...card.toJSON(),
+      updatedAt: Timestamp.fromDate(card.updatedAt),
+    };
+  }
 
   async save(card: CreditCard): Promise<CreditCard> {
     const docRef = doc(db, this.collection, card.id);
-    await setDoc(docRef, {
-      ...card.toJSON(),
-      updatedAt: Timestamp.fromDate(card.updatedAt),
-    });
+    await setDoc(docRef, this.serialize(card) as Record<string, unknown>);
     return card;
   }
 

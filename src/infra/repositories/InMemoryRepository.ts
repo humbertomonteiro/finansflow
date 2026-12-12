@@ -8,16 +8,28 @@ import { IRepository } from "../../domain/interfaces/repository/repository";
  * `save` não vazam para o "banco" sem um `update` explícito.
  *
  * Os campos `failNext*` permitem injetar falhas nos testes para verificar
- * que operações compostas não deixam estado parcial para trás.
+ * que operações compostas não deixam estado parcial para trás. Para
+ * escritas atômicas multi-documento, use o `InMemoryBatchWriter`, que
+ * opera sobre `snapshotData`/`applySet`/`applyDelete`/`restoreData`.
  */
 export class InMemoryRepository<T extends { id: string }>
   implements IRepository<T>
 {
-  private readonly data = new Map<string, T>();
+  readonly collectionName: string;
+
+  private data = new Map<string, T>();
 
   failNextSave = false;
   failNextUpdate = false;
   failNextDelete = false;
+
+  constructor(collectionName = "memory") {
+    this.collectionName = collectionName;
+  }
+
+  serialize(entity: T): unknown {
+    return structuredClone(entity);
+  }
 
   async save(data: T): Promise<T> {
     if (this.failNextSave) {
@@ -35,6 +47,29 @@ export class InMemoryRepository<T extends { id: string }>
   async findById(id: string): Promise<T | null> {
     const item = this.data.get(id);
     return item ? structuredClone(item) : null;
+  }
+
+  async findByUserId(userId: string): Promise<T[]> {
+    return [...this.data.values()]
+      .filter((item) => (item as { userId?: string }).userId === userId)
+      .map((item) => structuredClone(item));
+  }
+
+  async getTransactionsForAccount(accountId: string): Promise<T[]> {
+    return [...this.data.values()]
+      .filter(
+        (item) => (item as { accountId?: string }).accountId === accountId
+      )
+      .map((item) => structuredClone(item));
+  }
+
+  async getTransactionsByCreditCard(creditCardId: string): Promise<T[]> {
+    return [...this.data.values()]
+      .filter(
+        (item) =>
+          (item as { creditCardId?: string }).creditCardId === creditCardId
+      )
+      .map((item) => structuredClone(item));
   }
 
   async update(id: string, data: T): Promise<T> {
@@ -65,5 +100,26 @@ export class InMemoryRepository<T extends { id: string }>
       (entry) => (entry as { email?: string }).email === email
     );
     return item ? structuredClone(item) : null;
+  }
+
+  /** Suporte ao InMemoryBatchWriter (commit tudo-ou-nada). */
+  snapshotData(): Map<string, T> {
+    return new Map(
+      [...this.data.entries()].map(([id, item]) => [id, structuredClone(item)])
+    );
+  }
+
+  restoreData(snapshot: Map<string, T>): void {
+    this.data = new Map(
+      [...snapshot.entries()].map(([id, item]) => [id, structuredClone(item)])
+    );
+  }
+
+  applySet(id: string, data: T): void {
+    this.data.set(id, structuredClone(data));
+  }
+
+  applyDelete(id: string): void {
+    this.data.delete(id);
   }
 }

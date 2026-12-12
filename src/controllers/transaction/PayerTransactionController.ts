@@ -1,37 +1,31 @@
 import { PayerTransactionUseCase } from "@/domain/usecases/transaction/PayerTransactionUsecase";
 import { AccountRepositoryFirestore } from "@/infra/repositories/FirebaseAccountRepository";
 import { TransactionRepositoryFirestore } from "@/infra/repositories/FirebaseTransactionRepository";
+import { UserRepositoryFirestore } from "@/infra/repositories/FirebaseUserRepository";
+import { CreditCardRepositoryFirestore } from "@/infra/repositories/FirebaseCreditCardRepository";
+import { FirestoreBatchWriter } from "@/infra/repositories/FirestoreBatchWriter";
+import { requireAuthUid } from "@/controllers/shared/requireAuthUid";
 
 export const payerTransactionController = async (
   transactionId: string,
   year: number,
   month: number,
-  paidAccountId?: string
+  paidAccountId?: string,
+  targetPaid?: boolean
 ) => {
-  try {
-    console.log(
-      `PayerTransactionController: ID ${transactionId}, Year: ${year}, Month: ${month}`
-    );
-    const accountRepository = new AccountRepositoryFirestore();
-    const transactionRepository = new TransactionRepositoryFirestore();
-
-    const payerTransactionUseCase = new PayerTransactionUseCase(
-      transactionRepository,
-      accountRepository
-    );
-
-    const updatedTransaction = await payerTransactionUseCase.execute(
-      transactionId,
-      year,
-      month,
-      paidAccountId
-    );
-
-    console.log("PayerTransactionController: Payment executed successfully");
-
-    return updatedTransaction;
-  } catch (error) {
-    console.error("PayerTransactionController error:", error);
-    throw new Error("Erro ao pagar transação");
-  }
+  const useCase = new PayerTransactionUseCase(
+    new TransactionRepositoryFirestore(),
+    new AccountRepositoryFirestore(),
+    new FirestoreBatchWriter(),
+    new UserRepositoryFirestore(),
+    new CreditCardRepositoryFirestore()
+  );
+  return useCase.execute(
+    requireAuthUid(),
+    transactionId,
+    year,
+    month,
+    paidAccountId,
+    targetPaid
+  );
 };

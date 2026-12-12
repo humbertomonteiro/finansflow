@@ -4,9 +4,8 @@ import { Transaction } from "@/domain/entities/transaction/Transaction";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
-import { IAccount } from "@/domain/interfaces/account/IAccount";
-import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { InMemoryRepository } from "@/infra/repositories/InMemoryRepository";
+import { InMemoryBatchWriter } from "@/infra/repositories/InMemoryBatchWriter";
 import { RemoveTransactionUsecase } from "../RemoveTransactionUsecase";
 
 // Meio-dia UTC evita viradas de mês por fuso nos testes.
@@ -21,6 +20,7 @@ function buildInstallment(params: {
   accountId: string;
 }) {
   const tx = Transaction.create({
+    userId: "user-1",
     type: params.type ?? TransactionTypes.WITHDRAW,
     kind: TransactionKind.INSTALLMENT,
     description: "Compra parcelada",
@@ -43,9 +43,14 @@ function buildInstallment(params: {
 }
 
 async function setup(tx: Transaction, balance: number) {
-  const transactionRepository = new InMemoryRepository<ITransaction>();
-  const accountRepository = new InMemoryRepository<IAccount>();
+  const transactionRepository = new InMemoryRepository<Transaction>("transactions");
+  const accountRepository = new InMemoryRepository<Account>("accounts");
+  const batch = new InMemoryBatchWriter([
+    transactionRepository as InMemoryRepository<{ id: string }>,
+    accountRepository as InMemoryRepository<{ id: string }>,
+  ]);
   const account = Account.create({
+    userId: "user-1",
     name: "Conta teste",
     balance,
     transactionsIds: [tx.id],
@@ -53,7 +58,13 @@ async function setup(tx: Transaction, balance: number) {
   });
   await accountRepository.save(account);
   // A transação precisa apontar para a conta criada acima.
-  const linked = Transaction.fromData({ ...tx, accountId: account.id });
+  const linked = Transaction.fromData({
+    ...tx,
+    accountId: account.id,
+    paymentHistory: tx.paymentHistory.map((p) =>
+      p.isPaid ? { ...p, paidAccountId: account.id } : p
+    ),
+  });
   await transactionRepository.save(linked);
   return {
     account,
@@ -61,7 +72,8 @@ async function setup(tx: Transaction, balance: number) {
     accountRepository,
     usecase: new RemoveTransactionUsecase(
       transactionRepository,
-      accountRepository
+      accountRepository,
+      batch
     ),
     txId: linked.id,
   };
@@ -75,7 +87,7 @@ describe("RemoveTransactionUsecase — B1: remover parcela paga reverte só a pa
     const { account, accountRepository, transactionRepository, usecase, txId } =
       await setup(tx, 900);
 
-    await usecase.execute(txId, TransactionRemovalScope.CURRENT_MONTH, 2026, 2);
+    await usecase.execute("user-1", txId, TransactionRemovalScope.CURRENT_MONTH, 2026, 2);
 
     const updatedAccount = await accountRepository.findById(account.id);
     expect(updatedAccount?.balance).toBe(1000);
@@ -88,7 +100,7 @@ describe("RemoveTransactionUsecase — B1: remover parcela paga reverte só a pa
     const tx = buildInstallment({ accountId: "pending", paidIndices: [] });
     const { account, accountRepository, usecase, txId } = await setup(tx, 1000);
 
-    await usecase.execute(txId, TransactionRemovalScope.CURRENT_MONTH, 2026, 3);
+    await usecase.execute("user-1", txId, TransactionRemovalScope.CURRENT_MONTH, 2026, 3);
 
     const updatedAccount = await accountRepository.findById(account.id);
     expect(updatedAccount?.balance).toBe(1000);
@@ -103,6 +115,7 @@ describe("RemoveTransactionUsecase — B2: 'daqui em diante' preserva a reversã
       await setup(tx, 800);
 
     await usecase.execute(
+      "user-1",
       txId,
       TransactionRemovalScope.FROM_MONTH_ONWARD,
       2026,
@@ -122,6 +135,7 @@ describe("RemoveTransactionUsecase — B2: 'daqui em diante' preserva a reversã
       await setup(tx, 700);
 
     await usecase.execute(
+      "user-1",
       txId,
       TransactionRemovalScope.FROM_MONTH_ONWARD,
       2026,

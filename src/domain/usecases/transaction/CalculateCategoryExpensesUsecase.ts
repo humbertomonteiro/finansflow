@@ -1,6 +1,9 @@
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { ICategory } from "@/domain/interfaces/category/ICategory";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
+import { CardInvoiceResolver } from "@/utils/cardInvoices";
+import { findOccurrence } from "./occurrences";
+import { addMoney, sumMoney } from "@/utils/money";
 
 export interface CategoryExpense {
   categoryId: string;
@@ -14,29 +17,41 @@ export interface CategoryExpensesSummary {
   totalExpenses: number;
 }
 
+/**
+ * Gastos por categoria do mês, consistentes com as métricas (B21):
+ * mesma expansão de ocorrências do MetricsUsecase, incluindo
+ * compras de cartão (antes excluídas, subestimando metas pagas no
+ * cartão) e usando o valor da ocorrência do mês (antes, só o
+ * primeiro payment). Pagamentos de fatura não contam (são a
+ * liquidação das compras, já contadas).
+ */
 export class CalculateCategoryExpensesUsecase {
   execute(
     transactions: ITransaction[],
-    categories: ICategory[]
+    categories: ICategory[],
+    year: number,
+    month: number,
+    cardInvoices?: CardInvoiceResolver
   ): CategoryExpensesSummary {
-    // Agrupa gastos por categoryId (exclui compras no cartão de crédito — rastreadas na página de cartões)
-    const expensesByCategory = transactions
-      .filter((transaction) => transaction.type === TransactionTypes.WITHDRAW && !!transaction.categoryId && !transaction.creditCardId)
-      .reduce((acc, transaction) => {
-        const categoryId = transaction.categoryId || "uncategorized";
-        const amount = transaction.paymentHistory[0]?.amount ?? transaction.amount;
-        acc[categoryId] = (acc[categoryId] || 0) + amount;
-        return acc;
-      }, {} as Record<string, number>);
+    const expensesByCategory = new Map<string, number>();
 
-    // Calcula o total de despesas
-    const totalExpenses = Object.values(expensesByCategory).reduce(
-      (sum, amount) => sum + amount,
-      0
-    );
+    for (const transaction of transactions) {
+      if (transaction.type !== TransactionTypes.WITHDRAW) continue;
+      if (cardInvoices?.isInvoicePayment(transaction)) continue;
 
-    // Mapeia para o formato de saída com nomes e porcentagens
-    const expenses: CategoryExpense[] = Object.entries(expensesByCategory).map(
+      const occurrence = findOccurrence(transaction, year, month);
+      if (!occurrence) continue;
+
+      const categoryId = transaction.categoryId || "uncategorized";
+      expensesByCategory.set(
+        categoryId,
+        addMoney(expensesByCategory.get(categoryId) ?? 0, occurrence.amount)
+      );
+    }
+
+    const totalExpenses = sumMoney([...expensesByCategory.values()]);
+
+    const expenses: CategoryExpense[] = [...expensesByCategory.entries()].map(
       ([categoryId, amount]) => {
         const category = categories.find((cat) => cat.id === categoryId);
         return {
@@ -50,9 +65,6 @@ export class CalculateCategoryExpensesUsecase {
 
     expenses.sort((a, b) => b.amount - a.amount);
 
-    return {
-      expenses,
-      totalExpenses,
-    };
+    return { expenses, totalExpenses };
   }
 }

@@ -14,11 +14,16 @@ import {
 } from "firebase/firestore";
 
 export class GoalRepositoryFirestore implements IRepository<Goal> {
-  private collection = "goals";
+  readonly collectionName = "goals";
+  private collection = this.collectionName;
+
+  serialize(goal: Goal): unknown {
+    return goal.toJSON();
+  }
 
   async save(goal: Goal): Promise<Goal> {
     const docRef = doc(db, this.collection, goal.id);
-    await setDoc(docRef, goal.toJSON());
+    await setDoc(docRef, this.serialize(goal) as Record<string, unknown>);
     return goal;
   }
 

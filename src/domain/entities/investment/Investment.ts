@@ -23,7 +23,7 @@ export class Investment implements IInvestment {
     if (!props.transactionId) throw new Error("transactionId é obrigatório");
     if (!props.assetName || props.assetName.trim().length < 2)
       throw new Error("Nome do ativo deve ter ao menos 2 caracteres");
-    if (props.interestRate < 0)
+    if (!Number.isFinite(props.interestRate) || props.interestRate < 0)
       throw new Error("Taxa de juros não pode ser negativa");
 
     return new Investment({
@@ -56,7 +56,10 @@ export class Investment implements IInvestment {
       props.assetName.trim().length < 2
     )
       throw new Error("Nome do ativo deve ter ao menos 2 caracteres");
-    if (props.interestRate !== undefined && props.interestRate < 0)
+    if (
+      props.interestRate !== undefined &&
+      (!Number.isFinite(props.interestRate) || props.interestRate < 0)
+    )
       throw new Error("Taxa de juros não pode ser negativa");
 
     return new Investment({

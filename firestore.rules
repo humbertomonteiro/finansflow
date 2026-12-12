@@ -1,0 +1,134 @@
+rules_version = '2';
+
+// Regras owner-only do Finans Flow (auditoria S3+S5).
+//
+// A chave de propriedade é o UID do Firebase Auth: o perfil vive em
+// users/{uid} e todo documento filho carrega `userId == uid`. Ninguém
+// lê, cria, altera ou apaga dados de outro usuário; o padrão é negar.
+//
+// ORDEM DE ROLLOUT OBRIGATÓRIA: publicar estas regras ANTES de rodar
+// scripts/migrate-to-uid.mjs quebra usuários legados (documentos sem
+// `userId` e perfis fora de users/{uid} ficam inacessíveis). A
+// sequência segura é: backup → migração (dry-run e apply) → deploy do
+// código → publicar regras e índices → smoke test.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function ownsExisting() {
+      return signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    function ownsIncoming() {
+      return signedIn() && request.resource.data.userId == request.auth.uid;
+    }
+
+    function validTransaction() {
+      return request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.type in ['deposit', 'withdraw', 'transfer']
+        && request.resource.data.kind in ['simple', 'fixed', 'installment']
+        && request.resource.data.categoryId is string;
+    }
+
+    // Perfil: só o próprio usuário, id sempre igual ao UID, e-mail
+    // imutável por esta via e campo de senha proibido.
+    match /users/{uid} {
+      allow get, delete: if isSelf(uid);
+      allow create: if isSelf(uid)
+        && request.resource.data.id == uid
+        && request.resource.data.name is string
+        && request.resource.data.email is string
+        && !('password' in request.resource.data);
+      allow update: if isSelf(uid)
+        && request.resource.data.id == uid
+        && request.resource.data.email == resource.data.email
+        && !('password' in request.resource.data);
+      allow list: if false;
+    }
+
+    match /accounts/{accountId} {
+      allow get, list, delete: if ownsExisting();
+      allow create: if ownsIncoming()
+        && request.resource.data.name is string
+        && request.resource.data.balance is number;
+      allow update: if ownsExisting() && ownsIncoming()
+        && request.resource.data.balance is number;
+    }
+
+    match /transactions/{transactionId} {
+      allow get, list, delete: if ownsExisting();
+      allow create: if ownsIncoming() && validTransaction();
+      allow update: if ownsExisting() && ownsIncoming() && validTransaction();
+    }
+
+    // Categorias: as próprias, mais as padrão do sistema (somente
+    // leitura; ninguém cria/edita padrão pelo cliente).
+    match /categorys/{categoryId} {
+      allow get, list: if ownsExisting()
+        || resource.data.get('default', false) == true;
+      allow create: if ownsIncoming()
+        && request.resource.data.name is string
+        && !('default' in request.resource.data);
+      allow update: if ownsExisting() && ownsIncoming()
+        && !('default' in request.resource.data);
+      allow delete: if ownsExisting();
+    }
+
+    match /credit_cards/{cardId} {
+      allow get, list, delete: if ownsExisting();
+      allow create: if ownsIncoming()
+        && request.resource.data.creditLimit is number
+        && request.resource.data.creditLimit > 0
+        && request.resource.data.closingDay is int
+        && request.resource.data.closingDay >= 1
+        && request.resource.data.closingDay <= 28
+        && request.resource.data.dueDay is int
+        && request.resource.data.dueDay >= 1
+        && request.resource.data.dueDay <= 28;
+      allow update: if ownsExisting() && ownsIncoming()
+        && request.resource.data.creditLimit is number
+        && request.resource.data.creditLimit > 0
+        && request.resource.data.closingDay is int
+        && request.resource.data.closingDay >= 1
+        && request.resource.data.closingDay <= 28
+        && request.resource.data.dueDay is int
+        && request.resource.data.dueDay >= 1
+        && request.resource.data.dueDay <= 28;
+    }
+
+    match /goals/{goalId} {
+      allow get, list, delete: if ownsExisting();
+      allow create: if ownsIncoming()
+        && request.resource.data.monthlyLimit is number
+        && request.resource.data.monthlyLimit > 0
+        && request.resource.data.categoryId is string;
+      allow update: if ownsExisting() && ownsIncoming()
+        && request.resource.data.monthlyLimit is number
+        && request.resource.data.monthlyLimit > 0;
+    }
+
+    match /investments/{investmentId} {
+      allow get, list, delete: if ownsExisting();
+      allow create: if ownsIncoming()
+        && request.resource.data.interestRate is number
+        && request.resource.data.interestRate >= 0
+        && request.resource.data.transactionId is string;
+      allow update: if ownsExisting() && ownsIncoming()
+        && request.resource.data.interestRate is number
+        && request.resource.data.interestRate >= 0;
+    }
+
+    // Qualquer outra coleção: negado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

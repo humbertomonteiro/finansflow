@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useEffect, useMemo, useState } from "react";
 
 import { IUser } from "@/domain/interfaces/user/IUser";
 import { IAccount } from "@/domain/interfaces/account/IAccount";
@@ -14,9 +14,10 @@ import { auth } from "@/infra/services/firebaseConfig";
 import { onAuthStateChanged } from "firebase/auth";
 
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
-import { getBillingPeriods } from "@/utils/getBillingPeriod";
 
 import { CardInvoiceResolver } from "@/utils/cardInvoices";
+import { findOccurrence } from "@/domain/usecases/transaction/occurrences";
+import { todayCivil } from "@/utils/civilDate";
 
 export interface CcInvoiceAlert {
   cardId: string;
@@ -48,7 +49,6 @@ import { ListCreditCardsByUserController } from "@/controllers/creditcard/ListCr
 import { CreateCreditCardController } from "@/controllers/creditcard/CreateCreditCardController";
 import { UpdateCreditCardController } from "@/controllers/creditcard/UpdateCreditCardController";
 import { DeleteCreditCardController } from "@/controllers/creditcard/DeleteCreditCardController";
-import { ListTransactionsByCreditCardController } from "@/controllers/creditcard/ListTransactionsByCreditCardController";
 import { ListInvestmentsByUserController } from "@/controllers/investment/ListInvestmentsByUserController";
 import { CreateInvestmentController } from "@/controllers/investment/CreateInvestmentController";
 import { UpdateInvestmentController } from "@/controllers/investment/UpdateInvestmentController";
@@ -115,6 +115,8 @@ interface UserContextType {
   ) => Promise<string>;
   updateTransaction: (updatedTransaction: ITransaction) => void;
   loading: boolean;
+  dataError: string | null;
+  retryDataLoad: () => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (userData: Partial<IUser>) => Promise<void>;
   refreshAccounts: () => Promise<void>;
@@ -184,6 +186,8 @@ export const UserContext = createContext<UserContextType>({
   removeTransaction: async () => "x",
   updateTransaction: () => {},
   loading: false,
+  dataError: null,
+  retryDataLoad: async () => {},
   logout: async () => {},
   updateUser: async () => {},
   refreshAccounts: async () => {},
@@ -245,6 +249,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [creditCards, setCreditCards] = useState<ICreditCard[] | null>(null);
   const [ccInvoiceAlerts, setCcInvoiceAlerts] = useState<CcInvoiceAlert[]>([]);
   const [loading, setLoading] = useState(false);
+  const [dataError, setDataError] = useState<string | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
 
   const cardInvoices = useMemo(
@@ -256,46 +261,48 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (transactions) fetchMetrics();
-  }, [transactions, accounts, month, year, cardInvoices]);
-
-  useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setLoading(true);
 
-      if (firebaseUser) {
-        let resolved: IUser | null = null;
+      try {
+        if (firebaseUser) {
+          let resolved: IUser | null = null;
 
-        if (typeof window !== "undefined") {
-          const cached = localStorage.getItem("user-finan-flow");
-          if (cached) {
-            const parsed = JSON.parse(cached) as IUser;
-            // Link between Firebase Auth and Firestore is email, not UID
-            if (parsed.email === firebaseUser.email) {
-              resolved = parsed;
-            } else {
-              localStorage.removeItem("user-finan-flow");
+          if (typeof window !== "undefined") {
+            const cached = localStorage.getItem("user-finan-flow");
+            if (cached) {
+              const parsed = JSON.parse(cached) as IUser;
+              // Sessão por UID (S3): o cache só vale para o próprio uid.
+              if (parsed.id === firebaseUser.uid) {
+                resolved = parsed;
+              } else {
+                localStorage.removeItem("user-finan-flow");
+              }
             }
           }
-        }
 
-        if (!resolved && firebaseUser.email) {
-          const repo = new UserRepositoryFirestore();
-          const fetched = await repo.findByEmail(firebaseUser.email);
-          if (fetched) {
-            resolved = fetched.toJSON();
-            if (typeof window !== "undefined") {
-              localStorage.setItem("user-finan-flow", JSON.stringify(resolved));
+          if (!resolved) {
+            const repo = new UserRepositoryFirestore();
+            const fetched = await repo.findById(firebaseUser.uid);
+            if (fetched) {
+              resolved = fetched.toJSON();
+              if (typeof window !== "undefined") {
+                localStorage.setItem("user-finan-flow", JSON.stringify(resolved));
+              }
             }
           }
-        }
 
-        setUser(resolved);
-      } else {
-        setUser(null);
-        if (typeof window !== "undefined") {
-          localStorage.removeItem("user-finan-flow");
+          setUser(resolved);
+          setDataError(null);
+        } else {
+          setUser(null);
+          if (typeof window !== "undefined") {
+            localStorage.removeItem("user-finan-flow");
+          }
         }
+      } catch (error) {
+        console.error("Error restoring session:", error);
+        setDataError("Não foi possível carregar sua sessão. Tente novamente.");
       }
       setIsAuthReady(true);
       setLoading(false);
@@ -336,10 +343,11 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   }, [allTransactions, year, month, filterTransactions]);
 
   useEffect(() => {
-    if (transactions) {
+    if (allTransactions) {
       fetchMetrics();
     }
-  }, [transactions, accounts, month, year]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allTransactions, accounts, month, year, cardInvoices]);
 
   useEffect(() => {
     if (allTransactions && year) {
@@ -454,59 +462,29 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, [allTransactions, currentBalance, year, month, cardInvoices]);
 
-  // Alertas de fatura de cartão de crédito (próximas / vencidas)
+  // Alertas de fatura: fonte única é o CardInvoiceResolver (B9/B22).
   useEffect(() => {
     if (!creditCards || !allTransactions) {
       setCcInvoiceAlerts([]);
       return;
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = todayCivil();
     const alerts: CcInvoiceAlert[] = [];
 
     for (const card of creditCards) {
-      const {
-        closed: { start, end, dueDate },
-      } = getBillingPeriods(card.closingDay, card.dueDay);
-      let bill = 0;
-
-      for (const t of allTransactions) {
-        if (t.creditCardId !== card.id) continue;
-        if (t.type !== TransactionTypes.WITHDRAW) continue;
-        const excluded = new Set(t.recurrence?.excludedInstallments ?? []);
-        t.paymentHistory.forEach((p, idx) => {
-          if (excluded.has(idx + 1)) return;
-          const d = new Date(p.dueDate);
-          if (d >= start && d < end) bill += p.amount;
-        });
-      }
-
-      if (bill <= 0) continue;
-
-      // Verifica se a fatura já foi paga (mesma lógica do CardBillView)
-      const invoicePaid = allTransactions.some(
-        (t) =>
-          t.description === `Fatura ${card.name}` &&
-          !t.creditCardId &&
-          t.accountId &&
-          t.paymentHistory?.[0]?.isPaid === true &&
-          new Date(t.dueDate) >= end
-      );
-      if (invoicePaid) continue;
-
-      dueDate.setHours(0, 0, 0, 0);
+      const cycle = cardInvoices.getPayableCycle(card.id);
+      if (!cycle || cycle.remaining <= 0) continue;
       const days = Math.round(
-        (dueDate.getTime() - today.getTime()) / 86_400_000
+        (cycle.dueDate.getTime() - today.getTime()) / 86_400_000
       );
-
       if (days < 0) {
         alerts.push({
           cardId: card.id,
           cardName: card.name,
           cardColor: card.color,
-          dueDate,
-          amount: bill,
+          dueDate: cycle.dueDate,
+          amount: cycle.remaining,
           status: "overdue",
         });
       } else if (days <= 5) {
@@ -514,15 +492,15 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           cardId: card.id,
           cardName: card.name,
           cardColor: card.color,
-          dueDate,
-          amount: bill,
+          dueDate: cycle.dueDate,
+          amount: cycle.remaining,
           status: "nearby",
         });
       }
     }
 
     setCcInvoiceAlerts(alerts);
-  }, [allTransactions, creditCards]);
+  }, [allTransactions, creditCards, cardInvoices]);
 
   const logout = async () => {
     setLoading(true);
@@ -590,43 +568,20 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     await fetchCategories();
   };
 
-  const fetchAllTransactions = async () => {
-    if (accounts) {
-      try {
-        const allTransactionsSet = new Set<string>();
-        const newTransactions: ITransaction[] = [];
-
-        for (const account of accounts) {
-          const transactions = await ListAllTransactionsController(account.id);
-          for (const transaction of transactions || []) {
-            if (!allTransactionsSet.has(transaction.id)) {
-              allTransactionsSet.add(transaction.id);
-              newTransactions.push(transaction);
-            }
-          }
-        }
-
-        if (creditCards) {
-          for (const card of creditCards) {
-            const cardTxs = await ListTransactionsByCreditCardController(
-              card.id
-            );
-            for (const tx of cardTxs || []) {
-              if (!allTransactionsSet.has(tx.id)) {
-                allTransactionsSet.add(tx.id);
-                newTransactions.push(tx);
-              }
-            }
-          }
-        }
-
-        setAllTransactions(newTransactions);
-      } catch (error) {
-        console.error("Error fetching all transactions:", error);
-        setAllTransactions(null);
-      }
+  const fetchAllTransactions = useCallback(async () => {
+    if (!user) return;
+    try {
+      const transactions = await ListAllTransactionsController(
+        (accounts ?? []).map((a) => a.id),
+        (creditCards ?? []).map((c) => c.id)
+      );
+      setAllTransactions(transactions);
+      setDataError(null);
+    } catch (error) {
+      console.error("Error fetching all transactions:", error);
+      setDataError("Não foi possível carregar suas transações.");
     }
-  };
+  }, [user, accounts, creditCards]);
 
   const fetchCategories = async () => {
     if (user) {
@@ -800,8 +755,11 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       if (categories) {
         const dataCategoryExpense =
           new CalculateCategoryExpensesUsecase().execute(
-            transactions,
-            categories
+            allTransactions,
+            categories,
+            year,
+            month,
+            cardInvoices
           );
         setDataCategoryExpenses(dataCategoryExpense);
       }
@@ -812,7 +770,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     if (user) {
       try {
         const metrics = await new MetricsUsecase().execute(
-          transactions,
+          allTransactions,
           accounts,
           month,
           year,
@@ -831,7 +789,8 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         setLoading(true);
         const annualData = await new AnnualMetricsUsecase().execute(
           allTransactions,
-          year
+          year,
+          cardInvoices
         );
         setMonthlyMetrics(annualData);
       } catch (error) {
@@ -861,11 +820,17 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     const effectiveMonth = overrideMonth ?? month;
     try {
       if (user && currentBalance !== null) {
+        const localTx = allTransactions?.find((t) => t.id === transactionId);
+        const localOccurrence = localTx
+          ? findOccurrence(localTx, effectiveYear, effectiveMonth)
+          : null;
+        const targetPaid = localOccurrence ? !localOccurrence.isPaid : undefined;
         const updatedTransaction = await payerTransactionController(
           transactionId,
           effectiveYear,
           effectiveMonth,
-          paidAccountId
+          paidAccountId,
+          targetPaid
         );
 
         if (updatedTransaction) {
@@ -880,8 +845,8 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
 
           const paymentRecord = updatedTransaction.paymentHistory.find(
             (payment) =>
-              payment.dueDate.getFullYear() === effectiveYear &&
-              payment.dueDate.getMonth() + 1 === effectiveMonth
+              payment.dueDate.getUTCFullYear() === effectiveYear &&
+              payment.dueDate.getUTCMonth() + 1 === effectiveMonth
           );
 
           if (paymentRecord) {
@@ -947,80 +912,20 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   ): Promise<string> => {
     setLoading(true);
     try {
-      const {
-        message,
-        balanceUpdate,
-        removeCurrentMonth,
-        needsAccountRefresh,
-      } = await RemoveTransactionController(transactionId, scope, year, month);
+      const { message, balanceUpdate, needsAccountRefresh } =
+        await RemoveTransactionController(transactionId, scope, year, month);
 
-      setAllTransactions((prevTransactions) => {
-        if (!prevTransactions) return null;
-
-        if (scope === TransactionRemovalScope.ALL) {
-          return prevTransactions.filter((t) => t.id !== transactionId);
-        }
-
-        if (scope === TransactionRemovalScope.FROM_MONTH_ONWARD) {
-          return prevTransactions.map((t) =>
-            t.id === transactionId
-              ? {
-                  ...t,
-                  recurrence: {
-                    ...t.recurrence,
-                    endDate: new Date(year, month - 2, t.dueDate.getDate()),
-                  },
-                }
-              : t
-          );
-        }
-
-        if (scope === TransactionRemovalScope.CURRENT_MONTH) {
-          return prevTransactions.map((t) => {
-            const { recurrence } = t;
-
-            if (!removeCurrentMonth) return t;
-
-            if (removeCurrentMonth.index) {
-              const excludedInstallments: number[] =
-                recurrence.excludedInstallments
-                  ? [
-                      ...recurrence.excludedInstallments,
-                      ...removeCurrentMonth.index,
-                    ]
-                  : [...removeCurrentMonth.index];
-
-              return t.id === transactionId
-                ? {
-                    ...t,
-                    recurrence: {
-                      ...t.recurrence,
-                      excludedInstallments,
-                    },
-                  }
-                : t;
-            } else if (removeCurrentMonth.date) {
-              const excludedFixeds = recurrence.excludedFixeds
-                ? [...recurrence.excludedFixeds, ...removeCurrentMonth.date]
-                : [...removeCurrentMonth.date];
-
-              return t.id === transactionId
-                ? {
-                    ...t,
-                    recurrence: {
-                      ...t.recurrence,
-                      excludedFixeds,
-                    },
-                  }
-                : t;
-            }
-
-            return t;
-          });
-        }
-
-        return prevTransactions;
-      });
+      if (scope === TransactionRemovalScope.ALL) {
+        setAllTransactions((prevTransactions) =>
+          prevTransactions
+            ? prevTransactions.filter((t) => t.id !== transactionId)
+            : null
+        );
+      } else {
+        // Escopos parciais alteram exclusões/endDate no servidor:
+        // recarrega a lista em vez de recalcular datas localmente.
+        await fetchAllTransactions();
+      }
 
       if (needsAccountRefresh) {
         await fetchAccounts();
@@ -1089,9 +994,20 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  return (
-    <UserContext.Provider
-      value={{
+  const retryDataLoad = async () => {
+    setDataError(null);
+    await Promise.all([
+      fetchAccounts(),
+      fetchCategories(),
+      fetchGoals(),
+      fetchInvestments(),
+      fetchCreditCards(),
+    ]);
+    await fetchAllTransactions();
+  };
+
+  const contextValue = useMemo<UserContextType>(
+    () => ({
         user,
         signed: !!user,
         setUser,
@@ -1120,6 +1036,8 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         removeTransaction,
         updateTransaction,
         loading,
+        dataError,
+        retryDataLoad,
         logout,
         updateUser,
         refreshAccounts,
@@ -1139,8 +1057,53 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         addInvestment,
         updateInvestment,
         deleteInvestment,
-      }}
-    >
+    }),
+    // Os handlers capturam apenas os estados listados; qualquer
+    // mudança neles recalcula o valor (B25).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      user, accounts, categories, allTransactions, transactions,
+      nearbyTransactions, overdueTransactions, paidTransactions,
+      unpaidTransactions, filterTransactions, metrics, currentBalance,
+      projectedBalance, monthlyMetrics, dataCategoryExpenses, month,
+      year, loading, dataError, goals, creditCards, ccInvoiceAlerts,
+      investments,
+    ]
+  );
+
+  return (
+    <UserContext.Provider value={contextValue}>
+      {dataError && (
+        <div
+          role="alert"
+          style={{
+            display: "flex",
+            gap: "12px",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "10px 16px",
+            background: "#7f1d1d",
+            color: "#fff",
+            fontSize: "14px",
+          }}
+        >
+          <span>{dataError}</span>
+          <button
+            type="button"
+            onClick={() => void retryDataLoad()}
+            style={{
+              border: "1px solid #fff",
+              borderRadius: "6px",
+              padding: "4px 12px",
+              background: "transparent",
+              color: "#fff",
+              cursor: "pointer",
+            }}
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
       {children}
     </UserContext.Provider>
   );

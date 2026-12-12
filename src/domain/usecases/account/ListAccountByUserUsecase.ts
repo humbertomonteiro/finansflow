@@ -2,6 +2,11 @@ import { IRepository } from "../../interfaces/repository/repository";
 import { Account } from "../../entities/account/Account";
 import { User } from "../../entities/user/User";
 
+/**
+ * Lista as contas do dono por `userId` (query escopada), mesclando
+ * contas legadas ainda ligadas só por `users.accountsIds` e sem
+ * `userId` gravado (compatibilidade até a migração rodar).
+ */
 export class ListAccountByUserUsecase {
   constructor(
     private readonly accountRepository: IRepository<Account>,
@@ -12,24 +17,26 @@ export class ListAccountByUserUsecase {
     const user = await this.userRepository.findById(userId);
     if (!user) throw new Error("User not found");
 
-    const accountIds = user.accountsIds;
+    const byOwner = this.accountRepository.findByUserId
+      ? await this.accountRepository.findByUserId(userId)
+      : [];
+    const byId = new Map(byOwner.map((account) => [account.id, account]));
 
-    if (accountIds.length === 0) {
-      return [];
+    const legacyIds = user.accountsIds.filter((id) => !byId.has(id));
+    if (legacyIds.length > 0) {
+      const legacy = await Promise.all(
+        legacyIds.map((accountId) =>
+          this.accountRepository.findById(accountId)
+        )
+      );
+      for (const account of legacy) {
+        // Legada válida: sem userId (pré-migração) ou já do próprio dono.
+        if (account && (account.userId === undefined || account.userId === userId)) {
+          byId.set(account.id, account);
+        }
+      }
     }
 
-    const accounts = await Promise.all(
-      accountIds.map((accountId) => this.accountRepository.findById(accountId))
-    );
-
-    const validAccounts = accounts.filter(
-      (account): account is Account => account !== null
-    );
-
-    if (validAccounts.length === 0) {
-      console.warn(`No valid accounts found for user ${userId}`);
-    }
-
-    return validAccounts;
+    return [...byId.values()];
   }
 }

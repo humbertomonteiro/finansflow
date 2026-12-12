@@ -9,18 +9,21 @@ import {
   deleteDoc,
   getDocs,
   collection,
-  query,
-  where,
 } from "firebase/firestore";
 
 export class UserRepositoryFirestore implements IRepository<User> {
-  private collection = "users";
+  readonly collectionName = "users";
+  private collection = this.collectionName;
+
+  serialize(user: User): unknown {
+    // Nunca persistir credencial: a senha vive apenas no Firebase Auth
+    // (auditoria S1). `toJSON()` já exclui qualquer campo de senha.
+    return user.toJSON();
+  }
 
   async save(user: User): Promise<User> {
     const docRef = doc(db, this.collection, user.id);
-    // Nunca persistir credencial: a senha vive apenas no Firebase Auth
-    // (auditoria S1). `toJSON()` já exclui qualquer campo de senha.
-    await setDoc(docRef, user.toJSON());
+    await setDoc(docRef, this.serialize(user) as Record<string, unknown>);
 
     return user;
   }
@@ -54,17 +57,5 @@ export class UserRepositoryFirestore implements IRepository<User> {
   async delete(id: string): Promise<void> {
     const docRef = doc(db, this.collection, id);
     await deleteDoc(docRef);
-  }
-
-  async findByEmail(email: string): Promise<User | null> {
-    const q = query(
-      collection(db, this.collection),
-      where("email", "==", email)
-    );
-    const snapshot = await getDocs(q);
-    const userDoc = snapshot.docs[0];
-    if (!userDoc) return null;
-    const data = userDoc.data() as IUser;
-    return User.fromData(data);
   }
 }
