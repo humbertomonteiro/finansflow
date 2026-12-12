@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { FiX } from "react-icons/fi";
 import { useFocusTrap } from "@/app/hooks/useFocusTrap";
 
@@ -28,7 +29,10 @@ export function Modal({
   const titleId = useId();
   useFocusTrap(dialogRef, onClose);
 
-  return (
+  // Portal para o body: ancestrais com transform (ex.: card do
+  // swipe) criariam contexto de empilhamento e a barra inferior
+  // mobile cobriria o diálogo (achado do PR B).
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.6)" }}
@@ -69,6 +73,7 @@ export function Modal({
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

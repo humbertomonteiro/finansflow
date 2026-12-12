@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Modal } from "@/app/components/shared/Modal";
+import { ConfirmDialog } from "@/app/components/shared/ConfirmDialog";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/app/hooks/useUser";
 import { Title } from "@/app/components/shared/Title";
@@ -278,6 +279,7 @@ export default function Goals() {
   const {
     user,
     loading,
+    isAuthReady,
     categories,
     dataCategoryExpenses,
     goals,
@@ -289,14 +291,20 @@ export default function Goals() {
   const router = useRouter();
 
   const [showModal, setShowModal] = useState(false);
+  const [confirmingGoalDelete, setConfirmingGoalDelete] = useState<{
+    goalId: string;
+    categoryName: string;
+    limit: number;
+  } | null>(null);
+  const [deletingGoal, setDeletingGoal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [saving, setSaving] = useState(false);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading && !user) router.push("/login");
-  }, [user, loading, router]);
+    if (isAuthReady && !user) router.push("/login");
+  }, [user, isAuthReady, router]);
 
   const goalsMap = useMemo(() => {
     const map: Record<string, { id: string; limit: number }> = {};
@@ -654,7 +662,13 @@ export default function Goals() {
                       <button
                         type="button"
                         aria-label={`Excluir meta de ${getCategoryName(categoryId)}`}
-                        onClick={() => deleteGoal(goalId)}
+                        onClick={() =>
+                          setConfirmingGoalDelete({
+                            goalId,
+                            categoryName: getCategoryName(categoryId),
+                            limit,
+                          })
+                        }
                         className="h-10 w-10 rounded-full flex items-center justify-center cursor-pointer transition-colors"
                         style={{ color: "var(--red)" }}
                       >
@@ -759,6 +773,33 @@ export default function Goals() {
           spent={getSpent(selectedCategoryId)}
           transactions={transactions ?? []}
           onClose={() => setSelectedCategoryId(null)}
+        />
+      )}
+
+      {confirmingGoalDelete && (
+        <ConfirmDialog
+          title={`Apagar a meta de ${confirmingGoalDelete.categoryName}?`}
+          description={
+            <>
+              O limite mensal de {fmt(confirmingGoalDelete.limit)} para{" "}
+              {confirmingGoalDelete.categoryName} será apagado. As
+              transações da categoria não são afetadas.
+            </>
+          }
+          confirmLabel="Apagar meta"
+          loading={deletingGoal}
+          onConfirm={async () => {
+            setDeletingGoal(true);
+            try {
+              await deleteGoal(confirmingGoalDelete.goalId);
+              setConfirmingGoalDelete(null);
+            } catch {
+              // O erro já vira toast no contexto.
+            } finally {
+              setDeletingGoal(false);
+            }
+          }}
+          onCancel={() => setConfirmingGoalDelete(null)}
         />
       )}
     </div>

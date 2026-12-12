@@ -2,6 +2,7 @@
 
 import { Title } from "../../components/shared/Title";
 import { BoxUser } from "@/app/components/shared/BoxUser";
+import { ConfirmDialog } from "@/app/components/shared/ConfirmDialog";
 
 import {
   MdOutlineAccountBalance,
@@ -45,6 +46,7 @@ export default function Settings() {
     user,
     logout,
     loading,
+    isAuthReady,
     accounts,
     categories,
     allTransactions,
@@ -113,10 +115,12 @@ export default function Settings() {
   }, [balanceAccountId, accounts]);
 
   useEffect(() => {
-    if (!loading && !user) {
+    // Só redireciona depois do primeiro estado definitivo do Auth:
+    // no F5, `user` ainda é null enquanto a sessão é restaurada.
+    if (isAuthReady && !user) {
       router.push("/login");
     }
-  }, [user, loading, router]);
+  }, [user, isAuthReady, router]);
 
   const handleLogout = async () => {
     try {
@@ -179,21 +183,34 @@ export default function Settings() {
     }
   };
 
-  const handleRemoveAccount = async (account: IAccount) => {
-    if (
-      !confirm(
-        `Remover a conta "${account.name}"? Esta ação não pode ser desfeita.`
-      )
-    )
-      return;
+  const [pendingRemoval, setPendingRemoval] = useState<
+    | { kind: "account"; account: IAccount; linked: number }
+    | { kind: "card"; cardId: string; cardName: string; purchases: number }
+    | { kind: "category"; category: ICategory; linked: number }
+    | null
+  >(null);
+
+  const handleRemoveAccount = (account: IAccount) => {
+    const linked = (allTransactions ?? []).filter(
+      (t) => t.accountId === account.id || t.targetAccountId === account.id
+    ).length;
+    setPendingRemoval({ kind: "account", account, linked });
+  };
+
+  const confirmRemoveAccount = async (account: IAccount) => {
     setAccountLoading(true);
     setAccountError(null);
     try {
       await removeAccountController(account.id, user?.id);
       await refreshAccounts();
       setAccountSuccess(`Conta "${account.name}" removida.`);
-    } catch {
-      setAccountError("Erro ao remover conta.");
+      setPendingRemoval(null);
+    } catch (error) {
+      setAccountError(
+        error instanceof Error
+          ? error.message
+          : "Erro ao remover conta."
+      );
     } finally {
       setAccountLoading(false);
     }
@@ -261,20 +278,24 @@ export default function Settings() {
     }
   };
 
-  const handleRemoveCreditCard = async (cardId: string, cardName: string) => {
-    if (
-      !confirm(
-        `Remover o cartão "${cardName}"? Esta ação não pode ser desfeita.`
-      )
-    )
-      return;
+  const handleRemoveCreditCard = (cardId: string, cardName: string) => {
+    const purchases = (allTransactions ?? []).filter(
+      (t) => t.creditCardId === cardId
+    ).length;
+    setPendingRemoval({ kind: "card", cardId, cardName, purchases });
+  };
+
+  const confirmRemoveCreditCard = async (cardId: string, cardName: string) => {
     setCardLoading(true);
     setCardError(null);
     try {
       await deleteCreditCard(cardId);
       setCardSuccess(`Cartão "${cardName}" removido.`);
-    } catch {
-      setCardError("Erro ao remover cartão.");
+      setPendingRemoval(null);
+    } catch (error) {
+      setCardError(
+        error instanceof Error ? error.message : "Erro ao remover cartão."
+      );
     } finally {
       setCardLoading(false);
     }
@@ -355,16 +376,27 @@ export default function Settings() {
     }
   };
 
-  const handleRemoveCategory = async (category: ICategory) => {
-    if (!confirm(`Remover a categoria "${category.name}"?`)) return;
+  const handleRemoveCategory = (category: ICategory) => {
+    const linked = (allTransactions ?? []).filter(
+      (t) => t.categoryId === category.id
+    ).length;
+    setPendingRemoval({ kind: "category", category, linked });
+  };
+
+  const confirmRemoveCategory = async (category: ICategory) => {
     setCategoryLoading(true);
     setCategoryError(null);
     try {
       await removeCategoryController(category.id, user?.id);
       await refreshCategories();
       setCategorySuccess(`Categoria "${category.name}" removida.`);
-    } catch {
-      setCategoryError("Erro ao remover categoria.");
+      setPendingRemoval(null);
+    } catch (error) {
+      setCategoryError(
+        error instanceof Error
+          ? error.message
+          : "Erro ao remover categoria."
+      );
     } finally {
       setCategoryLoading(false);
     }
@@ -1177,6 +1209,93 @@ export default function Settings() {
           </button>
         </li>
       </ul>
+
+      {pendingRemoval?.kind === "account" && (
+        <ConfirmDialog
+          title={`Apagar a conta "${pendingRemoval.account.name}"?`}
+          description={
+            pendingRemoval.linked > 0 ? (
+              <>
+                Esta conta possui {pendingRemoval.linked}{" "}
+                {pendingRemoval.linked === 1
+                  ? "transação vinculada"
+                  : "transações vinculadas"}
+                . Remova ou mova as transações antes de excluir a conta,
+                para não deixar o histórico órfão.
+              </>
+            ) : (
+              <>
+                A conta será apagada com o saldo de{" "}
+                {pendingRemoval.account.balance.toLocaleString("pt-BR", {
+                  style: "currency",
+                  currency: "BRL",
+                })}
+                . Esta ação não pode ser desfeita.
+              </>
+            )
+          }
+          confirmLabel="Apagar conta"
+          confirmDisabled={pendingRemoval.linked > 0}
+          loading={accountLoading}
+          onConfirm={() => confirmRemoveAccount(pendingRemoval.account)}
+          onCancel={() => setPendingRemoval(null)}
+        />
+      )}
+
+      {pendingRemoval?.kind === "card" && (
+        <ConfirmDialog
+          title={`Apagar o cartão "${pendingRemoval.cardName}"?`}
+          description={
+            pendingRemoval.purchases > 0 ? (
+              <>
+                Este cartão possui {pendingRemoval.purchases}{" "}
+                {pendingRemoval.purchases === 1
+                  ? "compra vinculada"
+                  : "compras vinculadas"}
+                . Remova as compras antes de excluir o cartão, para não
+                perder o histórico.
+              </>
+            ) : (
+              <>O cartão será apagado. Esta ação não pode ser desfeita.</>
+            )
+          }
+          confirmLabel="Apagar cartão"
+          confirmDisabled={pendingRemoval.purchases > 0}
+          loading={cardLoading}
+          onConfirm={() =>
+            confirmRemoveCreditCard(
+              pendingRemoval.cardId,
+              pendingRemoval.cardName
+            )
+          }
+          onCancel={() => setPendingRemoval(null)}
+        />
+      )}
+
+      {pendingRemoval?.kind === "category" && (
+        <ConfirmDialog
+          title={`Apagar a categoria "${pendingRemoval.category.name}"?`}
+          description={
+            pendingRemoval.linked > 0 ? (
+              <>
+                {pendingRemoval.linked}{" "}
+                {pendingRemoval.linked === 1
+                  ? "transação usa"
+                  : "transações usam"}{" "}
+                esta categoria e{" "}
+                {pendingRemoval.linked === 1 ? "passará" : "passarão"} a
+                ficar sem categoria. As transações não serão apagadas.
+              </>
+            ) : (
+              <>A categoria será apagada. Esta ação não pode ser desfeita.</>
+            )
+          }
+          confirmLabel="Apagar categoria"
+          loading={categoryLoading}
+          onConfirm={() => confirmRemoveCategory(pendingRemoval.category)}
+          onCancel={() => setPendingRemoval(null)}
+        />
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { UserProvider } from "./contexts/UserContext";
+import { ToastProvider } from "./contexts/ToastContext";
 import { Providers } from "./providers/ThemeProvider";
 
 const geistSans = Geist({
@@ -30,7 +31,9 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <Providers>
-          <UserProvider>{children}</UserProvider>
+          <ToastProvider>
+            <UserProvider>{children}</UserProvider>
+          </ToastProvider>
         </Providers>
       </body>
     </html>

@@ -14,13 +14,13 @@ const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function Performance() {
-  const { loading, dataCategoryExpenses, monthlyMetrics, metrics, user } =
+  const { isAuthReady, dataCategoryExpenses, monthlyMetrics, metrics, user } =
     useUser();
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && !user) router.push("/login");
-  }, [user, loading, router]);
+    if (isAuthReady && !user) router.push("/login");
+  }, [user, isAuthReady, router]);
 
   const expenseRatio =
     metrics && metrics.revenues > 0

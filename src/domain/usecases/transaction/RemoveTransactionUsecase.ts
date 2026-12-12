@@ -30,6 +30,34 @@ export interface BalanceUpdate {
   message: string;
   balanceUpdate: number;
   needsAccountRefresh?: boolean;
+  /** Snapshot para o "Desfazer" (Etapa 3, PR B). */
+  undo?: TransactionUndoSnapshot;
+}
+
+/** Pagamento cujo efeito no saldo foi revertido pela remoção. */
+export interface ReversedPayment {
+  accountId: string;
+  amount: number;
+}
+
+/**
+ * Tudo o que o `RestoreTransactionUsecase` precisa para desfazer a
+ * remoção de forma atômica: a transação como estava antes (mesmo
+ * id e vínculos), os pagamentos revertidos (para reaplicar no
+ * saldo), se o documento foi excluído ou apenas alterado
+ * (exclusões/endDate), o estorno de transferência e as etiquetas
+ * de investimento removidas em cascata.
+ */
+export interface TransactionUndoSnapshot {
+  transaction: Transaction;
+  deletedDocument: boolean;
+  reversedPayments: ReversedPayment[];
+  transfer?: {
+    sourceAccountId: string;
+    targetAccountId: string;
+    paidTotal: number;
+  };
+  deletedInvestments: Investment[];
 }
 
 /**
@@ -109,9 +137,10 @@ export class RemoveTransactionUsecase {
     tx: Transaction,
     payments: IPaymentHistory[],
     writes: StagedWrite[]
-  ): Promise<Map<string, Account>> {
+  ): Promise<{ accounts: Map<string, Account>; reversed: ReversedPayment[] }> {
     const accounts = new Map<string, Account>();
-    if (tx.creditCardId) return accounts;
+    const reversed: ReversedPayment[] = [];
+    if (tx.creditCardId) return { accounts, reversed };
 
     for (const payment of payments) {
       if (!payment.isPaid) continue;
@@ -133,26 +162,30 @@ export class RemoveTransactionUsecase {
         accountId,
         account.update({ balance, updatedAt: new Date() })
       );
+      reversed.push({ accountId, amount: payment.amount });
     }
 
     for (const account of accounts.values()) {
       writes.push(stageSave(this.accountRepository, account));
     }
-    return accounts;
+    return { accounts, reversed };
   }
 
   private async stageInvestmentCleanup(
     userId: string,
     tx: Transaction,
     writes: StagedWrite[]
-  ): Promise<void> {
-    if (!this.investmentRepository?.findByUserId) return;
+  ): Promise<Investment[]> {
+    const deleted: Investment[] = [];
+    if (!this.investmentRepository?.findByUserId) return deleted;
     const investments = await this.investmentRepository.findByUserId(userId);
     for (const investment of investments) {
       if (investment.transactionId === tx.id) {
         writes.push(stageDelete(this.investmentRepository, investment.id));
+        deleted.push(Investment.fromData(investment));
       }
     }
+    return deleted;
   }
 
   private mainAccountBalance(
@@ -173,7 +206,7 @@ export class RemoveTransactionUsecase {
     isCard: boolean
   ): Promise<BalanceUpdate> {
     const writes: StagedWrite[] = [];
-    const accounts = await this.stageReversals(
+    const { accounts, reversed } = await this.stageReversals(
       userId,
       tx,
       tx.paymentHistory,
@@ -201,13 +234,23 @@ export class RemoveTransactionUsecase {
     }
 
     writes.push(stageDelete(this.transactionRepository, tx.id));
-    await this.stageInvestmentCleanup(userId, tx, writes);
+    const deletedInvestments = await this.stageInvestmentCleanup(
+      userId,
+      tx,
+      writes
+    );
     await this.batch.commit(writes);
 
     return {
       message: `Transaction ${tx.id} and all its occurrences were removed successfully.`,
       balanceUpdate: this.mainAccountBalance(tx, accounts),
       needsAccountRefresh: true,
+      undo: {
+        transaction: tx,
+        deletedDocument: true,
+        reversedPayments: reversed,
+        deletedInvestments,
+      },
     };
   }
 
@@ -224,7 +267,7 @@ export class RemoveTransactionUsecase {
     }
 
     const writes: StagedWrite[] = [];
-    const accounts = await this.stageReversals(
+    const { accounts, reversed } = await this.stageReversals(
       userId,
       tx,
       [occurrence.entry],
@@ -262,6 +305,12 @@ export class RemoveTransactionUsecase {
       message: `Occurrence for ${month}/${year} of transaction ${tx.id} was removed successfully.`,
       balanceUpdate: this.mainAccountBalance(tx, accounts),
       needsAccountRefresh: !isCard,
+      undo: {
+        transaction: tx,
+        deletedDocument: false,
+        reversedPayments: reversed,
+        deletedInvestments: [],
+      },
     };
   }
 
@@ -281,7 +330,7 @@ export class RemoveTransactionUsecase {
     const affectedPayments = tx.paymentHistory.filter(
       (p) => compareCivil(p.dueDate, occurrence.dueDate) >= 0
     );
-    const accounts = await this.stageReversals(
+    const { accounts, reversed } = await this.stageReversals(
       userId,
       tx,
       affectedPayments,
@@ -293,7 +342,10 @@ export class RemoveTransactionUsecase {
     const targetOccurrence = occurrenceDate(year, month, start.day);
     const newEndDate = new Date(targetOccurrence.getTime() - 24 * 60 * 60 * 1000);
 
+    let deletedDocument = false;
+    let deletedInvestments: Investment[] = [];
     if (compareCivil(newEndDate, tx.dueDate) < 0) {
+      deletedDocument = true;
       // Nada resta antes do mês alvo: o documento inteiro sai.
       if (!isCard && tx.accountId) {
         const account =
@@ -314,7 +366,11 @@ export class RemoveTransactionUsecase {
         accounts.set(tx.accountId, updated);
       }
       writes.push(stageDelete(this.transactionRepository, tx.id));
-      await this.stageInvestmentCleanup(userId, tx, writes);
+      deletedInvestments = await this.stageInvestmentCleanup(
+        userId,
+        tx,
+        writes
+      );
     } else {
       const updatedTx = tx.update({
         recurrence: { ...tx.recurrence, endDate: newEndDate },
@@ -328,6 +384,12 @@ export class RemoveTransactionUsecase {
       message: `Occurrences from ${month}/${year} onward for transaction ${tx.id} were removed successfully.`,
       balanceUpdate: this.mainAccountBalance(tx, accounts),
       needsAccountRefresh: !isCard,
+      undo: {
+        transaction: tx,
+        deletedDocument,
+        reversedPayments: reversed,
+        deletedInvestments,
+      },
     };
   }
 
@@ -373,13 +435,28 @@ export class RemoveTransactionUsecase {
     }
     writes.push(stageSave(this.accountRepository, updatedSource));
     writes.push(stageDelete(this.transactionRepository, tx.id));
-    await this.stageInvestmentCleanup(userId, tx, writes);
+    const deletedInvestments = await this.stageInvestmentCleanup(
+      userId,
+      tx,
+      writes
+    );
     await this.batch.commit(writes);
 
     return {
       message: `Transfer ${tx.id} removed successfully.`,
       balanceUpdate: updatedSource.balance,
       needsAccountRefresh: true,
+      undo: {
+        transaction: tx,
+        deletedDocument: true,
+        reversedPayments: [],
+        transfer: {
+          sourceAccountId: tx.accountId,
+          targetAccountId: tx.targetAccountId,
+          paidTotal,
+        },
+        deletedInvestments,
+      },
     };
   }
 }

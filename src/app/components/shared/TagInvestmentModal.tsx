@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useUser } from "@/app/hooks/useUser";
 import { IInvestment } from "@/domain/interfaces/investment/IInvestment";
 import { Modal } from "./Modal";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 export function TagInvestmentModal({
   transactionId,
@@ -23,6 +24,7 @@ export function TagInvestmentModal({
   );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   const handleSubmit = async () => {
     setError(null);
@@ -125,13 +127,29 @@ export function TagInvestmentModal({
 
         {existing && (
           <button
-            onClick={handleRemove}
+            onClick={() => setConfirmingRemove(true)}
             disabled={loading}
             className="text-xs text-center min-h-[40px]"
             style={{ color: "var(--red)" }}
           >
             Remover classificação
           </button>
+        )}
+
+        {confirmingRemove && existing && (
+          <ConfirmDialog
+            title={`Remover a classificação de "${transactionDescription}"?`}
+            description={
+              <>
+                A etiqueta de investimento ({existing.assetName}) será
+                removida. A transação continua existindo normalmente.
+              </>
+            }
+            confirmLabel="Remover classificação"
+            loading={loading}
+            onConfirm={handleRemove}
+            onCancel={() => setConfirmingRemove(false)}
+          />
         )}
     </Modal>
   );
