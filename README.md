@@ -278,7 +278,7 @@ GOOGLE_APPLICATION_CREDENTIALS=/caminho/service-account.json node scripts/remove
 
 ## Licença
 
-Ainda não há um arquivo de licença neste repositório.
+Este projeto está licenciado sob a [licença MIT](LICENSE).
 
 ---
 
