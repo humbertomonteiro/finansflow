@@ -1,5 +1,4 @@
 import { IUser } from "../../interfaces/user/IUser";
-import { generateUID } from "../../../utils/GenerateUid";
 
 import {
   InvalidNameError,
@@ -31,13 +30,18 @@ export class User implements IUser {
     this.categoriesIds = props.categoriesIds;
   }
 
-  static create(props: Omit<IUser, "id">): User {
+  /**
+   * Cria o perfil com id = UID do Firebase Auth (S3+S5): o documento
+   * vive em `users/{uid}` e o UID é a chave de propriedade de todos
+   * os dados do usuário. O id nunca é gerado localmente.
+   */
+  static create(props: IUser): User {
+    if (!props.id?.trim()) {
+      throw new InvalidNameError("User id (Firebase Auth UID) is required");
+    }
     User.validate(props);
 
-    return new User({
-      id: generateUID(),
-      ...props,
-    });
+    return new User({ ...props });
   }
 
   static fromData(data: IUser): User {

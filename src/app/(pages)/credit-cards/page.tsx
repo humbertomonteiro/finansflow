@@ -8,6 +8,7 @@ import { ICreditCard } from "@/domain/interfaces/creditcard/ICreditCard";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { getBillingPeriods } from "@/utils/getBillingPeriod";
+import { getLastClosedCycle } from "@/utils/cardInvoices";
 import { BsCreditCard2Front } from "react-icons/bs";
 import {
   FiChevronDown,
@@ -84,6 +85,8 @@ function PayInvoiceModal({
         amount: invoiceAmount,
         dueDate: today,
         categoryId: "",
+        invoiceCardId: card.id,
+        invoiceCycle: getLastClosedCycle(card, today).key,
         recurrence: {},
       });
       const paidTx = await payerTransactionController(

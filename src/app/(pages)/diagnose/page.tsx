@@ -123,7 +123,8 @@ function getTransactionsForMonth(
 }
 
 // ── Página ────────────────────────────────────────────────────────────────────
-export default function DiagnosePage() {
+function DiagnosePageInner() {
+
   const { allTransactions, transactions: ctxTx, metrics, accounts, month, year } = useUser();
 
   // 1. Transações do mês calculadas direto de allTransactions (sem passar por FilteredTxUsecase)
@@ -381,4 +382,12 @@ function TxTable({ rows, expenses, expensesPaid }: { rows: Row[]; expenses: numb
       </tfoot>
     </table>
   );
+}
+
+export default function DiagnosePage() {
+  // Diagnóstico interno: indisponível em produção (S4).
+  if (process.env.NODE_ENV === "production") {
+    return <p style={{ padding: "24px" }}>Página indisponível.</p>;
+  }
+  return <DiagnosePageInner />;
 }

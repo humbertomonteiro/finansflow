@@ -6,15 +6,6 @@ export const UpdateUserController = async (
   userId: string,
   user: Partial<User>
 ) => {
-  try {
-    const userRepository = new UserRepositoryFirestore();
-    const updateUser = new UpdateUserUsecase(userRepository);
-
-    const newUser = updateUser.execute(userId, user);
-
-    return newUser;
-  } catch (error) {
-    console.log(error);
-    throw new Error("Error: " + error);
-  }
+  const updateUser = new UpdateUserUsecase(new UserRepositoryFirestore());
+  return updateUser.execute(userId, { name: user.name });
 };

@@ -1,15 +1,24 @@
 import { CreditCard } from "@/domain/entities/creditcard/CreditCard";
 import { ICreditCard } from "@/domain/interfaces/creditcard/ICreditCard";
-import { CreditCardRepositoryFirestore } from "@/infra/repositories/FirebaseCreditCardRepository";
+import { IRepository } from "@/domain/interfaces/repository/repository";
+import { User } from "@/domain/entities/user/User";
 
 export class CreateCreditCardUsecase {
-  constructor(private readonly repo: CreditCardRepositoryFirestore) {}
+  constructor(
+    private readonly repo: IRepository<CreditCard>,
+    private readonly userRepository: IRepository<User>
+  ) {}
 
   async execute(
     userId: string,
     props: Omit<ICreditCard, "id" | "userId">
   ): Promise<CreditCard> {
-    const existing = await this.repo.findByUserId(userId);
+    const user = await this.userRepository.findById(userId);
+    if (!user) throw new Error("User not found");
+
+    const existing = this.repo.findByUserId
+      ? await this.repo.findByUserId(userId)
+      : [];
     if (existing.length >= 2) throw new Error("Limite de 2 cartões atingido");
 
     const card = CreditCard.create({ userId, ...props });

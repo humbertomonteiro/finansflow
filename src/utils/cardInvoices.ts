@@ -1,112 +1,275 @@
 import { ICreditCard } from "@/domain/interfaces/creditcard/ICreditCard";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
+import {
+  civilFromDate,
+  compareCivil,
+  occurrenceDate,
+  todayCivil,
+} from "./civilDate";
+import { fromCents, toCents } from "./money";
+import {
+  expandOccurrencesBetween,
+} from "@/domain/usecases/transaction/occurrences";
+
+/**
+ * Fonte única da regra de fatura de cartão (B9+B22).
+ *
+ * Um ciclo fecha no `closingDay` (exclusivo) e vence no `dueDay` do
+ * mês do fechamento (ou do seguinte, se dueDay < closingDay). A
+ * chave do ciclo é o mês de fechamento, `AAAA-MM`.
+ *
+ * Pagamentos de fatura têm vínculo explícito (`invoiceCardId` +
+ * `invoiceCycle`); pagamentos legados, identificados só pela
+ * descrição "Fatura {nome}", continuam reconhecidos como fallback
+ * (quitando a última fatura fechada na data do pagamento). O ciclo
+ * só é considerado quitado quando o valor pago cobre o total das
+ * compras do ciclo — pagamento parcial deixa saldo devedor, e
+ * dívida de ciclos antigos nunca some: ciclos são processados em
+ * ordem, com excedente de pagamento carregado para o ciclo seguinte.
+ */
 
 export interface InvoiceCycle {
-  start: Date; // inclusivo
-  end: Date; // exclusivo (dia de fechamento)
-  dueDate: Date;
+  start: Date; // inclusivo (data civil)
+  end: Date; // exclusivo — dia de fechamento (data civil)
+  dueDate: Date; // data civil
+  /** Chave do ciclo: mês de fechamento `AAAA-MM`. */
+  key: string;
 }
 
-const cycleFromEnd = (card: ICreditCard, end: Date): InvoiceCycle => {
-  const start = new Date(
-    end.getFullYear(),
-    end.getMonth() - 1,
-    card.closingDay
-  );
-  // Mesma regra do getBillingPeriods: vence no mês do fechamento ou no seguinte
+export type InvoiceCycleStatus = "open" | "closed" | "overdue" | "paid";
+
+export interface InvoiceCycleSummary extends InvoiceCycle {
+  cardId: string;
+  total: number;
+  paid: number;
+  remaining: number;
+  status: InvoiceCycleStatus;
+  partiallyPaid: boolean;
+}
+
+function cycleKeyOf(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+function cycleFromEnd(card: ICreditCard, endYear: number, endMonth: number): InvoiceCycle {
+  const end = occurrenceDate(endYear, endMonth, card.closingDay);
+  const start =
+    endMonth === 1
+      ? occurrenceDate(endYear - 1, 12, card.closingDay)
+      : occurrenceDate(endYear, endMonth - 1, card.closingDay);
   const dueOffset = card.dueDay >= card.closingDay ? 0 : 1;
-  const dueDate = new Date(
-    end.getFullYear(),
-    end.getMonth() + dueOffset,
+  const dueTotal = endYear * 12 + (endMonth - 1) + dueOffset;
+  const dueDate = occurrenceDate(
+    Math.floor(dueTotal / 12),
+    (dueTotal % 12) + 1,
     card.dueDay
   );
-  return { start, end, dueDate };
-};
+  return { start, end, dueDate, key: cycleKeyOf(endYear, endMonth) };
+}
 
 /** Ciclo de fatura ao qual uma data (compra/parcela) pertence. */
-export const getCycleForDate = (
-  card: ICreditCard,
-  date: Date
-): InvoiceCycle => {
-  const d = new Date(date);
+export function getCycleForDate(card: ICreditCard, date: Date): InvoiceCycle {
+  const { year, month, day } = civilFromDate(date);
   // No dia do fechamento ou depois, cai na fatura que fecha no mês seguinte
-  const offset = d.getDate() >= card.closingDay ? 1 : 0;
-  return cycleFromEnd(
-    card,
-    new Date(d.getFullYear(), d.getMonth() + offset, card.closingDay)
-  );
-};
+  const total = year * 12 + (month - 1) + (day >= card.closingDay ? 1 : 0);
+  return cycleFromEnd(card, Math.floor(total / 12), (total % 12) + 1);
+}
 
-/** Última fatura já fechada na data de referência (a que o botão "Pagar" quita). */
-export const getLastClosedCycle = (
-  card: ICreditCard,
-  ref: Date
-): InvoiceCycle => cycleFromEnd(card, getCycleForDate(card, ref).start);
+/** Última fatura já fechada na data de referência. */
+export function getLastClosedCycle(card: ICreditCard, ref: Date): InvoiceCycle {
+  const start = getCycleForDate(card, ref).start;
+  const { year, month } = civilFromDate(start);
+  return cycleFromEnd(card, year, month);
+}
 
-const cycleKey = (cardId: string, end: Date) =>
-  `${cardId}|${end.getFullYear()}-${end.getMonth()}`;
+/** Ciclo a partir da chave `AAAA-MM` gravada em `invoiceCycle`. */
+export function getCycleByKey(card: ICreditCard, key: string): InvoiceCycle | null {
+  const match = /^(\d{4})-(\d{2})$/.exec(key);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return null;
+  return cycleFromEnd(card, year, month);
+}
 
 export class CardInvoiceResolver {
   private readonly cards = new Map<string, ICreditCard>();
   private readonly byInvoiceDescription = new Map<string, ICreditCard>();
-  private readonly settled = new Set<string>();
-  // Ciclos com fechamento anterior a este não podem mais ser pagos pelo app
-  private readonly oldestPayableEnd = new Map<string, number>();
+  private readonly summaries = new Map<string, InvoiceCycleSummary>();
+  private readonly today: Date;
 
   constructor(
     cards: ICreditCard[],
     allTransactions: ITransaction[],
     today: Date = new Date()
   ) {
-    for (const c of cards) {
-      this.cards.set(c.id, c);
-      this.byInvoiceDescription.set(`Fatura ${c.name}`, c);
-      this.oldestPayableEnd.set(
-        c.id,
-        getLastClosedCycle(c, today).end.getTime()
+    this.today = todayCivil(today);
+    for (const card of cards) {
+      this.cards.set(card.id, card);
+      this.byInvoiceDescription.set(`Fatura ${card.name}`, card);
+    }
+    for (const card of cards) {
+      this.buildCycles(card, allTransactions);
+    }
+  }
+
+  private buildCycles(card: ICreditCard, allTransactions: ITransaction[]): void {
+    const totalsCents = new Map<string, number>();
+    const paidCents = new Map<string, number>();
+    const cycles = new Map<string, InvoiceCycle>();
+
+    const ensureCycle = (cycle: InvoiceCycle) => {
+      cycles.set(cycle.key, cycle);
+      if (!totalsCents.has(cycle.key)) totalsCents.set(cycle.key, 0);
+      if (!paidCents.has(cycle.key)) paidCents.set(cycle.key, 0);
+    };
+
+    // Compras do cartão: ocorrências até o mês civil atual (parcelas
+    // futuras já têm registro; fixas virtuais futuras ainda não faturam).
+    const now = civilFromDate(this.today);
+    for (const tx of allTransactions) {
+      if (tx.creditCardId !== card.id) continue;
+      if (tx.type !== TransactionTypes.WITHDRAW) continue;
+      const start = civilFromDate(tx.dueDate);
+      const occurrences = expandOccurrencesBetween(
+        tx,
+        { year: start.year, month: start.month },
+        { year: now.year, month: now.month }
       );
+      for (const occurrence of occurrences) {
+        const cycle = getCycleForDate(card, occurrence.dueDate);
+        ensureCycle(cycle);
+        totalsCents.set(
+          cycle.key,
+          (totalsCents.get(cycle.key) ?? 0) + toCents(occurrence.amount)
+        );
+      }
     }
 
-    for (const t of allTransactions) {
-      const card = this.cardOfInvoicePayment(t);
-      if (!card) continue;
-      const rec = t.paymentHistory?.[0];
-      if (!rec?.isPaid) continue;
+    // Pagamentos de fatura (vínculo explícito ou legado por descrição).
+    for (const tx of allTransactions) {
+      const paymentCard = this.cardOfInvoicePayment(tx);
+      if (!paymentCard || paymentCard.id !== card.id) continue;
+      const paidEntries = (tx.paymentHistory ?? []).filter((p) => p.isPaid);
+      if (paidEntries.length === 0) continue;
 
-      const raw = new Date(rec.paidAt ?? t.dueDate);
-      const paidOn = isNaN(raw.getTime()) ? new Date(t.dueDate) : raw;
-      // O pagamento quita a última fatura fechada na data em que foi feito
-      this.settled.add(cycleKey(card.id, getLastClosedCycle(card, paidOn).end));
+      let cycle: InvoiceCycle | null = null;
+      if (tx.invoiceCycle) {
+        cycle = getCycleByKey(card, tx.invoiceCycle);
+      }
+      if (!cycle) {
+        const paidOn = paidEntries[0].paidAt ?? tx.dueDate;
+        cycle = getLastClosedCycle(card, paidOn);
+      }
+      ensureCycle(cycle);
+      const amountCents = paidEntries.reduce(
+        (sum, p) => sum + toCents(p.amount),
+        0
+      );
+      paidCents.set(cycle.key, (paidCents.get(cycle.key) ?? 0) + amountCents);
+    }
+
+    // Processa em ordem cronológica carregando excedente (pagamento
+    // maior que o ciclo abate o ciclo seguinte, como no cartão real).
+    const ordered = [...cycles.values()].sort((a, b) =>
+      compareCivil(a.end, b.end)
+    );
+    let carryCents = 0;
+    for (const cycle of ordered) {
+      const total = totalsCents.get(cycle.key) ?? 0;
+      const paid = (paidCents.get(cycle.key) ?? 0) + carryCents;
+      const remaining = Math.max(total - paid, 0);
+      carryCents = Math.max(paid - total, 0);
+
+      const closed = compareCivil(cycle.end, this.today) <= 0;
+      const status: InvoiceCycleStatus =
+        remaining === 0
+          ? "paid"
+          : !closed
+            ? "open"
+            : compareCivil(cycle.dueDate, this.today) < 0
+              ? "overdue"
+              : "closed";
+
+      this.summaries.set(`${card.id}|${cycle.key}`, {
+        ...cycle,
+        cardId: card.id,
+        total: fromCents(total),
+        paid: fromCents(Math.min(paid, total)),
+        remaining: fromCents(remaining),
+        status,
+        partiallyPaid: paid > 0 && remaining > 0,
+      });
     }
   }
 
-  private cardOfInvoicePayment(t: ITransaction): ICreditCard | undefined {
-    if (t.creditCardId || t.type !== TransactionTypes.WITHDRAW)
-      return undefined;
-    return this.byInvoiceDescription.get(t.description ?? "");
+  private cardOfInvoicePayment(tx: ITransaction): ICreditCard | undefined {
+    if (tx.type !== TransactionTypes.WITHDRAW) return undefined;
+    if (tx.invoiceCardId) {
+      return this.cards.get(tx.invoiceCardId);
+    }
+    if (tx.creditCardId) return undefined;
+    return this.byInvoiceDescription.get(tx.description ?? "");
   }
 
-  /** É a transação "Fatura X" (liquidação do cartão, não um gasto novo). */
-  isInvoicePayment(t: ITransaction): boolean {
-    return !!this.cardOfInvoicePayment(t);
+  /** É um pagamento de fatura (vínculo explícito ou legado "Fatura X"). */
+  isInvoicePayment(tx: ITransaction): boolean {
+    return !!this.cardOfInvoicePayment(tx);
   }
 
-  /** Ciclo ainda em aberto/pendente para essa data, ou null se já resolvido. */
-  getUnsettledCycle(cardId: string, date: Date): InvoiceCycle | null {
+  /** Resumo do ciclo ao qual a data pertence (com totais e saldo). */
+  getCycleSummary(cardId: string, date: Date): InvoiceCycleSummary | null {
     const card = this.cards.get(cardId);
     if (!card) return null;
     const cycle = getCycleForDate(card, date);
-    if (cycle.end.getTime() < (this.oldestPayableEnd.get(cardId) ?? 0)) {
-      return null;
-    }
-    if (this.settled.has(cycleKey(cardId, cycle.end))) return null;
-    return cycle;
+    return (
+      this.summaries.get(`${cardId}|${cycle.key}`) ?? {
+        ...cycle,
+        cardId,
+        total: 0,
+        paid: 0,
+        remaining: 0,
+        status:
+          compareCivil(cycle.end, this.today) <= 0 ? "closed" : "open",
+        partiallyPaid: false,
+      }
+    );
   }
 
-  /** Compra cuja fatura já foi paga (ou é antiga demais para ser paga). */
+  /** Ciclo com saldo devedor para essa data, ou null se quitado. */
+  getUnsettledCycle(cardId: string, date: Date): InvoiceCycleSummary | null {
+    const summary = this.getCycleSummary(cardId, date);
+    if (!summary || summary.remaining <= 0) return null;
+    return summary;
+  }
+
+  /** Compra cuja fatura está integralmente quitada. */
   isResolved(cardId: string, date: Date): boolean {
     if (!this.cards.has(cardId)) return false;
     return this.getUnsettledCycle(cardId, date) === null;
+  }
+
+  /** Todos os ciclos do cartão com movimento, em ordem cronológica. */
+  listCycles(cardId: string): InvoiceCycleSummary[] {
+    return [...this.summaries.values()]
+      .filter((s) => s.cardId === cardId)
+      .sort((a, b) => compareCivil(a.end, b.end));
+  }
+
+  /**
+   * Ciclo que o botão "Pagar fatura" deve quitar: o ciclo fechado
+   * mais antigo com saldo devedor (dívida antiga não some atrás da
+   * fatura nova). Sem dívida fechada, a última fatura fechada.
+   */
+  getPayableCycle(cardId: string): InvoiceCycleSummary | null {
+    const card = this.cards.get(cardId);
+    if (!card) return null;
+    const closedWithDebt = this.listCycles(cardId).find(
+      (s) => s.remaining > 0 && compareCivil(s.end, this.today) <= 0
+    );
+    if (closedWithDebt) return closedWithDebt;
+    const lastClosed = getLastClosedCycle(card, this.today);
+    return this.getCycleSummary(cardId, lastClosed.start);
   }
 }

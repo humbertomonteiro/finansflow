@@ -1,11 +1,16 @@
 import { DeleteCreditCardUsecase } from "@/domain/usecases/creditcard/DeleteCreditCardUsecase";
 import { CreditCardRepositoryFirestore } from "@/infra/repositories/FirebaseCreditCardRepository";
+import { TransactionRepositoryFirestore } from "@/infra/repositories/FirebaseTransactionRepository";
+import { requireAuthUid } from "@/controllers/shared/requireAuthUid";
 
 export const DeleteCreditCardController = async (
-  cardId: string
+  cardId: string,
+  userId?: string
 ): Promise<void> => {
   if (!cardId) throw new Error("cardId é obrigatório");
-  const repo = new CreditCardRepositoryFirestore();
-  const usecase = new DeleteCreditCardUsecase(repo);
-  return await usecase.execute(cardId);
+  const usecase = new DeleteCreditCardUsecase(
+    new CreditCardRepositoryFirestore(),
+    new TransactionRepositoryFirestore()
+  );
+  return usecase.execute(userId ?? requireAuthUid(), cardId);
 };

@@ -1,10 +1,12 @@
 import { DeleteGoalUsecase } from "@/domain/usecases/goal/DeleteGoalUsecase";
 import { GoalRepositoryFirestore } from "@/infra/repositories/FirebaseGoalRepository";
+import { requireAuthUid } from "@/controllers/shared/requireAuthUid";
 
-export const DeleteGoalController = async (goalId: string): Promise<void> => {
+export const DeleteGoalController = async (
+  goalId: string,
+  userId?: string
+): Promise<void> => {
   if (!goalId) throw new Error("goalId é obrigatório");
-
-  const goalRepository = new GoalRepositoryFirestore();
-  const usecase = new DeleteGoalUsecase(goalRepository);
-  return await usecase.execute(goalId);
+  const usecase = new DeleteGoalUsecase(new GoalRepositoryFirestore());
+  return usecase.execute(userId ?? requireAuthUid(), goalId);
 };

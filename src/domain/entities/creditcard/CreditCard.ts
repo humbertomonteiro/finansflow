@@ -25,11 +25,11 @@ export class CreditCard implements ICreditCard {
   static create(props: Omit<ICreditCard, "id">): CreditCard {
     if (props.name.length < 3)
       throw new Error("Nome deve ter ao menos 3 caracteres");
-    if (props.creditLimit <= 0)
+    if (!Number.isFinite(props.creditLimit) || props.creditLimit <= 0)
       throw new Error("Limite deve ser maior que zero");
-    if (props.closingDay < 1 || props.closingDay > 28)
+    if (!Number.isInteger(props.closingDay) || props.closingDay < 1 || props.closingDay > 28)
       throw new Error("Dia de fechamento deve ser entre 1 e 28");
-    if (props.dueDay < 1 || props.dueDay > 28)
+    if (!Number.isInteger(props.dueDay) || props.dueDay < 1 || props.dueDay > 28)
       throw new Error("Dia de vencimento deve ser entre 1 e 28");
 
     return new CreditCard({ id: generateUID(), ...props });
@@ -54,16 +54,19 @@ export class CreditCard implements ICreditCard {
   update(props: Partial<Omit<ICreditCard, "id" | "userId">>): CreditCard {
     if (props.name !== undefined && props.name.length < 3)
       throw new Error("Nome deve ter ao menos 3 caracteres");
-    if (props.creditLimit !== undefined && props.creditLimit <= 0)
+    if (
+      props.creditLimit !== undefined &&
+      (!Number.isFinite(props.creditLimit) || props.creditLimit <= 0)
+    )
       throw new Error("Limite deve ser maior que zero");
     if (
       props.closingDay !== undefined &&
-      (props.closingDay < 1 || props.closingDay > 28)
+      (!Number.isInteger(props.closingDay) || props.closingDay < 1 || props.closingDay > 28)
     )
       throw new Error("Dia de fechamento deve ser entre 1 e 28");
     if (
       props.dueDay !== undefined &&
-      (props.dueDay < 1 || props.dueDay > 28)
+      (!Number.isInteger(props.dueDay) || props.dueDay < 1 || props.dueDay > 28)
     )
       throw new Error("Dia de vencimento deve ser entre 1 e 28");
 

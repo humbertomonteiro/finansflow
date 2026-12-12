@@ -5,6 +5,12 @@ import { IRecurrence } from "./IRecurrence";
 
 export interface ITransaction {
   id: string;
+  /**
+   * UID do dono (Firebase Auth), denormalizado para queries e regras
+   * owner-only. Opcional no tipo apenas para tolerar documentos
+   * legados anteriores à migração; toda transação nova grava o campo.
+   */
+  userId?: string;
   amount: number;
   type: TransactionTypes;
   dueDate: Date;
@@ -13,6 +19,17 @@ export interface ITransaction {
   accountId?: string;
   creditCardId?: string;
   targetAccountId?: string;
+  /**
+   * Vínculo explícito de pagamento de fatura (B9): cartão cuja fatura
+   * este lançamento quita. Presente apenas em pagamentos de fatura;
+   * pagamentos legados são reconhecidos pela descrição (fallback).
+   */
+  invoiceCardId?: string;
+  /**
+   * Ciclo da fatura quitada, no formato `AAAA-MM` do mês de fechamento
+   * do ciclo (ver CardInvoiceResolver). Acompanha `invoiceCardId`.
+   */
+  invoiceCycle?: string;
   kind: TransactionKind;
   recurrence: IRecurrence;
   paymentHistory: IPaymentHistory[];

@@ -14,11 +14,16 @@ import {
 } from "firebase/firestore";
 
 export class CategoryRepositoryFirestore implements IRepository<Category> {
-  private collection = "categorys";
+  readonly collectionName = "categorys";
+  private collection = this.collectionName;
+
+  serialize(category: Category): unknown {
+    return category.toJSON();
+  }
 
   async save(category: Category): Promise<Category> {
     const docRef = doc(db, this.collection, category.id);
-    await setDoc(docRef, category.toJSON());
+    await setDoc(docRef, this.serialize(category) as Record<string, unknown>);
     return category;
   }
 

@@ -1,6 +1,6 @@
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { Transaction } from "@/domain/entities/transaction/Transaction";
-import { db } from "../services/firebaseConfig";
+import { auth, db } from "../services/firebaseConfig";
 import {
   doc,
   getDoc,
@@ -10,6 +10,7 @@ import {
   collection,
   query,
   where,
+  orderBy,
   Timestamp,
   type DocumentData,
 } from "firebase/firestore";
@@ -17,11 +18,11 @@ import {
 export class TransactionRepositoryFirestore
   implements IRepository<Transaction>
 {
-  private collection = "transactions";
+  readonly collectionName = "transactions";
+  private collection = this.collectionName;
 
-  async save(transaction: Transaction): Promise<Transaction> {
-    const docRef = doc(db, this.collection, transaction.id);
-    await setDoc(docRef, {
+  serialize(transaction: Transaction): unknown {
+    const data: Record<string, unknown> = {
       ...transaction.toJSON(),
       dueDate: Timestamp.fromDate(transaction.dueDate),
       paymentHistory: (transaction.paymentHistory || []).map((payment) => ({
@@ -29,7 +30,17 @@ export class TransactionRepositoryFirestore
         dueDate: Timestamp.fromDate(payment.dueDate),
         paidAt: payment.paidAt ? Timestamp.fromDate(payment.paidAt) : null,
       })),
+    };
+    // Firestore rejeita campos com valor undefined
+    Object.keys(data).forEach((k) => {
+      if (data[k] === undefined) delete data[k];
     });
+    return data;
+  }
+
+  async save(transaction: Transaction): Promise<Transaction> {
+    const docRef = doc(db, this.collection, transaction.id);
+    await setDoc(docRef, this.serialize(transaction) as Record<string, unknown>);
 
     return transaction;
   }
@@ -101,35 +112,46 @@ export class TransactionRepositoryFirestore
     await deleteDoc(docRef);
   }
 
-  async findByEmail(email: string): Promise<Transaction | null> {
-    const q = query(
-      collection(db, this.collection),
-      where("email", "==", email)
-    );
+  async getTransactionsForAccount(accountId: string): Promise<Transaction[]> {
+    // A restrição por userId torna a query demonstrável para as regras
+    // owner-only (regras não são filtros: sem ela, a listagem é negada).
+    const uid = auth.currentUser?.uid;
+    const q = uid
+      ? query(
+          collection(db, "transactions"),
+          where("userId", "==", uid),
+          where("accountId", "==", accountId)
+        )
+      : query(
+          collection(db, "transactions"),
+          where("accountId", "==", accountId)
+        );
     const snapshot = await getDocs(q);
-    const accountDoc = snapshot.docs[0];
-    if (!accountDoc) {
-      console.log(`No transaction found for email ${email}`);
-      return null;
-    }
-    const transaction = this.mapToTransaction(accountDoc.data());
-    return transaction;
+    return snapshot.docs.map((doc) => this.mapToTransaction(doc.data()));
   }
 
-  async getTransactionsForAccount(accountId: string): Promise<Transaction[]> {
+  async findByUserId(userId: string): Promise<Transaction[]> {
     const q = query(
-      collection(db, "transactions"),
-      where("accountId", "==", accountId)
+      collection(db, this.collection),
+      where("userId", "==", userId),
+      orderBy("dueDate", "asc")
     );
     const snapshot = await getDocs(q);
     return snapshot.docs.map((doc) => this.mapToTransaction(doc.data()));
   }
 
   async getTransactionsByCreditCard(creditCardId: string): Promise<Transaction[]> {
-    const q = query(
-      collection(db, "transactions"),
-      where("creditCardId", "==", creditCardId)
-    );
+    const uid = auth.currentUser?.uid;
+    const q = uid
+      ? query(
+          collection(db, "transactions"),
+          where("userId", "==", uid),
+          where("creditCardId", "==", creditCardId)
+        )
+      : query(
+          collection(db, "transactions"),
+          where("creditCardId", "==", creditCardId)
+        );
     const snapshot = await getDocs(q);
     return snapshot.docs.map((doc) => this.mapToTransaction(doc.data()));
   }
@@ -168,12 +190,12 @@ export class TransactionRepositoryFirestore
       };
     }
 
-    return {
-      ...data,
+    return Transaction.fromData({
+      ...(data as Record<string, unknown>),
       dueDate: dueDate,
       paymentHistory: paymentHistory,
       recurrence: recurrence,
-    } as Transaction;
+    } as never);
   }
 
   // private mapToTransaction(data: DocumentData): Transaction {

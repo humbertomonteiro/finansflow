@@ -7,11 +7,9 @@ import { mapAuthError } from "./authErrors";
 /**
  * Login somente via Firebase Auth.
  *
- * Antes, o login lia o documento do usuário no Firestore e comparava um
- * hash bcrypt antes de autenticar — o que exigia leitura pública da
- * coleção `users` e expunha e-mails e hashes (auditoria S1). Agora a
- * credencial é validada pelo Firebase Auth e o perfil é carregado depois,
- * já autenticado.
+ * A credencial é validada pelo Firebase Auth e o perfil é carregado
+ * depois, já autenticado, direto por `users/{uid}` (S3+S5) — sem
+ * query por e-mail e sem leitura pré-autenticação da coleção `users`.
  */
 export const loginController = async (
   email: string,
@@ -25,11 +23,13 @@ export const loginController = async (
   }
 
   const repository = new UserRepositoryFirestore();
-  const user = await repository.findByEmail(credential.user.email ?? email);
+  const user = await repository.findById(credential.user.uid);
 
   if (!user) {
-    // Credencial válida, mas sem perfil no Firestore: encerra a sessão
-    // para não deixar o app em estado inconsistente.
+    // Credencial válida, mas sem perfil em users/{uid}: encerra a sessão
+    // para não deixar o app em estado inconsistente. Contas criadas
+    // antes da migração para UID precisam rodar
+    // scripts/migrate-to-uid.mjs antes do deploy deste código.
     await signOut(auth).catch(() => undefined);
     throw new Error(
       "Perfil não encontrado para esta conta. Entre em contato com o suporte."

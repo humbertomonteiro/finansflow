@@ -3,8 +3,8 @@ import { Account } from "@/domain/entities/account/Account";
 import { Transaction } from "@/domain/entities/transaction/Transaction";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
-import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { InMemoryRepository } from "@/infra/repositories/InMemoryRepository";
+import { InMemoryBatchWriter } from "@/infra/repositories/InMemoryBatchWriter";
 import { SettleInstallmentsUseCase } from "../SettleInstallmentsUseCase";
 
 const due = (year: number, month: number, day = 15) =>
@@ -17,6 +17,7 @@ function buildInstallment(params: {
   paidIndices?: number[];
 }) {
   const tx = Transaction.create({
+    userId: "user-1",
     type: params.type ?? TransactionTypes.WITHDRAW,
     kind: TransactionKind.INSTALLMENT,
     description: "Compra parcelada",
@@ -37,9 +38,14 @@ function buildInstallment(params: {
 }
 
 async function setup(tx: Transaction, balance = 5000) {
-  const transactionRepository = new InMemoryRepository<ITransaction>();
-  const accountRepository = new InMemoryRepository<Account>();
+  const transactionRepository = new InMemoryRepository<Transaction>("transactions");
+  const accountRepository = new InMemoryRepository<Account>("accounts");
+  const batch = new InMemoryBatchWriter([
+    transactionRepository as InMemoryRepository<{ id: string }>,
+    accountRepository as InMemoryRepository<{ id: string }>,
+  ]);
   const account = Account.create({
+    userId: "user-1",
     name: "Conta pagadora",
     balance,
     transactionsIds: [],
@@ -51,9 +57,11 @@ async function setup(tx: Transaction, balance = 5000) {
     account,
     transactionRepository,
     accountRepository,
+    batch,
     usecase: new SettleInstallmentsUseCase(
       transactionRepository,
-      accountRepository
+      accountRepository,
+      batch
     ),
     txId: tx.id,
   };
@@ -68,7 +76,7 @@ describe("SettleInstallmentsUseCase — B3: validar antes de escrever", () => {
         await setup(tx);
 
       await expect(
-        usecase.execute(txId, invalidAmount, account.id)
+        usecase.execute("user-1", txId, invalidAmount, account.id)
       ).rejects.toThrow();
 
       const original = await transactionRepository.findById(txId);
@@ -85,7 +93,7 @@ describe("SettleInstallmentsUseCase — B3: validar antes de escrever", () => {
     const tx = buildInstallment({ paidIndices: [0] });
     const { transactionRepository, usecase, txId } = await setup(tx);
 
-    await expect(usecase.execute(txId, 1000, "conta-inexistente")).rejects.toThrow();
+    await expect(usecase.execute("user-1", txId, 1000, "conta-inexistente")).rejects.toThrow();
 
     const original = await transactionRepository.findById(txId);
     expect(original?.recurrence.excludedInstallments ?? []).toEqual([]);
@@ -95,12 +103,12 @@ describe("SettleInstallmentsUseCase — B3: validar antes de escrever", () => {
 
   it("se a escrita na conta falhar no meio, não deixa estado parcial", async () => {
     const tx = buildInstallment({ paidIndices: [0] });
-    const { account, transactionRepository, accountRepository, usecase, txId } =
+    const { account, transactionRepository, accountRepository, batch, usecase, txId } =
       await setup(tx);
 
-    accountRepository.failNextUpdate = true;
+    batch.failNextCommit = true;
 
-    await expect(usecase.execute(txId, 1100, account.id)).rejects.toThrow();
+    await expect(usecase.execute("user-1", txId, 1100, account.id)).rejects.toThrow();
 
     const original = await transactionRepository.findById(txId);
     expect(original?.recurrence.excludedInstallments ?? []).toEqual([]);
@@ -118,7 +126,7 @@ describe("SettleInstallmentsUseCase — B3: respeitar o tipo original", () => {
     const { account, transactionRepository, accountRepository, usecase, txId } =
       await setup(tx);
 
-    const { settlementTx } = await usecase.execute(txId, 950, account.id);
+    const { settlementTx } = await usecase.execute("user-1", txId, 950, account.id);
 
     expect(settlementTx.type).toBe(TransactionTypes.WITHDRAW);
     expect(settlementTx.paymentHistory[0].isPaid).toBe(true);
@@ -137,7 +145,7 @@ describe("SettleInstallmentsUseCase — B3: respeitar o tipo original", () => {
     });
     const { account, accountRepository, usecase, txId } = await setup(tx);
 
-    const { settlementTx } = await usecase.execute(txId, 1100, account.id);
+    const { settlementTx } = await usecase.execute("user-1", txId, 1100, account.id);
 
     expect(settlementTx.type).toBe(TransactionTypes.DEPOSIT);
     const updatedAccount = await accountRepository.findById(account.id);

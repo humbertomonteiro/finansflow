@@ -1,37 +1,23 @@
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { TransactionRepositoryFirestore } from "@/infra/repositories/FirebaseTransactionRepository";
 import { AccountRepositoryFirestore } from "@/infra/repositories/FirebaseAccountRepository";
+import { CategoryRepositoryFirestore } from "@/infra/repositories/FirebaseCategoryRepository";
+import { CreditCardRepositoryFirestore } from "@/infra/repositories/FirebaseCreditCardRepository";
+import { UserRepositoryFirestore } from "@/infra/repositories/FirebaseUserRepository";
+import { FirestoreBatchWriter } from "@/infra/repositories/FirestoreBatchWriter";
 import { CreateTransactionUsecase } from "@/domain/usecases/transaction/CreateTransactionUsecase";
-import { AddTransactionUsecase } from "@/domain/usecases/transaction/AddTransactionUsecase";
+import { requireAuthUid } from "@/controllers/shared/requireAuthUid";
 
 export const createTransactionController = async (
-  transaction: Omit<ITransaction, "id" | "paymentHistory">
+  transaction: Omit<ITransaction, "id" | "paymentHistory" | "userId">
 ) => {
-  try {
-    const transactionRepository = new TransactionRepositoryFirestore();
-    const accountRepository = new AccountRepositoryFirestore();
-
-    const createTransactionUseCase = new CreateTransactionUsecase(
-      transactionRepository
-    );
-    const addTransactionUseCase = new AddTransactionUsecase(
-      accountRepository,
-      transactionRepository
-    );
-
-    const transactionCreated = await createTransactionUseCase.execute(
-      transaction
-    );
-
-    if (!transactionCreated.creditCardId && transactionCreated.accountId) {
-      await addTransactionUseCase.execute(
-        transactionCreated.accountId,
-        transactionCreated
-      );
-    }
-
-    return transactionCreated;
-  } catch (error) {
-    throw new Error("Error creating transaction" + error);
-  }
+  const usecase = new CreateTransactionUsecase(
+    new TransactionRepositoryFirestore(),
+    new AccountRepositoryFirestore(),
+    new FirestoreBatchWriter(),
+    new CategoryRepositoryFirestore(),
+    new CreditCardRepositoryFirestore(),
+    new UserRepositoryFirestore()
+  );
+  return usecase.execute(requireAuthUid(), transaction);
 };

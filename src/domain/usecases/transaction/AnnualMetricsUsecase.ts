@@ -1,6 +1,8 @@
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
-import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
+import { CardInvoiceResolver } from "@/utils/cardInvoices";
+import { expandOccurrencesBetween } from "./occurrences";
+import { addMoney } from "@/utils/money";
 
 export interface AnnualMetrics {
   labels: string[];
@@ -8,39 +10,31 @@ export interface AnnualMetrics {
   expenses: number[];
 }
 
+const MONTH_NAMES = [
+  "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
+  "Jul", "Ago", "Set", "Out", "Nov", "Dez",
+];
+
+/**
+ * Totais mensais do ano pela expansão única de ocorrências (B16):
+ * parcelas excluídas/encerradas e meses fora do escopo não entram
+ * mais no gráfico (antes todo o paymentHistory do ano era somado).
+ */
 export class AnnualMetricsUsecase {
   async execute(
     transactions: ITransaction[] | null,
-    year: number
+    year: number,
+    cardInvoices?: CardInvoiceResolver
   ): Promise<AnnualMetrics> {
-    if (!transactions) {
-      return {
-        labels: [],
-        revenues: [],
-        expenses: [],
-      };
-    }
-
     const monthlyRevenues = new Array(12).fill(0);
     const monthlyExpenses = new Array(12).fill(0);
-
-    const monthNames = [
-      "Jan",
-      "Fev",
-      "Mar",
-      "Abr",
-      "Mai",
-      "Jun",
-      "Jul",
-      "Ago",
-      "Set",
-      "Out",
-      "Nov",
-      "Dez",
-    ];
+    if (!transactions) {
+      return { labels: MONTH_NAMES, revenues: monthlyRevenues, expenses: monthlyExpenses };
+    }
 
     for (const transaction of transactions) {
       if (transaction.type === TransactionTypes.TRANSFER) continue;
+      if (cardInvoices?.isInvoicePayment(transaction)) continue;
 
       const isDeposit = transaction.type === TransactionTypes.DEPOSIT;
       const isExpense =
@@ -48,50 +42,29 @@ export class AnnualMetricsUsecase {
         (!!transaction.categoryId || !!transaction.creditCardId);
       if (!isDeposit && !isExpense) continue;
 
-      if (transaction.kind === TransactionKind.FIXED) {
-        // Para FIXED, itera mês a mês do ano — igual ao projectedBalance e AnnualProjectionSection.
-        // Transações sem data final têm meses virtuais (não em paymentHistory) que usam
-        // transaction.amount. Iterar paymentHistory diretamente perderia esses meses.
-        const start = new Date(transaction.dueDate);
-        const end = transaction.recurrence?.endDate
-          ? new Date(transaction.recurrence.endDate)
-          : null;
-        const excludedFixeds = (transaction.recurrence?.excludedFixeds ??
-          []) as Array<{
-          year: number;
-          month: number;
-        }>;
-
-        for (let m = 1; m <= 12; m++) {
-          const occ = new Date(year, m - 1, start.getDate());
-          if (occ < new Date(start.getFullYear(), start.getMonth(), 1))
-            continue;
-          if (end && occ > end) continue;
-          if (excludedFixeds.some((ef) => ef.year === year && ef.month === m))
-            continue;
-
-          const pay = transaction.paymentHistory.find((p) => {
-            const d = new Date(p.dueDate);
-            return d.getFullYear() === year && d.getMonth() + 1 === m;
-          });
-
-          const amount = pay?.amount ?? transaction.amount;
-          if (isDeposit) monthlyRevenues[m - 1] += amount;
-          else monthlyExpenses[m - 1] += amount;
-        }
-      } else {
-        // SIMPLE e INSTALLMENT: itera paymentHistory normalmente
-        for (const payment of transaction.paymentHistory) {
-          if (new Date(payment.dueDate).getFullYear() !== year) continue;
-          const monthIndex = new Date(payment.dueDate).getMonth();
-          if (isDeposit) monthlyRevenues[monthIndex] += payment.amount;
-          else monthlyExpenses[monthIndex] += payment.amount;
+      const occurrences = expandOccurrencesBetween(
+        transaction,
+        { year, month: 1 },
+        { year, month: 12 }
+      );
+      for (const occurrence of occurrences) {
+        const monthIndex = occurrence.dueDate.getUTCMonth();
+        if (isDeposit) {
+          monthlyRevenues[monthIndex] = addMoney(
+            monthlyRevenues[monthIndex],
+            occurrence.amount
+          );
+        } else {
+          monthlyExpenses[monthIndex] = addMoney(
+            monthlyExpenses[monthIndex],
+            occurrence.amount
+          );
         }
       }
     }
 
     return {
-      labels: monthNames,
+      labels: MONTH_NAMES,
       revenues: monthlyRevenues,
       expenses: monthlyExpenses,
     };

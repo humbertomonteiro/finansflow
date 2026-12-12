@@ -1,19 +1,19 @@
 import { TransactionsListByUserUsecase } from "@/domain/usecases/transaction/TransactionsListByUserUsecase";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { TransactionRepositoryFirestore } from "@/infra/repositories/FirebaseTransactionRepository";
+import { requireAuthUid } from "@/controllers/shared/requireAuthUid";
 
+/**
+ * Lista as transações do dono numa query escopada por userId, com
+ * merge legado pelos vínculos (contas/cartões) até a migração.
+ * Erros propagam para o contexto exibir estado de erro com retry.
+ */
 export const ListAllTransactionsController = async (
-  accountId: string
-): Promise<ITransaction[] | null> => {
-  try {
-    const listTransactionsByUserUsecase = new TransactionsListByUserUsecase(
-      new TransactionRepositoryFirestore()
-    );
-
-    const transactions = await listTransactionsByUserUsecase.execute(accountId);
-    return transactions;
-  } catch (error) {
-    console.error(error);
-    return null;
-  }
+  legacyAccountIds: string[] = [],
+  legacyCreditCardIds: string[] = []
+): Promise<ITransaction[]> => {
+  const usecase = new TransactionsListByUserUsecase(
+    new TransactionRepositoryFirestore()
+  );
+  return usecase.execute(requireAuthUid(), legacyAccountIds, legacyCreditCardIds);
 };

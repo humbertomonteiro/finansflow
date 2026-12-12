@@ -1,141 +1,140 @@
 import { IRepository } from "@/domain/interfaces/repository/repository";
+import {
+  IBatchWriter,
+  stageSave,
+} from "@/domain/interfaces/repository/IBatchWriter";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { Transaction } from "@/domain/entities/transaction/Transaction";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { Account } from "@/domain/entities/account/Account";
+import { CreditCard } from "@/domain/entities/creditcard/CreditCard";
+import { User } from "@/domain/entities/user/User";
+import { addMoney, roundMoney, subtractMoney } from "@/utils/money";
+import { todayCivil } from "@/utils/civilDate";
+import {
+  assertTransactionOwnership,
+  loadOwnedAccount,
+} from "./transactionOwnership";
 
 export interface SettleResult {
   updatedTx: ITransaction;
   settlementTx: ITransaction;
 }
 
+/**
+ * Quitação de parcelamento (B3+B6): valida tudo antes de escrever e
+ * grava quitação + saldo + encerramento do parcelamento num único
+ * commit atômico — sem compensações best-effort. A quitação respeita
+ * o tipo original (receita credita, despesa debita) e a conta
+ * pagadora precisa pertencer ao usuário.
+ */
 export class SettleInstallmentsUseCase {
   constructor(
-    private readonly transactionRepository: IRepository<ITransaction>,
-    private readonly accountRepository: IRepository<Account>
+    private readonly transactionRepository: IRepository<Transaction>,
+    private readonly accountRepository: IRepository<Account>,
+    private readonly batch: IBatchWriter,
+    private readonly userRepository?: IRepository<User>,
+    private readonly creditCardRepository?: IRepository<CreditCard>
   ) {}
 
   async execute(
+    userId: string,
     transactionId: string,
     settlementAmount: number,
     payingAccountId: string
   ): Promise<SettleResult> {
     const data = await this.transactionRepository.findById(transactionId);
     if (!data) throw new Error("Transação não encontrada");
+    const tx = Transaction.fromData(data);
 
-    if (data.kind !== TransactionKind.INSTALLMENT) {
+    await assertTransactionOwnership(tx, userId, {
+      accountRepository: this.accountRepository,
+      creditCardRepository: this.creditCardRepository,
+      userRepository: this.userRepository,
+    });
+
+    if (tx.kind !== TransactionKind.INSTALLMENT) {
       throw new Error("Somente transações parceladas podem ser quitadas");
     }
-
-    // B3: validar TUDO antes de qualquer escrita. Antes, as parcelas eram
-    // excluídas primeiro e um valor/conta inválidos deixavam a dívida
-    // "quitada" sem débito.
     if (!Number.isFinite(settlementAmount) || settlementAmount <= 0) {
       throw new Error("Valor de quitação inválido");
     }
-
     if (
-      data.type !== TransactionTypes.WITHDRAW &&
-      data.type !== TransactionTypes.DEPOSIT
+      tx.type !== TransactionTypes.WITHDRAW &&
+      tx.type !== TransactionTypes.DEPOSIT
     ) {
       throw new Error(
         "Somente parcelamentos de receita ou despesa podem ser quitados"
       );
     }
 
-    const excluded = new Set<number>(data.recurrence?.excludedInstallments ?? []);
-
-    // Find remaining unpaid, non-excluded installments
+    const excluded = new Set<number>(tx.recurrence?.excludedInstallments ?? []);
     const remainingIndices: number[] = [];
-    data.paymentHistory.forEach((p, i) => {
-      const oneBasedIdx = i + 1;
-      if (!p.isPaid && !excluded.has(oneBasedIdx)) {
-        remainingIndices.push(oneBasedIdx);
-      }
+    tx.paymentHistory.forEach((p, i) => {
+      if (!p.isPaid && !excluded.has(i + 1)) remainingIndices.push(i + 1);
     });
-
     if (remainingIndices.length === 0) {
       throw new Error("Não há parcelas pendentes para quitar");
     }
 
-    const accountData = await this.accountRepository.findById(payingAccountId);
-    if (!accountData) throw new Error("Conta não encontrada");
-    const account = Account.fromData(accountData);
+    const account = await loadOwnedAccount(
+      this.accountRepository,
+      payingAccountId,
+      userId,
+      this.userRepository
+    );
 
-    // Prepara todas as entidades em memória antes de escrever.
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
+    const amount = roundMoney(settlementAmount);
+    const today = todayCivil();
+    const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
 
-    const updatedOriginal: ITransaction = {
-      ...data,
+    const updatedOriginal = tx.update({
       recurrence: {
-        ...data.recurrence,
-        excludedInstallments: [...excluded, ...remainingIndices],
+        ...tx.recurrence,
+        excludedInstallments: [...excluded, ...remainingIndices].sort(
+          (a, b) => a - b
+        ),
         endDate: yesterday,
       },
-    };
+    });
 
-    // A quitação respeita o tipo original: receita credita, despesa debita
-    // (antes era sempre WITHDRAW, mesmo para parcelamento de receita).
     const settlementTx = Transaction.create({
-      type: data.type,
+      userId,
+      type: tx.type,
       kind: TransactionKind.SIMPLE,
-      description: `Quitação: ${data.description || "Parcelamento"}`,
-      amount: settlementAmount,
-      categoryId: data.categoryId,
+      description: `Quitação: ${tx.description || "Parcelamento"}`,
+      amount,
+      categoryId: tx.categoryId,
       accountId: payingAccountId,
       dueDate: today,
       recurrence: {},
     });
-    settlementTx.paymentHistory[0].isPaid = true;
-    settlementTx.paymentHistory[0].paidAt = today;
-    settlementTx.paymentHistory[0].paidAccountId = payingAccountId;
-
-    const balanceDelta =
-      data.type === TransactionTypes.DEPOSIT
-        ? settlementAmount
-        : -settlementAmount;
-    const updatedAccount = account.update({
-      balance: account.balance + balanceDelta,
+    const paidSettlement = settlementTx.update({
+      paymentHistory: settlementTx.paymentHistory.map((p) => ({
+        ...p,
+        isPaid: true,
+        paidAt: new Date(),
+        paidAccountId: payingAccountId,
+      })),
     });
 
-    // Escrita em ordem segura com compensação: se qualquer passo falhar,
-    // desfaz o que já foi gravado para não deixar estado parcial. A
-    // atomicidade real via writeBatch/transação do Firestore é a próxima
-    // etapa (ver B6 no relatório de auditoria).
-    let settlementSaved = false;
-    let accountUpdated = false;
-    try {
-      await this.transactionRepository.save(settlementTx);
-      settlementSaved = true;
+    const updatedAccount = account
+      .update({
+        balance:
+          tx.type === TransactionTypes.DEPOSIT
+            ? addMoney(account.balance, amount)
+            : subtractMoney(account.balance, amount),
+        updatedAt: new Date(),
+      })
+      .addTransaction(paidSettlement.id);
 
-      await this.accountRepository.update(payingAccountId, updatedAccount);
-      accountUpdated = true;
+    await this.batch.commit([
+      stageSave(this.transactionRepository, paidSettlement),
+      stageSave(this.accountRepository, updatedAccount),
+      stageSave(this.transactionRepository, updatedOriginal),
+    ]);
 
-      const updatedTx = await this.transactionRepository.update(
-        transactionId,
-        updatedOriginal
-      );
-
-      return { updatedTx, settlementTx };
-    } catch (error) {
-      if (accountUpdated) {
-        try {
-          await this.accountRepository.update(payingAccountId, account);
-        } catch {
-          // Compensação best-effort: o erro original é o que importa.
-        }
-      }
-      if (settlementSaved) {
-        try {
-          await this.transactionRepository.delete(settlementTx.id);
-        } catch {
-          // idem
-        }
-      }
-      throw error;
-    }
+    return { updatedTx: updatedOriginal, settlementTx: paidSettlement };
   }
 }

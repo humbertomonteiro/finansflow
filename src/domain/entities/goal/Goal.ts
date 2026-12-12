@@ -15,7 +15,8 @@ export class Goal implements IGoal {
   }
 
   static create(props: Omit<IGoal, "id">): Goal {
-    if (props.monthlyLimit <= 0) throw new Error("Limite mensal deve ser maior que zero.");
+    if (!Number.isFinite(props.monthlyLimit) || props.monthlyLimit <= 0)
+      throw new Error("Limite mensal deve ser maior que zero.");
     if (!props.userId) throw new Error("userId é obrigatório.");
     if (!props.categoryId) throw new Error("categoryId é obrigatório.");
 
@@ -28,7 +29,8 @@ export class Goal implements IGoal {
 
   update(props: Partial<Omit<IGoal, "id" | "userId" | "categoryId">>): Goal {
     const newLimit = props.monthlyLimit ?? this.monthlyLimit;
-    if (newLimit <= 0) throw new Error("Limite mensal deve ser maior que zero.");
+    if (!Number.isFinite(newLimit) || newLimit <= 0)
+      throw new Error("Limite mensal deve ser maior que zero.");
 
     return new Goal({
       id: this.id,

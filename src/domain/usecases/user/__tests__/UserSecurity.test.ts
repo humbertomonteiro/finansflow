@@ -7,6 +7,7 @@ import { CreateUserUseCase } from "../CreateUserUseCase";
 describe("S1: nenhuma senha é persistida no perfil do usuário", () => {
   it("User.create/toJSON não carrega campo de senha", () => {
     const user = User.create({
+      id: "uid-humberto",
       name: "Humberto Teste",
       email: "humberto@example.com",
       accountsIds: [],
@@ -51,6 +52,7 @@ describe("S2: cadastro não varre a coleção de usuários", () => {
     const usecase = new CreateUserUseCase(repository);
 
     const user = await usecase.execute({
+      id: "uid-novo",
       name: "Novo Usuário",
       email: "novo@example.com",
       accountsIds: [],

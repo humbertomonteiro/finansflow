@@ -7,12 +7,33 @@ import {
   InvalidAmountError,
   InvalidTransactionKindError,
   InvalidTransactionTypeError,
-  //   MissingRecurrenceError,
 } from "../../../errors/transaction/TransactionErrors";
 import { TransactionKind } from "../../enums/transaction/TransactionKind";
+import { roundMoney, splitAmount } from "../../../utils/money";
+import {
+  addCivilMonths,
+  civilFromDate,
+  civilMonthsBetween,
+  compareCivil,
+  occurrenceDate,
+} from "../../../utils/civilDate";
+
+/** Teto de negócio para parcelamentos (B12): 30 anos de parcelas. */
+export const MAX_INSTALLMENTS = 360;
+
+function isValidDate(date: unknown): date is Date {
+  return date instanceof Date && !Number.isNaN(date.getTime());
+}
+
+/** Normaliza um vencimento para a data civil (meia-noite UTC). */
+function toCivilDate(date: Date): Date {
+  const { year, month, day } = civilFromDate(date);
+  return occurrenceDate(year, month, day);
+}
 
 export class Transaction implements ITransaction {
   public readonly id: string;
+  public readonly userId?: string;
   public readonly amount: number;
   public readonly type: TransactionTypes;
   public readonly dueDate: Date;
@@ -21,12 +42,15 @@ export class Transaction implements ITransaction {
   public readonly accountId?: string;
   public readonly creditCardId?: string;
   public readonly targetAccountId?: string;
+  public readonly invoiceCardId?: string;
+  public readonly invoiceCycle?: string;
   public readonly kind: TransactionKind;
   public readonly recurrence: IRecurrence;
   public readonly paymentHistory: IPaymentHistory[];
 
   private constructor(props: ITransaction) {
     this.id = props.id;
+    this.userId = props.userId;
     this.amount = props.amount;
     this.type = props.type;
     this.dueDate = props.dueDate;
@@ -35,44 +59,93 @@ export class Transaction implements ITransaction {
     this.accountId = props.accountId;
     this.creditCardId = props.creditCardId;
     this.targetAccountId = props.targetAccountId;
+    this.invoiceCardId = props.invoiceCardId;
+    this.invoiceCycle = props.invoiceCycle;
     this.kind = props.kind;
     this.recurrence = props.recurrence;
     this.paymentHistory = props.paymentHistory;
   }
 
   static create(
-    props: Omit<ITransaction, "id" | "paymentHistory">
+    props: Omit<ITransaction, "id" | "paymentHistory"> & { userId: string }
   ): Transaction {
-    this.validate(props);
+    const normalized = {
+      ...props,
+      amount: roundMoney(props.amount),
+      dueDate: isValidDate(props.dueDate)
+        ? toCivilDate(props.dueDate)
+        : props.dueDate,
+      recurrence: {
+        ...props.recurrence,
+        endDate:
+          props.recurrence?.endDate && isValidDate(props.recurrence.endDate)
+            ? toCivilDate(props.recurrence.endDate)
+            : props.recurrence?.endDate,
+      },
+    };
+    this.validate(normalized);
 
     const paymentHistory = this.generatePaymentHistory(
-      props.kind,
-      props.recurrence,
-      props.dueDate,
-      props.amount
+      normalized.kind,
+      normalized.recurrence,
+      normalized.dueDate,
+      normalized.amount
     );
 
     return new Transaction({
       id: generateUID(),
-      ...props,
+      ...normalized,
       paymentHistory,
     });
   }
 
+  /**
+   * Reconstrói a entidade a partir do documento gravado, revalidando
+   * os invariantes (B19): valores não finitos e datas inválidas são
+   * rejeitados aqui em vez de contaminarem saldos e métricas.
+   * Valores legados em float são arredondados para centavos.
+   */
   static fromData(data: ITransaction): Transaction {
-    return new Transaction({ ...data });
+    const normalized: ITransaction = {
+      ...data,
+      amount: roundMoney(data.amount),
+      dueDate: isValidDate(data.dueDate) ? toCivilDate(data.dueDate) : data.dueDate,
+      recurrence: {
+        ...(data.recurrence ?? {}),
+        endDate:
+          data.recurrence?.endDate && isValidDate(data.recurrence.endDate)
+            ? toCivilDate(data.recurrence.endDate)
+            : data.recurrence?.endDate,
+      },
+      paymentHistory: (data.paymentHistory ?? []).map((payment) => ({
+        ...payment,
+        amount: roundMoney(payment.amount),
+        dueDate: isValidDate(payment.dueDate)
+          ? toCivilDate(payment.dueDate)
+          : payment.dueDate,
+      })),
+    };
+    Transaction.validate(normalized);
+    return new Transaction(normalized);
   }
 
-  update(props: Partial<Omit<ITransaction, "id">>): Transaction {
+  update(props: Partial<Omit<ITransaction, "id" | "userId">>): Transaction {
     const mergedProps = {
-      amount: props.amount ?? this.amount,
+      userId: this.userId,
+      amount:
+        props.amount !== undefined ? roundMoney(props.amount) : this.amount,
       type: props.type ?? this.type,
-      dueDate: props.dueDate ?? this.dueDate,
+      dueDate:
+        props.dueDate !== undefined && isValidDate(props.dueDate)
+          ? toCivilDate(props.dueDate)
+          : (props.dueDate ?? this.dueDate),
       description: props.description ?? this.description,
       categoryId: props.categoryId ?? this.categoryId,
       accountId: props.accountId ?? this.accountId,
       creditCardId: props.creditCardId ?? this.creditCardId,
       targetAccountId: props.targetAccountId ?? this.targetAccountId,
+      invoiceCardId: props.invoiceCardId ?? this.invoiceCardId,
+      invoiceCycle: props.invoiceCycle ?? this.invoiceCycle,
       kind: props.kind ?? this.kind,
       recurrence: props.recurrence ?? this.recurrence,
       paymentHistory: props.paymentHistory ?? this.paymentHistory,
@@ -86,14 +159,49 @@ export class Transaction implements ITransaction {
     });
   }
 
+  withCategoryId(categoryId: string): Transaction {
+    return this.update({ categoryId });
+  }
+
   private static validate(
     props: Omit<ITransaction, "id" | "paymentHistory">
   ): void {
-    if (props.amount <= 0) throw new InvalidAmountError();
+    if (!Number.isFinite(props.amount) || props.amount <= 0)
+      throw new InvalidAmountError();
     if (!Object.values(TransactionTypes).includes(props.type))
       throw new InvalidTransactionTypeError();
     if (!Object.values(TransactionKind).includes(props.kind))
       throw new InvalidTransactionKindError();
+    if (!isValidDate(props.dueDate)) {
+      throw new Error("Data de vencimento inválida");
+    }
+    if (
+      props.recurrence?.endDate !== undefined &&
+      !isValidDate(props.recurrence.endDate)
+    ) {
+      throw new Error("Data final inválida");
+    }
+    if (props.kind === TransactionKind.INSTALLMENT) {
+      const count = props.recurrence?.installmentsCount;
+      if (
+        count === undefined ||
+        !Number.isInteger(count) ||
+        count < 1 ||
+        count > MAX_INSTALLMENTS
+      ) {
+        throw new Error(
+          `Número de parcelas deve ser um inteiro entre 1 e ${MAX_INSTALLMENTS}`
+        );
+      }
+    }
+    if (props.type === TransactionTypes.TRANSFER) {
+      if (!props.accountId || !props.targetAccountId) {
+        throw new Error("Transferência exige conta de origem e de destino");
+      }
+      if (props.accountId === props.targetAccountId) {
+        throw new Error("A conta de destino deve ser diferente da origem");
+      }
+    }
   }
 
   addPaymentRecord(payment: IPaymentHistory): Transaction {
@@ -108,11 +216,6 @@ export class Transaction implements ITransaction {
       return this;
     }
 
-    // Verifica se há data final e se já passou
-    if (this.recurrence.endDate && this.recurrence.endDate < new Date()) {
-      return this;
-    }
-
     const lastPayment = this.paymentHistory.reduce(
       (latest, current) =>
         current.dueDate > (latest?.dueDate || new Date(0)) ? current : latest,
@@ -120,10 +223,12 @@ export class Transaction implements ITransaction {
     );
 
     const lastDueDate = lastPayment?.dueDate || this.dueDate;
-    const nextDueDate = Transaction.addMonths(lastDueDate, 1);
+    const nextDueDate = addCivilMonths(lastDueDate, 1);
 
-    // Verifica se excede a data final
-    if (this.recurrence.endDate && nextDueDate > this.recurrence.endDate) {
+    if (
+      this.recurrence.endDate &&
+      compareCivil(nextDueDate, this.recurrence.endDate) > 0
+    ) {
       return this;
     }
 
@@ -173,23 +278,23 @@ export class Transaction implements ITransaction {
     startDate: Date,
     amount: number
   ): IPaymentHistory[] {
-    if (!recurrence.installmentsCount || recurrence.installmentsCount <= 0) {
+    const count = recurrence.installmentsCount;
+    if (
+      count === undefined ||
+      !Number.isInteger(count) ||
+      count < 1 ||
+      count > MAX_INSTALLMENTS
+    ) {
       throw new Error(
-        "Installment interval is required for installment transactions"
+        `Número de parcelas deve ser um inteiro entre 1 e ${MAX_INSTALLMENTS}`
       );
     }
 
-    const history: IPaymentHistory[] = [];
-    for (let i = 0; i < recurrence.installmentsCount; i++) {
-      const installmentDate = this.addMonths(startDate, i);
-      history.push(
-        this.createPaymentRecord(
-          installmentDate,
-          amount / recurrence.installmentsCount
-        )
-      );
-    }
-    return history;
+    // Divisão exata em centavos: a soma das parcelas fecha o total (B14).
+    const amounts = splitAmount(amount, count);
+    return amounts.map((installmentAmount, i) =>
+      this.createPaymentRecord(addCivilMonths(startDate, i), installmentAmount)
+    );
   }
 
   private static generateFixedRecurrenceHistory(
@@ -198,12 +303,11 @@ export class Transaction implements ITransaction {
     amount: number
   ): IPaymentHistory[] {
     if (recurrence.endDate) {
-      const monthsCount =
-        this.monthsBetweenDates(startDate, recurrence.endDate) + 1;
+      const monthsCount = civilMonthsBetween(startDate, recurrence.endDate);
       const history: IPaymentHistory[] = [];
 
       for (let i = 0; i < monthsCount; i++) {
-        const paymentDate = this.addMonths(startDate, i);
+        const paymentDate = addCivilMonths(startDate, i);
         history.push(this.createPaymentRecord(paymentDate, amount));
       }
       return history;
@@ -238,33 +342,5 @@ export class Transaction implements ITransaction {
       if (obj[k] === undefined) delete obj[k];
     });
     return obj as unknown as ITransaction;
-  }
-
-  // Métodos utilitários para manipulação de datas
-  private static addMonths(date: Date, months: number): Date {
-    const result = new Date(date);
-    result.setMonth(result.getMonth() + months);
-
-    // Ajuste para casos onde o dia do mês não existe no novo mês
-    const originalDay = date.getDate();
-    const newDay = result.getDate();
-
-    if (originalDay !== newDay) {
-      result.setDate(0); // Vai para o último dia do mês anterior
-    }
-
-    return result;
-  }
-
-  private static monthsBetweenDates(startDate: Date, endDate: Date): number {
-    let months = (endDate.getFullYear() - startDate.getFullYear()) * 12;
-    months += endDate.getMonth() - startDate.getMonth();
-
-    // Ajusta se o dia do final for menor que o dia inicial
-    if (endDate.getDate() < startDate.getDate()) {
-      months--;
-    }
-
-    return months;
   }
 }
