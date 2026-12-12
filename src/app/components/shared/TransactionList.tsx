@@ -52,12 +52,12 @@ export const TransactionList = ({
   } | null>(null);
 
   // ── Helpers ──────────────────────────────────────────────────
-  const getPaymentIndex = (transaction: ITransaction): number => {
+  const getPaymentIndex = (): number => {
     return 0;
   };
 
   const getDisplayDate = (transaction: ITransaction): Date => {
-    const idx = getPaymentIndex(transaction);
+    const idx = getPaymentIndex();
     if (idx >= 0 && transaction.paymentHistory[idx]) {
       return new Date(transaction.paymentHistory[idx].dueDate);
     }
@@ -65,12 +65,12 @@ export const TransactionList = ({
   };
 
   const getDisplayAmount = (transaction: ITransaction): number => {
-    const idx = getPaymentIndex(transaction);
+    const idx = getPaymentIndex();
     return transaction.paymentHistory[idx]?.amount ?? transaction.amount;
   };
 
   const isPaid = (transaction: ITransaction): boolean => {
-    const idx = getPaymentIndex(transaction);
+    const idx = getPaymentIndex();
     return transaction.paymentHistory[idx]?.isPaid ?? false;
   };
 
@@ -154,7 +154,11 @@ export const TransactionList = ({
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
       return next;
     });
     setResolveResult(null);
@@ -163,7 +167,7 @@ export const TransactionList = ({
   const selectAll = () => {
     const allIds = sorted
       .filter((tx) => {
-        const idx = getPaymentIndex(tx);
+        const idx = getPaymentIndex();
         return !(idx === -1 && tx.kind !== TransactionKind.FIXED);
       })
       .map((tx) => tx.id);
@@ -175,7 +179,7 @@ export const TransactionList = ({
     const unpaidIds = sorted
       .filter((tx) => !isPaid(tx))
       .filter((tx) => {
-        const idx = getPaymentIndex(tx);
+        const idx = getPaymentIndex();
         return !(idx === -1 && tx.kind !== TransactionKind.FIXED);
       })
       .map((tx) => tx.id);
@@ -201,7 +205,7 @@ export const TransactionList = ({
     const toResolve = sorted.filter((tx) => {
       if (!selectedIds.has(tx.id)) return false;
       if (isPaid(tx)) return false;
-      const idx = getPaymentIndex(tx);
+      const idx = getPaymentIndex();
       if (idx === -1 && tx.kind !== TransactionKind.FIXED) return false;
       return true;
     });
@@ -407,7 +411,7 @@ export const TransactionList = ({
                         installmentsNumber?: number;
                       }
                     }
-                    index={getPaymentIndex(transaction)}
+                    index={getPaymentIndex()}
                     isSelecting={isSelecting}
                     isSelected={selectedIds.has(transaction.id)}
                     onSelect={toggleSelect}

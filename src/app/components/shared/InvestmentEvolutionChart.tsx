@@ -12,6 +12,7 @@ import {
   Title,
   Tooltip,
   Legend,
+  type TooltipItem,
 } from "chart.js";
 
 ChartJS.register(
@@ -70,7 +71,7 @@ export function InvestmentEvolutionChart({ data }: InvestmentEvolutionChartProps
       },
       tooltip: {
         callbacks: {
-          label: function (context: any) {
+          label: function (context: TooltipItem<"line">) {
             let label = context.dataset.label || "";
             if (label) {
               label += ": ";
@@ -94,7 +95,7 @@ export function InvestmentEvolutionChart({ data }: InvestmentEvolutionChartProps
       y: {
         ticks: {
           color: tickColor,
-          callback: (value: any) => `R$ ${value.toLocaleString("pt-BR")}`,
+          callback: (value: string | number) => `R$ ${Number(value).toLocaleString("pt-BR")}`,
         },
         grid: { color: gridColor },
       },

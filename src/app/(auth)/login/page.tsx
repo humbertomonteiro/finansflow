@@ -3,15 +3,27 @@
 import Link from "next/link";
 import { useState } from "react";
 import { loginController } from "@/controllers/user/LoginController";
+import { passwordResetController } from "@/controllers/user/PasswordResetController";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/app/hooks/useUser";
-import { FiMail, FiLock, FiAlertCircle, FiLoader } from "react-icons/fi";
+import {
+  FiMail,
+  FiLock,
+  FiAlertCircle,
+  FiLoader,
+  FiCheckCircle,
+} from "react-icons/fi";
 
 export default function Login() {
   const { setUser } = useUser();
   const router = useRouter();
+  const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showReset, setShowReset] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetSuccess, setResetSuccess] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -19,7 +31,6 @@ export default function Login() {
     setLoading(true);
     try {
       const formData = new FormData(e.currentTarget);
-      const email = formData.get("email") as string;
       const password = formData.get("password") as string;
       const user = await loginController(email, password);
       setUser(user);
@@ -27,11 +38,47 @@ export default function Login() {
         localStorage.setItem("user-finan-flow", JSON.stringify(user));
       }
       router.push("/dashboard");
-    } catch (err: any) {
-      setError(err.message ?? "Erro ao entrar. Verifique suas credenciais.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Erro ao entrar. Verifique suas credenciais."
+      );
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setResetError(null);
+    setResetSuccess(false);
+    setResetLoading(true);
+    try {
+      await passwordResetController(email);
+      setResetSuccess(true);
+    } catch (err) {
+      setResetError(
+        err instanceof Error
+          ? err.message
+          : "Erro ao enviar o e-mail de recuperação. Tente novamente."
+      );
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
+  const openReset = () => {
+    setError(null);
+    setResetError(null);
+    setResetSuccess(false);
+    setShowReset(true);
+  };
+
+  const closeReset = () => {
+    setResetError(null);
+    setResetSuccess(false);
+    setShowReset(false);
   };
 
   return (
@@ -61,10 +108,12 @@ export default function Login() {
             className="text-2xl font-semibold"
             style={{ color: "var(--text-primary)" }}
           >
-            Bem-vindo de volta
+            {showReset ? "Recuperar senha" : "Bem-vindo de volta"}
           </h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
-            Entre na sua conta para continuar
+            {showReset
+              ? "Enviaremos um link para você criar uma nova senha"
+              : "Entre na sua conta para continuar"}
           </p>
         </div>
 
@@ -77,86 +126,191 @@ export default function Login() {
             boxShadow: "var(--shadow-elevated)",
           }}
         >
-          <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-            {/* Email */}
-            <div className="flex flex-col gap-1.5">
-              <label
-                className="text-xs font-medium"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                Email
-              </label>
-              <div className="relative">
-                <FiMail
-                  className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none"
-                  style={{ color: "var(--text-muted)" }}
-                />
-                <input
-                  className="input"
-                  style={{ paddingLeft: "2.25rem" }}
-                  type="email"
-                  name="email"
-                  placeholder="seu@email.com"
-                  required
-                />
+          {showReset ? (
+            <form className="flex flex-col gap-4" onSubmit={handleResetSubmit}>
+              {/* Email */}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="reset-email"
+                  className="text-xs font-medium"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Email
+                </label>
+                <div className="relative">
+                  <FiMail
+                    className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none"
+                    style={{ color: "var(--text-muted)" }}
+                  />
+                  <input
+                    className="input"
+                    style={{ paddingLeft: "2.25rem" }}
+                    type="email"
+                    id="reset-email"
+                    name="reset-email"
+                    autoComplete="email"
+                    placeholder="seu@email.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </div>
               </div>
-            </div>
 
-            {/* Senha */}
-            <div className="flex flex-col gap-1.5">
-              <label
-                className="text-xs font-medium"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                Senha
-              </label>
-              <div className="relative">
-                <FiLock
-                  className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none"
-                  style={{ color: "var(--text-muted)" }}
-                />
-                <input
-                  className="input"
-                  style={{ paddingLeft: "2.25rem" }}
-                  type="password"
-                  name="password"
-                  placeholder="••••••••"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Erro */}
-            {error && (
-              <div
-                className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm animate-fade-in"
-                style={{ background: "var(--red-dim)", color: "var(--red)" }}
-              >
-                <FiAlertCircle className="h-4 w-4 shrink-0" />
-                {error}
-              </div>
-            )}
-
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="button button-primary w-full mt-1"
-            >
-              {loading ? (
-                <>
-                  <FiLoader className="h-4 w-4 animate-spin" />
-                  Entrando...
-                </>
-              ) : (
-                "Entrar"
+              {/* Erro */}
+              {resetError && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm animate-fade-in"
+                  style={{ background: "var(--red-dim)", color: "var(--red)" }}
+                >
+                  <FiAlertCircle className="h-4 w-4 shrink-0" />
+                  {resetError}
+                </div>
               )}
-            </button>
-          </form>
+
+              {/* Sucesso */}
+              {resetSuccess && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 px-3 py-2.5 rounded-lg text-sm animate-fade-in"
+                  style={{
+                    background: "var(--green-dim, var(--accent-dim))",
+                    color: "var(--green, var(--accent-light))",
+                  }}
+                >
+                  <FiCheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  Se houver uma conta com este e-mail, você receberá um link
+                  para redefinir sua senha. Verifique também a caixa de spam.
+                </div>
+              )}
+
+              {/* Submit */}
+              <button
+                type="submit"
+                disabled={resetLoading}
+                className="button button-primary w-full mt-1"
+              >
+                {resetLoading ? (
+                  <>
+                    <FiLoader className="h-4 w-4 animate-spin" />
+                    Enviando...
+                  </>
+                ) : (
+                  "Enviar link de recuperação"
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={closeReset}
+                className="text-sm font-medium transition-colors"
+                style={{ color: "var(--accent-light)" }}
+              >
+                Voltar para o login
+              </button>
+            </form>
+          ) : (
+            <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+              {/* Email */}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="email"
+                  className="text-xs font-medium"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Email
+                </label>
+                <div className="relative">
+                  <FiMail
+                    className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none"
+                    style={{ color: "var(--text-muted)" }}
+                  />
+                  <input
+                    className="input"
+                    style={{ paddingLeft: "2.25rem" }}
+                    type="email"
+                    id="email"
+                    name="email"
+                    autoComplete="email"
+                    placeholder="seu@email.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Senha */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="password"
+                    className="text-xs font-medium"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    Senha
+                  </label>
+                  <button
+                    type="button"
+                    onClick={openReset}
+                    className="text-xs font-medium transition-colors"
+                    style={{ color: "var(--accent-light)" }}
+                  >
+                    Esqueci minha senha
+                  </button>
+                </div>
+                <div className="relative">
+                  <FiLock
+                    className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none"
+                    style={{ color: "var(--text-muted)" }}
+                  />
+                  <input
+                    className="input"
+                    style={{ paddingLeft: "2.25rem" }}
+                    type="password"
+                    id="password"
+                    name="password"
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Erro */}
+              {error && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm animate-fade-in"
+                  style={{ background: "var(--red-dim)", color: "var(--red)" }}
+                >
+                  <FiAlertCircle className="h-4 w-4 shrink-0" />
+                  {error}
+                </div>
+              )}
+
+              {/* Submit */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="button button-primary w-full mt-1"
+              >
+                {loading ? (
+                  <>
+                    <FiLoader className="h-4 w-4 animate-spin" />
+                    Entrando...
+                  </>
+                ) : (
+                  "Entrar"
+                )}
+              </button>
+            </form>
+          )}
         </div>
 
         {/* Link cadastro */}
-        {/* <p
+        <p
           className="text-center text-sm mt-5"
           style={{ color: "var(--text-muted)" }}
         >
@@ -168,7 +322,7 @@ export default function Login() {
           >
             Cadastre-se
           </Link>
-        </p> */}
+        </p>
       </div>
     </div>
   );

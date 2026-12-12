@@ -100,7 +100,7 @@ export class FilteredTransactionsListUsecase {
     const excludedInstallments = recurrence.excludedInstallments || [];
     const endDate = recurrence.endDate || null;
 
-    let currentDate = new Date(year, month - 1, transaction.dueDate.getDate());
+    const currentDate = new Date(year, month - 1, transaction.dueDate.getDate());
 
     transaction.paymentHistory.forEach((payment, index) => {
       const installmentNumber = index + 1;

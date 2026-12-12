@@ -37,7 +37,6 @@
 
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { Transaction } from "@/domain/entities/transaction/Transaction";
-import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { IPaymentHistory } from "@/domain/interfaces/transaction/IPaymentHistory";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 

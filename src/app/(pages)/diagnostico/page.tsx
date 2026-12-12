@@ -241,7 +241,6 @@ export default function DiagnosticoPage() {
   }
 
   const balanceDiff = currentBalance - report.calculatedCurrentBalance;
-  const projDiff = projectedBalance - report.calculatedProjectedBalance;
 
   return (
     <div className="flex flex-col gap-6 p-2 pb-16 text-sm">

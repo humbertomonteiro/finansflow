@@ -28,6 +28,22 @@ export class SettleInstallmentsUseCase {
       throw new Error("Somente transações parceladas podem ser quitadas");
     }
 
+    // B3: validar TUDO antes de qualquer escrita. Antes, as parcelas eram
+    // excluídas primeiro e um valor/conta inválidos deixavam a dívida
+    // "quitada" sem débito.
+    if (!Number.isFinite(settlementAmount) || settlementAmount <= 0) {
+      throw new Error("Valor de quitação inválido");
+    }
+
+    if (
+      data.type !== TransactionTypes.WITHDRAW &&
+      data.type !== TransactionTypes.DEPOSIT
+    ) {
+      throw new Error(
+        "Somente parcelamentos de receita ou despesa podem ser quitados"
+      );
+    }
+
     const excluded = new Set<number>(data.recurrence?.excludedInstallments ?? []);
 
     // Find remaining unpaid, non-excluded installments
@@ -43,24 +59,28 @@ export class SettleInstallmentsUseCase {
       throw new Error("Não há parcelas pendentes para quitar");
     }
 
-    // Add remaining indices to excludedInstallments and set endDate to yesterday
-    const newExcluded = [...excluded, ...remainingIndices];
-    const yesterday = new Date();
+    const accountData = await this.accountRepository.findById(payingAccountId);
+    if (!accountData) throw new Error("Conta não encontrada");
+    const account = Account.fromData(accountData);
+
+    // Prepara todas as entidades em memória antes de escrever.
+    const today = new Date();
+    const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
 
-    const updatedTx = await this.transactionRepository.update(transactionId, {
+    const updatedOriginal: ITransaction = {
       ...data,
       recurrence: {
         ...data.recurrence,
-        excludedInstallments: newExcluded,
+        excludedInstallments: [...excluded, ...remainingIndices],
         endDate: yesterday,
       },
-    });
+    };
 
-    // Create settlement SIMPLE WITHDRAW transaction
-    const today = new Date();
-    const settlementData: Omit<ITransaction, "id" | "paymentHistory"> = {
-      type: TransactionTypes.WITHDRAW,
+    // A quitação respeita o tipo original: receita credita, despesa debita
+    // (antes era sempre WITHDRAW, mesmo para parcelamento de receita).
+    const settlementTx = Transaction.create({
+      type: data.type,
       kind: TransactionKind.SIMPLE,
       description: `Quitação: ${data.description || "Parcelamento"}`,
       amount: settlementAmount,
@@ -68,32 +88,54 @@ export class SettleInstallmentsUseCase {
       accountId: payingAccountId,
       dueDate: today,
       recurrence: {},
-    };
-
-    const newTx = Transaction.create(settlementData);
-    await this.transactionRepository.save(newTx);
-
-    // Mark settlement transaction as paid immediately
-    newTx.paymentHistory[0].isPaid = true;
-    newTx.paymentHistory[0].paidAt = today;
-    newTx.paymentHistory[0].paidAccountId = payingAccountId;
-
-    const settlementTx = await this.transactionRepository.update(newTx.id, newTx);
-
-    // Debit account balance
-    await this.debitAccount(payingAccountId, settlementAmount);
-
-    return { updatedTx, settlementTx };
-  }
-
-  private async debitAccount(accountId: string, amount: number): Promise<void> {
-    const accountData = await this.accountRepository.findById(accountId);
-    if (!accountData) throw new Error("Conta não encontrada");
-    const account = Account.fromData(accountData);
-    const updatedAccount = account.update({
-      ...account,
-      balance: account.balance - amount,
     });
-    await this.accountRepository.update(accountId, updatedAccount);
+    settlementTx.paymentHistory[0].isPaid = true;
+    settlementTx.paymentHistory[0].paidAt = today;
+    settlementTx.paymentHistory[0].paidAccountId = payingAccountId;
+
+    const balanceDelta =
+      data.type === TransactionTypes.DEPOSIT
+        ? settlementAmount
+        : -settlementAmount;
+    const updatedAccount = account.update({
+      balance: account.balance + balanceDelta,
+    });
+
+    // Escrita em ordem segura com compensação: se qualquer passo falhar,
+    // desfaz o que já foi gravado para não deixar estado parcial. A
+    // atomicidade real via writeBatch/transação do Firestore é a próxima
+    // etapa (ver B6 no relatório de auditoria).
+    let settlementSaved = false;
+    let accountUpdated = false;
+    try {
+      await this.transactionRepository.save(settlementTx);
+      settlementSaved = true;
+
+      await this.accountRepository.update(payingAccountId, updatedAccount);
+      accountUpdated = true;
+
+      const updatedTx = await this.transactionRepository.update(
+        transactionId,
+        updatedOriginal
+      );
+
+      return { updatedTx, settlementTx };
+    } catch (error) {
+      if (accountUpdated) {
+        try {
+          await this.accountRepository.update(payingAccountId, account);
+        } catch {
+          // Compensação best-effort: o erro original é o que importa.
+        }
+      }
+      if (settlementSaved) {
+        try {
+          await this.transactionRepository.delete(settlementTx.id);
+        } catch {
+          // idem
+        }
+      }
+      throw error;
+    }
   }
 }

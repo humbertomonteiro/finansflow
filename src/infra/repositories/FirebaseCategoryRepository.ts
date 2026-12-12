@@ -1,5 +1,6 @@
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { Category } from "@/domain/entities/category/Category";
+import { ICategory } from "@/domain/interfaces/category/ICategory";
 import { db } from "../services/firebaseConfig";
 import {
   doc,
@@ -23,14 +24,14 @@ export class CategoryRepositoryFirestore implements IRepository<Category> {
 
   async findAll(): Promise<Category[]> {
     const snapshot = await getDocs(collection(db, this.collection));
-    return snapshot.docs.map((d) => Category.fromData(d.data() as any));
+    return snapshot.docs.map((d) => Category.fromData(d.data() as ICategory));
   }
 
   async findById(id: string): Promise<Category | null> {
     const docRef = doc(db, this.collection, id);
     const docSnap = await getDoc(docRef);
     if (!docSnap.exists()) return null;
-    return Category.fromData(docSnap.data() as any);
+    return Category.fromData(docSnap.data() as ICategory);
   }
 
   async update(id: string, category: Partial<Category>): Promise<Category> {
@@ -47,7 +48,7 @@ export class CategoryRepositoryFirestore implements IRepository<Category> {
     await deleteDoc(docRef);
   }
 
-  async findByEmail(email: string): Promise<Category | null> {
+  async findByEmail(): Promise<Category | null> {
     return null; // não aplicável para categorias
   }
 
@@ -58,7 +59,7 @@ export class CategoryRepositoryFirestore implements IRepository<Category> {
       where("default", "==", true),
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((d) => Category.fromData(d.data() as any));
+    return snapshot.docs.map((d) => Category.fromData(d.data() as ICategory));
   }
 
   async findByUserId(userId: string): Promise<Category[]> {
@@ -67,6 +68,6 @@ export class CategoryRepositoryFirestore implements IRepository<Category> {
       where("userId", "==", userId),
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((d) => Category.fromData(d.data() as any));
+    return snapshot.docs.map((d) => Category.fromData(d.data() as ICategory));
   }
 }

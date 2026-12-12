@@ -65,8 +65,8 @@ function AddGoalModal({
     try {
       await onSave(categoryId, limit);
       onClose();
-    } catch (err: any) {
-      setError(err?.message ?? "Erro ao salvar meta.");
+    } catch (err) {
+      setError((err instanceof Error ? err.message : undefined) ?? "Erro ao salvar meta.");
     } finally {
       setSaving(false);
     }

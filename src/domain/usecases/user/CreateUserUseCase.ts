@@ -1,4 +1,3 @@
-import { InvalidEmailError } from "../../../errors/user/UserErrors";
 import { IRepository } from "../../interfaces/repository/repository";
 import { IUser } from "../../interfaces/user/IUser";
 import { User } from "../../entities/user/User";
@@ -6,24 +5,18 @@ import { User } from "../../entities/user/User";
 export class CreateUserUseCase {
   constructor(private readonly userRepository: IRepository<IUser>) {}
 
-  async execute(user: Omit<IUser, "id"> & { password: string }): Promise<User> {
-    try {
-      const newUser = User.create({ ...user });
+  /**
+   * Cria o perfil do usuário no Firestore.
+   *
+   * A unicidade do e-mail é garantida pelo Firebase Auth
+   * (`auth/email-already-in-use`) antes desta etapa — não varremos mais a
+   * coleção `users` inteira para checar duplicidade (auditoria S2).
+   */
+  async execute(user: Omit<IUser, "id">): Promise<User> {
+    const newUser = User.create({ ...user });
 
-      const users = await this.userRepository.findAll();
+    await this.userRepository.save(newUser);
 
-      const emails = users.map((email) => email.email);
-      if (emails.includes(user.email)) {
-        throw new InvalidEmailError("Email already exists");
-      }
-
-      await this.userRepository.save(newUser);
-
-      console.log("User created successfully");
-
-      return newUser;
-    } catch (error) {
-      throw new Error("Error creating user" + error);
-    }
+    return newUser;
   }
 }

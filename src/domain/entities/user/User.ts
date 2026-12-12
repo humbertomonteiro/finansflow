@@ -4,31 +4,34 @@ import { generateUID } from "../../../utils/GenerateUid";
 import {
   InvalidNameError,
   InvalidEmailError,
-  // InvalidPasswordError,
 } from "../../../errors/user/UserErrors";
 
+/**
+ * Perfil do usuário no Firestore.
+ *
+ * A credencial (senha) NÃO faz parte desta entidade: quem guarda e valida
+ * a senha é o Firebase Auth. Antes, um hash bcrypt era duplicado aqui e
+ * persistido no Firestore, o que expunha os hashes de todos os usuários
+ * (auditoria S1). Documentos antigos podem ainda conter o campo
+ * `password`; ele é ignorado na leitura e deve ser removido com o script
+ * `scripts/remove-password-fields.mjs`.
+ */
 export class User implements IUser {
   public readonly id: string;
   public readonly name: string;
   public readonly email: string;
   public readonly accountsIds: string[];
   public readonly categoriesIds: string[];
-  private password: string;
 
-  private constructor(props: IUser & { password: string }) {
+  private constructor(props: IUser) {
     this.id = props.id;
     this.name = props.name;
     this.email = props.email;
-    this.password = props.password;
     this.accountsIds = props.accountsIds;
     this.categoriesIds = props.categoriesIds;
   }
 
-  getPassword(): string {
-    return this.password;
-  }
-
-  static create(props: Omit<IUser, "id"> & { password: string }): User {
+  static create(props: Omit<IUser, "id">): User {
     User.validate(props);
 
     return new User({
@@ -37,28 +40,25 @@ export class User implements IUser {
     });
   }
 
-  static fromData(data: IUser & { password: string }): User {
+  static fromData(data: IUser): User {
     User.validate({
       name: data.name,
       email: data.email,
-      password: data.password,
     });
 
     return new User({
       id: data.id,
       name: data.name,
       email: data.email,
-      password: data.password,
       accountsIds: data.accountsIds || [],
       categoriesIds: data.categoriesIds || [],
     });
   }
 
-  update(props: Partial<Omit<IUser, "id"> & { password: string }>): User {
+  update(props: Partial<Omit<IUser, "id">>): User {
     const mergedProps = {
       name: props.name ?? this.name,
       email: props.email ?? this.email,
-      password: props.password ?? this.password,
       accountsIds: props.accountsIds ?? this.accountsIds,
       categoriesIds: props.categoriesIds ?? this.categoriesIds,
     };
@@ -71,20 +71,13 @@ export class User implements IUser {
     });
   }
 
-  private static validate(props: {
-    name: string;
-    email: string;
-    password: string;
-  }): void {
+  private static validate(props: { name: string; email: string }): void {
     if (!props.name.trim()) throw new InvalidNameError("Name is required");
     if (props.name.length < 3)
       throw new InvalidNameError("Name must be at least 3 characters long");
     if (!props.email.trim()) throw new InvalidEmailError("Email is required");
     if (!props.email.includes("@"))
       throw new InvalidEmailError("Invalid email format, must contain @");
-    // if (props.password.trim().length === 0) throw new InvalidPasswordError('Password is required');
-    // if (props.password.length < 8) throw new InvalidPasswordError('Password must be at least 8 characters long');
-    // if (props.password.length > 20) throw new InvalidPasswordError('Password must be less than 20 characters long');
   }
 
   addAccount(accountId: string): User {
@@ -93,7 +86,6 @@ export class User implements IUser {
       id: this.id,
       name: this.name,
       email: this.email,
-      password: this.password,
       accountsIds: [...this.accountsIds, accountId],
       categoriesIds: this.categoriesIds,
     });
@@ -105,7 +97,6 @@ export class User implements IUser {
       id: this.id,
       name: this.name,
       email: this.email,
-      password: this.password,
       accountsIds: this.accountsIds.filter((id) => id !== accountId),
       categoriesIds: this.categoriesIds,
     });
@@ -117,7 +108,6 @@ export class User implements IUser {
       id: this.id,
       name: this.name,
       email: this.email,
-      password: this.password,
       accountsIds: this.accountsIds,
       categoriesIds: [...this.categoriesIds, categoryId],
     });
@@ -129,7 +119,6 @@ export class User implements IUser {
       id: this.id,
       name: this.name,
       email: this.email,
-      password: this.password,
       accountsIds: this.accountsIds,
       categoriesIds: this.categoriesIds.filter((id) => id !== categoryId),
     });

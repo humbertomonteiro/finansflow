@@ -1,5 +1,6 @@
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { Goal } from "@/domain/entities/goal/Goal";
+import { IGoal } from "@/domain/interfaces/goal/IGoal";
 import { db } from "../services/firebaseConfig";
 import {
   doc,
@@ -23,14 +24,14 @@ export class GoalRepositoryFirestore implements IRepository<Goal> {
 
   async findAll(): Promise<Goal[]> {
     const snapshot = await getDocs(collection(db, this.collection));
-    return snapshot.docs.map((d) => Goal.fromData(d.data() as any));
+    return snapshot.docs.map((d) => Goal.fromData(d.data() as IGoal));
   }
 
   async findById(id: string): Promise<Goal | null> {
     const docRef = doc(db, this.collection, id);
     const docSnap = await getDoc(docRef);
     if (!docSnap.exists()) return null;
-    return Goal.fromData(docSnap.data() as any);
+    return Goal.fromData(docSnap.data() as IGoal);
   }
 
   async update(id: string, goal: Partial<Goal>): Promise<Goal> {
@@ -53,6 +54,6 @@ export class GoalRepositoryFirestore implements IRepository<Goal> {
       where("userId", "==", userId)
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map((d) => Goal.fromData(d.data() as any));
+    return snapshot.docs.map((d) => Goal.fromData(d.data() as IGoal));
   }
 }

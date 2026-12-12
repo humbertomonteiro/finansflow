@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/app/hooks/useUser";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
-import { TransactionDetails } from "./TransactionDetails";
 import {
   FiSearch,
   FiX,
@@ -419,7 +418,7 @@ export function GlobalSearch() {
                     >
                       Nenhuma transação encontrada para{" "}
                       <span style={{ color: "var(--text-secondary)" }}>
-                        "{query}"
+                        &quot;{query}&quot;
                       </span>
                     </p>
                     <button

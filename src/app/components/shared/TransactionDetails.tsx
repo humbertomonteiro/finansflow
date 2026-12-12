@@ -463,8 +463,8 @@ function SettleModal({
     setError(null);
     try {
       await onConfirm(settlementAmount, accountId);
-    } catch (e: any) {
-      setError(e?.message ?? "Erro ao quitar parcelamento.");
+    } catch (e) {
+      setError((e instanceof Error ? e.message : undefined) ?? "Erro ao quitar parcelamento.");
     } finally {
       setLoading(false);
     }
@@ -605,7 +605,6 @@ export const TransactionDetails = ({
   const [mounted, setMounted] = useState(false);
   const [editScope, setEditScope] = useState<EditScope>(EditScope.SINGLE);
   const [editedDesc, setEditedDesc] = useState("");
-  const [editedAmount, setEditedAmount] = useState(0);
   const amountInput = useAmountInput();
   const [editedCategory, setEditedCategory] = useState("");
   const [editedDate, setEditedDate] = useState("");
@@ -631,7 +630,6 @@ export const TransactionDetails = ({
         }
         return transaction.amount;
       })();
-      setEditedAmount(initAmount);
       setEditedCategory(transaction.categoryId);
       setEditScope(EditScope.SINGLE);
       amountInput.reset(initAmount);
@@ -676,8 +674,6 @@ export const TransactionDetails = ({
     ? allTransactions?.find((t) => t.id === transaction.id) ?? null
     : null;
   const settleExcluded = new Set<number>(fullTx?.recurrence?.excludedInstallments ?? []);
-  const settlePaidCount =
-    fullTx?.paymentHistory.filter((p, i) => p.isPaid && !settleExcluded.has(i + 1)).length ?? 0;
   const settleRemainingEntries =
     fullTx?.paymentHistory.filter((p, i) => !p.isPaid && !settleExcluded.has(i + 1)) ?? [];
   const remainingCount = settleRemainingEntries.length;

@@ -3,7 +3,8 @@ import { UserRepositoryFirestore } from "@/infra/repositories/FirebaseUserReposi
 import { RemoveAccountUsecase } from "@/domain/usecases/account/RemoveAccountUsecase";
 
 export const removeAccountController = async (
-  accountId: string
+  accountId: string,
+  userId?: string
 ): Promise<string> => {
   const accountRepository = new AccountRepositoryFirestore();
   const userRepository = new UserRepositoryFirestore();
@@ -13,5 +14,5 @@ export const removeAccountController = async (
     userRepository
   );
 
-  return await removeAccountUsecase.execute(accountId);
+  return await removeAccountUsecase.execute(accountId, userId);
 };

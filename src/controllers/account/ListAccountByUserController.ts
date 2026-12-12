@@ -16,7 +16,7 @@ export const listAccountByUserController = async (
     );
     const accounts = await listAccountByUserUsecase.execute(userId);
     return accounts;
-  } catch (error) {
+  } catch {
     throw new Error("Error listing accounts");
   }
 };

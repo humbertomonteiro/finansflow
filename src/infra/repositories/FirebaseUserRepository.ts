@@ -1,5 +1,6 @@
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { User } from "@/domain/entities/user/User";
+import { IUser } from "@/domain/interfaces/user/IUser";
 import { db } from "../services/firebaseConfig";
 import {
   doc,
@@ -17,10 +18,9 @@ export class UserRepositoryFirestore implements IRepository<User> {
 
   async save(user: User): Promise<User> {
     const docRef = doc(db, this.collection, user.id);
-    await setDoc(docRef, {
-      ...user.toJSON(),
-      password: user.getPassword(),
-    });
+    // Nunca persistir credencial: a senha vive apenas no Firebase Auth
+    // (auditoria S1). `toJSON()` já exclui qualquer campo de senha.
+    await setDoc(docRef, user.toJSON());
 
     return user;
   }
@@ -28,7 +28,7 @@ export class UserRepositoryFirestore implements IRepository<User> {
   async findAll(): Promise<User[]> {
     const snapshot = await getDocs(collection(db, this.collection));
     return snapshot.docs.map((doc) => {
-      const data = doc.data() as User & { password: string };
+      const data = doc.data() as IUser;
       return User.fromData(data);
     });
   }
@@ -37,7 +37,7 @@ export class UserRepositoryFirestore implements IRepository<User> {
     const docRef = doc(db, this.collection, id);
     const docSnap = await getDoc(docRef);
     if (!docSnap.exists()) return null;
-    const data = docSnap.data() as User & { password: string };
+    const data = docSnap.data() as IUser;
     return User.fromData(data);
   }
 
@@ -64,7 +64,7 @@ export class UserRepositoryFirestore implements IRepository<User> {
     const snapshot = await getDocs(q);
     const userDoc = snapshot.docs[0];
     if (!userDoc) return null;
-    const data = userDoc.data() as User & { password: string };
+    const data = userDoc.data() as IUser;
     return User.fromData(data);
   }
 }

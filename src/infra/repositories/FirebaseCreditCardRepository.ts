@@ -11,6 +11,7 @@ import {
   query,
   where,
   Timestamp,
+  type DocumentData,
 } from "firebase/firestore";
 
 export class CreditCardRepositoryFirestore implements IRepository<CreditCard> {
@@ -70,7 +71,7 @@ export class CreditCardRepositoryFirestore implements IRepository<CreditCard> {
     return snapshot.docs.map((d) => this.mapToCard(d.data()));
   }
 
-  private mapToCard(data: any): CreditCard {
+  private mapToCard(data: DocumentData): CreditCard {
     return CreditCard.fromData({
       id: data.id,
       userId: data.userId,

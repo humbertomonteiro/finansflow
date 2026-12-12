@@ -8,24 +8,30 @@ export class RemoveAccountUsecase {
     private readonly userRepository: IRepository<User>
   ) {}
 
-  async execute(accountId: string): Promise<string> {
-    try {
-      const account = await this.accountRepository.findById(accountId);
-      if (!account) throw new Error("Account not found");
+  /**
+   * Remove a conta e o vínculo no documento do dono.
+   *
+   * Quando `userId` é informado, o dono é localizado direto por ID — sem
+   * varrer a coleção `users` inteira (auditoria S2). A varredura continua
+   * apenas como fallback para chamadas legadas sem `userId`.
+   */
+  async execute(accountId: string, userId?: string): Promise<string> {
+    const account = await this.accountRepository.findById(accountId);
+    if (!account) throw new Error("Account not found");
 
-      const users = await this.userRepository.findAll();
-      const user = users.find((u) => u.accountsIds.includes(accountId));
+    const user = userId
+      ? await this.userRepository.findById(userId)
+      : (await this.userRepository.findAll()).find((u) =>
+          u.accountsIds.includes(accountId)
+        );
 
-      if (user) {
-        const updatedUser = user.removeAccount(accountId);
-        await this.userRepository.update(user.id, updatedUser);
-      }
-
-      await this.accountRepository.delete(accountId);
-
-      return `Account ${accountId} removed successfully`;
-    } catch (error) {
-      throw new Error("Account not found" + error);
+    if (user && user.accountsIds.includes(accountId)) {
+      const updatedUser = user.removeAccount(accountId);
+      await this.userRepository.update(user.id, updatedUser);
     }
+
+    await this.accountRepository.delete(accountId);
+
+    return `Account ${accountId} removed successfully`;
   }
 }

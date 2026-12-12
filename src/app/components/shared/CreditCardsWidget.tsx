@@ -62,8 +62,8 @@ function PayInvoiceModal({
       addTransaction(paidTx ?? tx);
       await refreshAccounts();
       onClose();
-    } catch (e: any) {
-      setError(e?.message ?? "Erro ao registrar pagamento.");
+    } catch (e) {
+      setError((e instanceof Error ? e.message : undefined) ?? "Erro ao registrar pagamento.");
     } finally {
       setLoading(false);
     }
