@@ -146,19 +146,19 @@ for (const authUser of authUsers) {
     continue;
   }
 
-  if (!targetSnap.exists() && legacyDocs.length === 0) {
+  if (!targetSnap.exists && legacyDocs.length === 0) {
     report.unresolved.push({ uid, email, reason: "Auth sem perfil no Firestore" });
     continue;
   }
 
   const legacy = legacyDocs[0];
-  const profileData = targetSnap.exists()
+  const profileData = targetSnap.exists
     ? targetSnap.data()
     : legacy.data();
   const oldId = legacy?.id;
   const accountsIds = profileData.accountsIds || [];
 
-  if (!targetSnap.exists()) {
+  if (!targetSnap.exists) {
     const rest = { ...profileData };
     delete rest.password;
     stageSet(targetRef, {
@@ -194,7 +194,7 @@ for (const authUser of authUsers) {
   for (const accountId of accountsIds) {
     const accountRef = db.collection("accounts").doc(accountId);
     const accountSnap = await accountRef.get();
-    if (!accountSnap.exists()) {
+    if (!accountSnap.exists) {
       report.unresolved.push({
         uid,
         email,
@@ -225,7 +225,7 @@ for (const authUser of authUsers) {
     if (APPLY) {
       await flushBatch(true);
       const confirm = await targetRef.get();
-      if (confirm.exists()) {
+      if (confirm.exists) {
         stageDelete(legacy.ref);
         report.legacyProfilesRemoved += 1;
         await flushBatch(true);
