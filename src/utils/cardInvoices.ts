@@ -1,6 +1,7 @@
 import { ICreditCard } from "@/domain/interfaces/creditcard/ICreditCard";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
+import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import {
   civilFromDate,
   compareCivil,
@@ -125,17 +126,37 @@ export class CardInvoiceResolver {
       if (!paidCents.has(cycle.key)) paidCents.set(cycle.key, 0);
     };
 
-    // Compras do cartão: ocorrências até o mês civil atual (parcelas
-    // futuras já têm registro; fixas virtuais futuras ainda não faturam).
+    // Compras do cartão: ocorrências até o mês civil atual e além,
+    // para ciclos futuros existirem nos resumos (compra datada após o
+    // próximo fechamento não pode sumir das telas — C2). O limite por
+    // transação é o maior mês entre o atual, o do vencimento da
+    // transação e, em parcelamentos, o da última parcela registrada.
+    // Fixas virtuais futuras continuam limitadas ao mês atual (o
+    // vencimento de uma fixa é o seu início, então o limite segue
+    // finito e igual ao comportamento anterior para fixas em curso).
     const now = civilFromDate(this.today);
+    const monthIndex = (year: number, month: number) => year * 12 + (month - 1);
     for (const tx of allTransactions) {
       if (tx.creditCardId !== card.id) continue;
       if (tx.type !== TransactionTypes.WITHDRAW) continue;
       const start = civilFromDate(tx.dueDate);
+      let endIndex = Math.max(
+        monthIndex(now.year, now.month),
+        monthIndex(start.year, start.month)
+      );
+      if (tx.kind === TransactionKind.INSTALLMENT) {
+        for (const entry of tx.paymentHistory ?? []) {
+          const entryCivil = civilFromDate(entry.dueDate);
+          endIndex = Math.max(
+            endIndex,
+            monthIndex(entryCivil.year, entryCivil.month)
+          );
+        }
+      }
       const occurrences = expandOccurrencesBetween(
         tx,
         { year: start.year, month: start.month },
-        { year: now.year, month: now.month }
+        { year: Math.floor(endIndex / 12), month: (endIndex % 12) + 1 }
       );
       for (const occurrence of occurrences) {
         const cycle = getCycleForDate(card, occurrence.dueDate);
@@ -248,6 +269,19 @@ export class CardInvoiceResolver {
   isResolved(cardId: string, date: Date): boolean {
     if (!this.cards.has(cardId)) return false;
     return this.getUnsettledCycle(cardId, date) === null;
+  }
+
+  /** Resumo do ciclo aberto atual (o que contém hoje). */
+  getOpenCycleSummary(cardId: string): InvoiceCycleSummary | null {
+    return this.getCycleSummary(cardId, this.today);
+  }
+
+  /** Resumo da última fatura fechada (mesmo sem movimento). */
+  getLastClosedCycleSummary(cardId: string): InvoiceCycleSummary | null {
+    const card = this.cards.get(cardId);
+    if (!card) return null;
+    const lastClosed = getLastClosedCycle(card, this.today);
+    return this.getCycleSummary(cardId, lastClosed.start);
   }
 
   /** Todos os ciclos do cartão com movimento, em ordem cronológica. */

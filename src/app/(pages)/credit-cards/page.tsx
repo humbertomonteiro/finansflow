@@ -7,8 +7,19 @@ import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { ICreditCard } from "@/domain/interfaces/creditcard/ICreditCard";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
-import { getBillingPeriods } from "@/utils/getBillingPeriod";
-import { getLastClosedCycle } from "@/utils/cardInvoices";
+import {
+  InvoiceCycleSummary,
+} from "@/utils/cardInvoices";
+import {
+  BillEntry,
+  committedForCard,
+  cyclePeriodLabel,
+  entriesForCycle,
+  fmtCivilDate,
+  installmentProgress,
+} from "@/utils/cardBillEntries";
+import { compareCivil, todayCivil } from "@/utils/civilDate";
+import { PayInvoiceModal } from "@/app/components/shared/PayInvoiceModal";
 import { BsCreditCard2Front } from "react-icons/bs";
 import {
   FiChevronDown,
@@ -23,8 +34,6 @@ import {
   FiX,
 } from "react-icons/fi";
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
-import { createTransactionController } from "@/controllers/transaction/CreateTransactionController";
-import { payerTransactionController } from "@/controllers/transaction/PayerTransactionController";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CategoryExpensesChart } from "@/app/components/shared/CategoryExpensesChart";
@@ -44,138 +53,6 @@ const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const fmtMonth = (d: Date) => format(d, "MMM/yy", { locale: ptBR });
-
-interface BillEntry {
-  txId: string;
-  description: string;
-  amount: number;
-  date: Date;
-  installment?: { current: number; total: number };
-}
-
-// ── Modal pagar fatura ────────────────────────────────────────────────────────
-function PayInvoiceModal({
-  card,
-  invoiceAmount,
-  onClose,
-}: {
-  card: ICreditCard;
-  invoiceAmount: number;
-  onClose: () => void;
-}) {
-  const { accounts, addTransaction, refreshAccounts } = useUser();
-  const [accountId, setAccountId] = useState(accounts?.[0]?.id ?? "");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handlePay = async () => {
-    if (!accountId) {
-      setError("Selecione uma conta.");
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const today = new Date();
-      const tx = await createTransactionController({
-        accountId,
-        type: TransactionTypes.WITHDRAW,
-        kind: TransactionKind.SIMPLE,
-        description: `Fatura ${card.name}`,
-        amount: invoiceAmount,
-        dueDate: today,
-        categoryId: "",
-        invoiceCardId: card.id,
-        invoiceCycle: getLastClosedCycle(card, today).key,
-        recurrence: {},
-      });
-      const paidTx = await payerTransactionController(
-        tx.id,
-        today.getFullYear(),
-        today.getMonth() + 1,
-        accountId
-      );
-      addTransaction(paidTx ?? tx);
-      await refreshAccounts();
-      onClose();
-    } catch (e) {
-      setError((e instanceof Error ? e.message : undefined) ?? "Erro ao registrar pagamento.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fmt2 = (v: number) =>
-    v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.6)" }}
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-4"
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-subtle)",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <p className="font-semibold" style={{ color: "var(--text-primary)" }}>
-            Pagar fatura · {card.name}
-          </p>
-          <button onClick={onClose}>
-            <FiX className="h-4 w-4" style={{ color: "var(--text-muted)" }} />
-          </button>
-        </div>
-        <div
-          className="rounded-xl p-4 text-center"
-          style={{ background: "var(--bg-overlay)" }}
-        >
-          <p className="text-xs mb-1" style={{ color: "var(--text-muted)" }}>
-            Valor da fatura
-          </p>
-          <p className="text-2xl font-bold" style={{ color: "var(--red)" }}>
-            {fmt2(invoiceAmount)}
-          </p>
-        </div>
-        <div>
-          <label
-            className="text-xs mb-1 block"
-            style={{ color: "var(--text-muted)" }}
-          >
-            Debitar da conta
-          </label>
-          <select
-            className="input w-full"
-            value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
-          >
-            {(accounts ?? []).map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} — {fmt2(a.balance)}
-              </option>
-            ))}
-          </select>
-        </div>
-        {error && (
-          <p className="text-xs" style={{ color: "var(--red)" }}>
-            {error}
-          </p>
-        )}
-        <button
-          onClick={handlePay}
-          disabled={loading}
-          className="button button-primary w-full"
-        >
-          {loading ? "Registrando..." : `Pagar ${fmt2(invoiceAmount)}`}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 // ── Modal editar cartão ───────────────────────────────────────────────────────
 function EditCardModal({
@@ -354,6 +231,70 @@ function EditCardModal({
   );
 }
 
+// ── Linha de lançamento (compartilhada entre fatura e histórico) ─────────────
+function BillEntryRow({
+  entry,
+  onEditTx,
+  onDeleteTx,
+}: {
+  entry: BillEntry;
+  onEditTx: (txId: string) => void;
+  onDeleteTx: (txId: string) => void;
+}) {
+  return (
+    <div
+      className="flex items-center justify-between py-2.5 border-b last:border-b-0"
+      style={{ borderColor: "var(--border-subtle)" }}
+    >
+      <div>
+        <div className="flex items-center gap-1.5">
+          <p
+            className="text-sm font-medium"
+            style={{ color: "var(--text-primary)" }}
+          >
+            {entry.description}
+          </p>
+          {entry.installment && (
+            <span
+              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
+              style={{
+                background: "var(--bg-overlay)",
+                color: "var(--text-muted)",
+              }}
+            >
+              {entry.installment.current}/{entry.installment.total}x
+            </span>
+          )}
+        </div>
+        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          {fmtCivilDate(entry.date)}
+        </p>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <p className="text-sm font-semibold" style={{ color: "var(--red)" }}>
+          -{fmt(entry.amount)}
+        </p>
+        <button
+          onClick={() => onEditTx(entry.txId)}
+          className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+          style={{ background: "var(--bg-overlay)" }}
+          title="Editar"
+        >
+          <FiEdit2 className="h-3 w-3" style={{ color: "var(--text-muted)" }} />
+        </button>
+        <button
+          onClick={() => onDeleteTx(entry.txId)}
+          className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+          style={{ background: "var(--red-dim)" }}
+          title="Apagar"
+        >
+          <FiTrash2 className="h-3 w-3" style={{ color: "var(--red)" }} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ── Fatura do cartão ──────────────────────────────────────────────────────────
 function CardBillView({
   card,
@@ -368,131 +309,32 @@ function CardBillView({
   transactions: ITransaction[];
   onDelete: () => void;
   onEdit: () => void;
-  onPay: (amount: number) => void;
+  onPay: (cycle: InvoiceCycleSummary) => void;
   onDeleteTx: (txId: string) => void;
   onEditTx: (txId: string) => void;
 }) {
+  const { cardInvoices } = useUser();
   const [expanded, setExpanded] = useState(false);
-  const {
-    closed: { start, end, dueDate: invoiceDueDate },
-    open,
-  } = getBillingPeriods(card.closingDay, card.dueDay);
 
-  const billEntries = useMemo<BillEntry[]>(() => {
-    const entries: BillEntry[] = [];
+  // Fonte única: totais, pago/parcial e ciclo pagável vêm do resolver.
+  const closedSummary = cardInvoices.getLastClosedCycleSummary(card.id);
+  const openSummary = cardInvoices.getOpenCycleSummary(card.id);
+  const payable = cardInvoices.getPayableCycle(card.id);
 
-    for (const t of transactions) {
-      if (t.creditCardId !== card.id) continue;
-      if (t.type !== TransactionTypes.WITHDRAW) continue;
-
-      const excluded = new Set(t.recurrence?.excludedInstallments ?? []);
-
-      t.paymentHistory.forEach((payment, idx) => {
-        if (t.kind === TransactionKind.INSTALLMENT && excluded.has(idx + 1))
-          return;
-
-        const d = new Date(payment.dueDate);
-        if (d >= start && d < end) {
-          const total =
-            t.recurrence?.installmentsCount ?? t.paymentHistory.length;
-          entries.push({
-            txId: t.id,
-            description: t.description || "Sem descrição",
-            amount: payment.amount,
-            date: d,
-            installment:
-              t.kind === TransactionKind.INSTALLMENT
-                ? { current: idx + 1, total }
-                : undefined,
-          });
-        }
-      });
-    }
-
-    return entries.sort((a, b) => b.date.getTime() - a.date.getTime());
-  }, [transactions, card.id, start, end]);
-
-  const billTotal = useMemo(
-    () => billEntries.reduce((sum, e) => sum + e.amount, 0),
-    [billEntries]
+  const closedEntries = useMemo(
+    () =>
+      closedSummary
+        ? entriesForCycle(transactions, card.id, closedSummary)
+        : [],
+    [transactions, card.id, closedSummary]
+  );
+  const openEntries = useMemo(
+    () =>
+      openSummary ? entriesForCycle(transactions, card.id, openSummary) : [],
+    [transactions, card.id, openSummary]
   );
 
-  const openBillEntries = useMemo<BillEntry[]>(() => {
-    const entries: BillEntry[] = [];
-    for (const t of transactions) {
-      if (t.creditCardId !== card.id) continue;
-      if (t.type !== TransactionTypes.WITHDRAW) continue;
-      const excluded = new Set(t.recurrence?.excludedInstallments ?? []);
-      t.paymentHistory.forEach((payment, idx) => {
-        if (t.kind === TransactionKind.INSTALLMENT && excluded.has(idx + 1))
-          return;
-        const d = new Date(payment.dueDate);
-        if (d >= open.start && d < open.end) {
-          const total =
-            t.recurrence?.installmentsCount ?? t.paymentHistory.length;
-          entries.push({
-            txId: t.id,
-            description: t.description || "Sem descrição",
-            amount: payment.amount,
-            date: d,
-            installment:
-              t.kind === TransactionKind.INSTALLMENT
-                ? { current: idx + 1, total }
-                : undefined,
-          });
-        }
-      });
-    }
-    return entries.sort((a, b) => b.date.getTime() - a.date.getTime());
-  }, [transactions, card.id, open.start, open.end]);
-
-  const openBillTotal = useMemo(
-    () => openBillEntries.reduce((sum, e) => sum + e.amount, 0),
-    [openBillEntries]
-  );
-
-  // Detecta pagamento de fatura e calcula total comprometido do limite
-  const { isPaid, paidAt, totalCommitted } = useMemo(() => {
-    const paidEntry = transactions.find(
-      (t) =>
-        t.description === `Fatura ${card.name}` &&
-        !t.creditCardId &&
-        t.accountId &&
-        t.paymentHistory?.[0]?.isPaid === true &&
-        new Date(t.dueDate) >= end
-    );
-    const invoicePaid = !!paidEntry;
-
-    let sum = 0;
-    for (const t of transactions) {
-      if (t.creditCardId !== card.id) continue;
-      if (t.type !== TransactionTypes.WITHDRAW) continue;
-      const excluded = new Set(t.recurrence?.excludedInstallments ?? []);
-      if (t.kind === TransactionKind.INSTALLMENT) {
-        t.paymentHistory.forEach((p, idx) => {
-          if (excluded.has(idx + 1)) return;
-          const d = new Date(p.dueDate);
-          // Após pagar a fatura, parcelas do período fechado estão quitadas —
-          // só as futuras (open.start em diante) continuam comprometendo o limite.
-          const countFrom = invoicePaid ? open.start : start;
-          if (d >= countFrom && !p.isPaid) sum += p.amount;
-        });
-      } else {
-        t.paymentHistory.forEach((p) => {
-          const d = new Date(p.dueDate);
-          if (d >= start && d < end && !invoicePaid) sum += p.amount;
-          if (d >= open.start && d < open.end && !p.isPaid) sum += p.amount;
-        });
-      }
-    }
-
-    return {
-      isPaid: invoicePaid,
-      paidAt: paidEntry?.paymentHistory?.[0]?.paidAt ?? null,
-      totalCommitted: sum,
-    };
-  }, [transactions, card.id, card.name, start, end, open.start, open.end]);
-
+  const totalCommitted = committedForCard(cardInvoices, card.id);
   const usagePercent =
     card.creditLimit > 0
       ? Math.min((totalCommitted / card.creditLimit) * 100, 100)
@@ -505,11 +347,34 @@ function CardBillView({
       ? "var(--yellow)"
       : "var(--green)";
 
-  const dueDate = invoiceDueDate;
-  const nextDueDate = new Date(
-    invoiceDueDate.getFullYear(),
-    invoiceDueDate.getMonth() + 1,
-    card.dueDay
+  const closedTotal = closedSummary?.total ?? 0;
+  const openTotal = openSummary?.total ?? 0;
+  const hasPayable = !!payable && payable.remaining > 0;
+  const lastClosedPaid =
+    !!closedSummary && closedTotal > 0 && closedSummary.remaining <= 0;
+  const totalEntries = closedEntries.length + openEntries.length;
+
+  const limitBar = (
+    <div className="mt-3">
+      <div
+        className="h-1.5 rounded-full overflow-hidden"
+        style={{ background: "var(--bg-overlay)" }}
+      >
+        <div
+          className="h-full rounded-full transition-all duration-500"
+          style={{ width: `${usagePercent}%`, background: statusColor }}
+        />
+      </div>
+      <p className="text-xs mt-1" style={{ color: "var(--text-disabled)" }}>
+        {usagePercent.toFixed(0)}% comprometido
+        {totalCommitted > 0 && (
+          <span style={{ color: "var(--text-muted)" }}>
+            {" "}
+            · {fmt(available)} disponível
+          </span>
+        )}
+      </p>
+    </div>
   );
 
   return (
@@ -603,8 +468,8 @@ function CardBillView({
           </div>
         </div>
 
-        {billTotal > 0 || isPaid ? (
-          /* ── Duas seções: próxima (destaque) + fatura atual/paga (discreta) ── */
+        {hasPayable || lastClosedPaid ? (
+          /* ── Duas seções: próxima (destaque) + fatura a pagar/paga ── */
           <div className="flex flex-col gap-0">
             {/* PRIMARY — Próxima fatura (acumulando) */}
             <div className="mb-2">
@@ -620,10 +485,7 @@ function CardBillView({
                   style={{ color: "var(--text-muted)" }}
                 >
                   Vence{" "}
-                  {nextDueDate.toLocaleDateString("pt-BR", {
-                    day: "2-digit",
-                    month: "short",
-                  })}
+                  {openSummary ? fmtCivilDate(openSummary.dueDate) : ""}
                 </span>
               </div>
               <div className="flex items-baseline gap-2">
@@ -631,18 +493,18 @@ function CardBillView({
                   className="text-2xl font-bold"
                   style={{
                     color:
-                      openBillTotal > 0
+                      openTotal > 0
                         ? "var(--text-primary)"
                         : "var(--text-disabled)",
                   }}
                 >
-                  {fmt(openBillTotal)}
+                  {fmt(openTotal)}
                 </p>
                 <span
                   className="text-xs"
                   style={{ color: "var(--text-muted)" }}
                 >
-                  {openBillTotal > 0 ? "acumulando" : "sem gastos ainda"}
+                  {openTotal > 0 ? "acumulando" : "sem gastos ainda"}
                 </span>
               </div>
             </div>
@@ -654,43 +516,48 @@ function CardBillView({
                 paddingTop: "10px",
               }}
             >
-              {!isPaid ? (
-                /* Fatura fechada não paga — discreta + botão pagar */
+              {hasPayable && payable ? (
+                /* Fatura a pagar (ciclo pagável) + botão pagar */
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p
                       className="text-xs"
                       style={{ color: "var(--text-muted)" }}
                     >
-                      Fatura atual · Vence{" "}
-                      {dueDate.toLocaleDateString("pt-BR", {
-                        day: "2-digit",
-                        month: "short",
-                      })}
+                      Fatura {cyclePeriodLabel(payable)} ·{" "}
+                      {payable.status === "overdue"
+                        ? `vencida em ${fmtCivilDate(payable.dueDate)}`
+                        : `vence ${fmtCivilDate(payable.dueDate)}`}
                     </p>
                     <p
                       className="text-base font-semibold mt-0.5"
                       style={{ color: "var(--text-secondary)" }}
                     >
-                      {fmt(billTotal)}
+                      {fmt(payable.remaining)}
+                      {payable.partiallyPaid && (
+                        <span
+                          className="text-xs font-normal ml-2"
+                          style={{ color: "var(--text-muted)" }}
+                        >
+                          de {fmt(payable.total)} · pago {fmt(payable.paid)}
+                        </span>
+                      )}
                     </p>
                   </div>
-                  {billTotal > 0 && (
-                    <button
-                      onClick={() => onPay(billTotal)}
-                      className="shrink-0 text-xs px-3 py-1.5 rounded-xl font-medium transition-all cursor-pointer"
-                      style={{
-                        background: "var(--accent-dim)",
-                        color: "var(--accent-light)",
-                        border: "1px solid var(--border-accent)",
-                      }}
-                    >
-                      Pagar
-                    </button>
-                  )}
+                  <button
+                    onClick={() => onPay(payable)}
+                    className="shrink-0 text-xs px-3 py-1.5 rounded-xl font-medium transition-all cursor-pointer"
+                    style={{
+                      background: "var(--accent-dim)",
+                      color: "var(--accent-light)",
+                      border: "1px solid var(--border-accent)",
+                    }}
+                  >
+                    Pagar
+                  </button>
                 </div>
               ) : (
-                /* Fatura paga — confirmação mínima */
+                /* Última fatura paga — confirmação mínima */
                 <div className="flex items-center gap-1.5">
                   <FiCheck
                     className="h-3 w-3 shrink-0"
@@ -700,49 +567,19 @@ function CardBillView({
                     className="text-xs"
                     style={{ color: "var(--text-muted)" }}
                   >
-                    Última fatura paga
-                    {paidAt
-                      ? ` em ${new Date(paidAt).toLocaleDateString("pt-BR", {
-                          day: "2-digit",
-                          month: "short",
-                        })}`
-                      : ""}{" "}
-                    ·{" "}
+                    Última fatura paga ·{" "}
                     <span style={{ color: "var(--green)" }}>
-                      {fmt(billTotal)}
+                      {fmt(closedTotal)}
                     </span>
                   </span>
                 </div>
               )}
             </div>
 
-            {/* Barra de uso do limite */}
-            <div className="mt-3">
-              <div
-                className="h-1.5 rounded-full overflow-hidden"
-                style={{ background: "var(--bg-overlay)" }}
-              >
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{ width: `${usagePercent}%`, background: statusColor }}
-                />
-              </div>
-              <p
-                className="text-xs mt-1"
-                style={{ color: "var(--text-disabled)" }}
-              >
-                {usagePercent.toFixed(0)}% comprometido
-                {totalCommitted > 0 && (
-                  <span style={{ color: "var(--text-muted)" }}>
-                    {" "}
-                    · {fmt(available)} disponível
-                  </span>
-                )}
-              </p>
-            </div>
+            {limitBar}
           </div>
         ) : (
-          /* ── Sem fatura fechada: só mostra o período acumulando ── */
+          /* ── Sem fatura a pagar: só mostra o período acumulando ── */
           <div>
             <div className="flex justify-between items-baseline mb-1.5">
               <span className="text-xs" style={{ color: "var(--text-muted)" }}>
@@ -750,46 +587,21 @@ function CardBillView({
               </span>
               <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                 Fecha{" "}
-                {open.end.toLocaleDateString("pt-BR", {
-                  day: "2-digit",
-                  month: "short",
-                })}
+                {openSummary ? fmtCivilDate(openSummary.end) : ""}
               </span>
             </div>
             <p
               className="text-2xl font-bold mb-1"
               style={{
-                color: openBillTotal > 0 ? statusColor : "var(--text-disabled)",
+                color: openTotal > 0 ? statusColor : "var(--text-disabled)",
               }}
             >
-              {fmt(openBillTotal)}
+              {fmt(openTotal)}
             </p>
             <p className="text-xs" style={{ color: "var(--text-disabled)" }}>
-              {openBillTotal > 0 ? "acumulando" : "Sem gastos neste período"}
+              {openTotal > 0 ? "acumulando" : "Sem gastos neste período"}
             </p>
-            <div className="mt-2">
-              <div
-                className="h-1.5 rounded-full overflow-hidden"
-                style={{ background: "var(--bg-overlay)" }}
-              >
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{ width: `${usagePercent}%`, background: statusColor }}
-                />
-              </div>
-              <p
-                className="text-xs mt-1"
-                style={{ color: "var(--text-disabled)" }}
-              >
-                {usagePercent.toFixed(0)}% comprometido
-                {available > 0 && (
-                  <span style={{ color: "var(--text-muted)" }}>
-                    {" "}
-                    · {fmt(available)} disponível
-                  </span>
-                )}
-              </p>
-            </div>
+            {limitBar}
           </div>
         )}
       </div>
@@ -800,13 +612,8 @@ function CardBillView({
         style={{ color: "var(--text-secondary)" }}
       >
         <span>
-          {isPaid
-            ? `${openBillEntries.length} lançamento${
-                openBillEntries.length !== 1 ? "s" : ""
-              } acumulando`
-            : `${billEntries.length} lançamento${
-                billEntries.length !== 1 ? "s" : ""
-              } nesta fatura`}
+          {totalEntries} lançamento{totalEntries !== 1 ? "s" : ""} · fatura
+          fechada e próxima
         </span>
         {expanded ? (
           <FiChevronUp className="h-4 w-4" />
@@ -820,71 +627,55 @@ function CardBillView({
           className="border-t px-5 pb-4 flex flex-col gap-0"
           style={{ borderColor: "var(--border-subtle)" }}
         >
-          {(isPaid ? openBillEntries : billEntries).length === 0 ? (
+          {/* Seção: fatura fechada */}
+          <p
+            className="text-[10px] font-semibold uppercase tracking-wider pt-3 pb-1"
+            style={{ color: "var(--text-disabled)" }}
+          >
+            Fatura fechada
+            {closedSummary ? ` · ${cyclePeriodLabel(closedSummary)}` : ""}
+          </p>
+          {closedEntries.length === 0 ? (
             <p
-              className="text-center text-sm py-4"
+              className="text-center text-sm py-3"
               style={{ color: "var(--text-disabled)" }}
             >
-              {isPaid
-                ? "Nenhum lançamento ainda"
-                : "Nenhum lançamento neste período"}
+              Nenhum lançamento neste período
             </p>
           ) : (
-            (isPaid ? openBillEntries : billEntries).map((entry, i) => (
-              <div
+            closedEntries.map((entry, i) => (
+              <BillEntryRow
                 key={`${entry.txId}-${i}`}
-                className="flex items-center justify-between py-2.5 border-b last:border-b-0"
-                style={{ borderColor: "var(--border-subtle)" }}
-              >
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <p
-                      className="text-sm font-medium"
-                      style={{ color: "var(--text-primary)" }}
-                    >
-                      {entry.description}
-                    </p>
-                    {entry.installment && (
-                      <span
-                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-                        style={{
-                          background: "var(--bg-overlay)",
-                          color: "var(--text-muted)",
-                        }}
-                      >
-                        {entry.installment.current}/{entry.installment.total}x
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                    {entry.date.toLocaleDateString("pt-BR")}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <p
-                    className="text-sm font-semibold"
-                    style={{ color: "var(--red)" }}
-                  >
-                    -{fmt(entry.amount)}
-                  </p>
-                  <button
-                    onClick={() => onEditTx(entry.txId)}
-                    className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
-                    style={{ background: "var(--bg-overlay)" }}
-                    title="Editar"
-                  >
-                    <FiEdit2 className="h-3 w-3" style={{ color: "var(--text-muted)" }} />
-                  </button>
-                  <button
-                    onClick={() => onDeleteTx(entry.txId)}
-                    className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
-                    style={{ background: "var(--red-dim)" }}
-                    title="Apagar"
-                  >
-                    <FiTrash2 className="h-3 w-3" style={{ color: "var(--red)" }} />
-                  </button>
-                </div>
-              </div>
+                entry={entry}
+                onEditTx={onEditTx}
+                onDeleteTx={onDeleteTx}
+              />
+            ))
+          )}
+
+          {/* Seção: próxima fatura (ciclo aberto) */}
+          <p
+            className="text-[10px] font-semibold uppercase tracking-wider pt-4 pb-1"
+            style={{ color: "var(--text-disabled)" }}
+          >
+            Próxima fatura
+            {openSummary ? ` · ${cyclePeriodLabel(openSummary)}` : ""}
+          </p>
+          {openEntries.length === 0 ? (
+            <p
+              className="text-center text-sm py-3"
+              style={{ color: "var(--text-disabled)" }}
+            >
+              Nenhum lançamento ainda
+            </p>
+          ) : (
+            openEntries.map((entry, i) => (
+              <BillEntryRow
+                key={`${entry.txId}-${i}`}
+                entry={entry}
+                onEditTx={onEditTx}
+                onDeleteTx={onDeleteTx}
+              />
             ))
           )}
         </div>
@@ -894,27 +685,24 @@ function CardBillView({
 }
 
 // ── Tracker de parcelas ───────────────────────────────────────────────────────
-interface MonthlyRow {
-  month: Date;
-  items: Array<{
-    description: string;
-    amount: number;
-    installment: { current: number; total: number };
-  }>;
+interface CycleRow {
+  cycle: InvoiceCycleSummary;
+  items: BillEntry[];
   total: number;
 }
 
 function InstallmentsTracker({
   card,
   transactions,
+  onDeleteTx,
+  onEditTx,
 }: {
   card: ICreditCard;
   transactions: ITransaction[];
+  onDeleteTx: (txId: string) => void;
+  onEditTx: (txId: string) => void;
 }) {
-  const {
-    closed: { start: periodStart, end: periodEnd },
-    open,
-  } = getBillingPeriods(card.closingDay, card.dueDay);
+  const { cardInvoices } = useUser();
 
   const installmentTxs = useMemo(
     () =>
@@ -927,121 +715,66 @@ function InstallmentsTracker({
     [transactions, card.id]
   );
 
-  // Summary items: one per installment transaction
-  const summaryItems = useMemo(() => {
-    // Detecta se a fatura do período atual foi paga
-    const invoicePaid = transactions.some(
-      (t) =>
-        t.description === `Fatura ${card.name}` &&
-        !t.creditCardId &&
-        t.accountId &&
-        t.paymentHistory?.[0]?.isPaid === true &&
-        new Date(t.dueDate) >= periodStart
-    );
-
-    return installmentTxs.map((t) => {
-      const excluded = new Set(t.recurrence?.excludedInstallments ?? []);
-      const total = t.recurrence?.installmentsCount ?? t.paymentHistory.length;
-
-      // Current installment = the one in the current billing period
-      const currentEntry = t.paymentHistory.find((p) => {
-        const d = new Date(p.dueDate);
-        return d >= periodStart && d < periodEnd;
-      });
-      const currentIdx = currentEntry
-        ? t.paymentHistory.indexOf(currentEntry) + 1
-        : t.paymentHistory.filter((p) => new Date(p.dueDate) < periodStart)
-            .length + 1;
-
-      const validPayments = t.paymentHistory.filter(
-        (_, idx) => !excluded.has(idx + 1)
-      );
-
-      // Conta como paga: explicitamente paga OU no período fechado com fatura paga
-      const paidCount = validPayments.filter((p) => {
-        if (p.isPaid) return true;
-        if (invoicePaid) {
-          const d = new Date(p.dueDate);
-          return d >= periodStart && d < periodEnd;
-        }
-        return false;
-      }).length;
-
-      const lastPayment = validPayments[validPayments.length - 1];
-      const endDate = lastPayment ? new Date(lastPayment.dueDate) : null;
-      const amountPerInstallment =
-        t.paymentHistory[0]?.amount ?? t.amount / total;
-      const remaining = total - Math.max(paidCount, currentIdx - 1);
-
-      return {
-        id: t.id,
-        description: t.description || "Sem descrição",
-        amountPerInstallment,
-        currentInstallment: Math.min(Math.max(currentIdx, 1), total),
-        paidCount,
-        total,
-        endDate,
-        remaining: Math.max(0, remaining),
-      };
-    });
-  }, [installmentTxs, periodStart, periodEnd, transactions, card.name]);
-
-  // Monthly breakdown: future payments grouped by month
-  const monthlyRows = useMemo<MonthlyRow[]>(() => {
-    const invoicePaid = transactions.some(
-      (t) =>
-        t.description === `Fatura ${card.name}` &&
-        !t.creditCardId &&
-        t.accountId &&
-        t.paymentHistory?.[0]?.isPaid === true &&
-        new Date(t.dueDate) >= periodStart
-    );
-    // Not paid: show from open.start (next billing cycle)
-    // Paid: show from open.end (the cycle after next, since next is already accumulating)
-    const listStart = invoicePaid ? open.end : open.start;
-
-    const map = new Map<string, MonthlyRow>();
-
-    for (const t of installmentTxs) {
-      const excluded = new Set(t.recurrence?.excludedInstallments ?? []);
-      const total = t.recurrence?.installmentsCount ?? t.paymentHistory.length;
-
-      t.paymentHistory.forEach((payment, idx) => {
-        if (excluded.has(idx + 1)) return;
-        const d = new Date(payment.dueDate);
-        if (d < listStart) return;
-
-        const key = `${d.getFullYear()}-${d.getMonth()}`;
-        if (!map.has(key)) {
-          map.set(key, {
-            month: new Date(d.getFullYear(), d.getMonth(), 1),
-            items: [],
-            total: 0,
-          });
-        }
-        const row = map.get(key)!;
-        row.items.push({
+  // Progresso por parcelamento derivado do resolver (parcela quitada
+  // = paga diretamente ou com o ciclo dela quitado).
+  const summaryItems = useMemo(
+    () =>
+      installmentTxs.map((t) => {
+        const progress = installmentProgress(t, cardInvoices);
+        return {
+          id: t.id,
           description: t.description || "Sem descrição",
-          amount: payment.amount,
-          installment: { current: idx + 1, total },
-        });
-        row.total += payment.amount;
-      });
-    }
+          amountPerInstallment:
+            t.paymentHistory[0]?.amount ??
+            (progress.total > 0 ? t.amount / progress.total : t.amount),
+          ...progress,
+        };
+      }),
+    [installmentTxs, cardInvoices]
+  );
 
-    return Array.from(map.values()).sort(
-      (a, b) => a.month.getTime() - b.month.getTime()
-    );
-  }, [
-    installmentTxs,
-    periodStart,
-    open.start,
-    open.end,
-    transactions,
-    card.name,
-  ]);
+  // Previsão agrupada por ciclo de fatura, do ciclo aberto em diante
+  // (inclui ciclos futuros com parcelas).
+  const cycleRows = useMemo<CycleRow[]>(() => {
+    const today = todayCivil();
+    return cardInvoices
+      .listCycles(card.id)
+      .filter((cycle) => compareCivil(cycle.end, today) > 0)
+      .map((cycle) => {
+        const items = entriesForCycle(transactions, card.id, cycle).filter(
+          (entry) => entry.installment !== undefined
+        );
+        return {
+          cycle,
+          items,
+          total: items.reduce((sum, e) => sum + e.amount, 0),
+        };
+      })
+      .filter((row) => row.items.length > 0);
+  }, [cardInvoices, card.id, transactions]);
 
   if (installmentTxs.length === 0) return null;
+
+  const actionButtons = (txId: string) => (
+    <span className="flex items-center gap-1 shrink-0">
+      <button
+        onClick={() => onEditTx(txId)}
+        className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+        style={{ background: "var(--bg-overlay)" }}
+        title="Editar"
+      >
+        <FiEdit2 className="h-3 w-3" style={{ color: "var(--text-muted)" }} />
+      </button>
+      <button
+        onClick={() => onDeleteTx(txId)}
+        className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+        style={{ background: "var(--red-dim)" }}
+        title="Apagar"
+      >
+        <FiTrash2 className="h-3 w-3" style={{ color: "var(--red)" }} />
+      </button>
+    </span>
+  );
 
   return (
     <div
@@ -1073,7 +806,10 @@ function InstallmentsTracker({
         style={{ borderBottom: "1px solid var(--border-subtle)" }}
       >
         {summaryItems.map((item) => {
-          const pct = Math.min((item.paidCount / item.total) * 100, 100);
+          const pct =
+            item.total > 0
+              ? Math.min((item.paidCount / item.total) * 100, 100)
+              : 0;
           return (
             <div key={item.id} className="flex flex-col gap-1.5">
               <div className="flex items-start justify-between gap-2">
@@ -1083,7 +819,7 @@ function InstallmentsTracker({
                 >
                   {item.description}
                 </p>
-                <div className="text-right shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   <p
                     className="text-sm font-bold"
                     style={{ color: "var(--red)" }}
@@ -1096,6 +832,7 @@ function InstallmentsTracker({
                       /mês
                     </span>
                   </p>
+                  {actionButtons(item.id)}
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -1134,23 +871,29 @@ function InstallmentsTracker({
         })}
       </div>
 
-      {/* Monthly breakdown */}
-      {monthlyRows.length > 0 && (
+      {/* Previsão por ciclo de fatura */}
+      {cycleRows.length > 0 && (
         <div className="px-5 py-4 flex flex-col gap-3">
           <p
             className="text-[10px] font-semibold uppercase tracking-wider"
             style={{ color: "var(--text-disabled)" }}
           >
-            Previsão de parcelas por mês
+            Previsão de parcelas por fatura
           </p>
-          {monthlyRows.map((row) => (
-            <div key={row.month.toISOString()}>
+          {cycleRows.map((row) => (
+            <div key={row.cycle.key}>
               <div className="flex items-center justify-between mb-1">
                 <p
-                  className="text-sm font-semibold capitalize"
+                  className="text-sm font-semibold"
                   style={{ color: "var(--text-primary)" }}
                 >
-                  {fmtMonth(row.month)}
+                  {cyclePeriodLabel(row.cycle)}{" "}
+                  <span
+                    className="text-[11px] font-normal"
+                    style={{ color: "var(--text-disabled)" }}
+                  >
+                    vence {fmtCivilDate(row.cycle.dueDate)}
+                  </span>
                 </p>
                 <p
                   className="text-sm font-bold"
@@ -1161,22 +904,28 @@ function InstallmentsTracker({
               </div>
               <div className="flex flex-col gap-0.5 pl-3">
                 {row.items.map((item, i) => (
-                  <div key={i} className="flex items-center justify-between">
+                  <div
+                    key={`${item.txId}-${i}`}
+                    className="flex items-center justify-between gap-2"
+                  >
                     <p
                       className="text-xs"
                       style={{ color: "var(--text-muted)" }}
                     >
                       {item.description}{" "}
                       <span style={{ color: "var(--text-disabled)" }}>
-                        {item.installment.current}/{item.installment.total}x
+                        {item.installment?.current}/{item.installment?.total}x
                       </span>
                     </p>
-                    <p
-                      className="text-xs"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      -{fmt(item.amount)}
-                    </p>
+                    <span className="flex items-center gap-2">
+                      <p
+                        className="text-xs"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
+                        -{fmt(item.amount)}
+                      </p>
+                      {actionButtons(item.txId)}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -1198,30 +947,20 @@ function CardCategoryChart({
   transactions: ITransaction[];
   categories: ICategory[];
 }) {
-  const {
-    closed: { start, end },
-  } = getBillingPeriods(card.closingDay, card.dueDay);
+  const { cardInvoices } = useUser();
+  const closedSummary = cardInvoices.getLastClosedCycleSummary(card.id);
 
   const cardExpenses = useMemo<CategoryExpensesSummary>(() => {
     const byCategory: Record<string, { name: string; amount: number }> = {};
 
-    for (const t of transactions) {
-      if (t.creditCardId !== card.id) continue;
-      if (t.type !== TransactionTypes.WITHDRAW) continue;
-      const excluded = new Set(t.recurrence?.excludedInstallments ?? []);
-
-      t.paymentHistory.forEach((p, idx) => {
-        if (t.kind === TransactionKind.INSTALLMENT && excluded.has(idx + 1))
-          return;
-        const d = new Date(p.dueDate);
-        if (d < start || d >= end) return;
-        const catId = t.categoryId || "uncategorized";
-        const cat = categories.find((c) => c.id === catId);
+    if (closedSummary) {
+      for (const entry of entriesForCycle(transactions, card.id, closedSummary)) {
+        const cat = categories.find((c) => c.id === entry.categoryId);
         const catName = cat?.name ?? "Sem categoria";
-        if (!byCategory[catId])
-          byCategory[catId] = { name: catName, amount: 0 };
-        byCategory[catId].amount += p.amount;
-      });
+        if (!byCategory[entry.categoryId])
+          byCategory[entry.categoryId] = { name: catName, amount: 0 };
+        byCategory[entry.categoryId].amount += entry.amount;
+      }
     }
 
     const totalExpenses = Object.values(byCategory).reduce(
@@ -1238,7 +977,7 @@ function CardCategoryChart({
       .sort((a, b) => b.amount - a.amount);
 
     return { expenses, totalExpenses };
-  }, [transactions, card.id, categories, start, end]);
+  }, [transactions, card.id, categories, closedSummary]);
 
   return (
     <div
@@ -1253,10 +992,8 @@ function CardCategoryChart({
         className="text-[10px] font-semibold uppercase tracking-wider"
         style={{ color: "var(--text-secondary)" }}
       >
-        Gastos por categoria · {fmtMonth(start)}{" "}
-        {fmtMonth(start) !== fmtMonth(new Date(end.getTime() - 1))
-          ? `→ ${fmtMonth(new Date(end.getTime() - 1))}`
-          : ""}
+        Gastos por categoria
+        {closedSummary ? ` · ${cyclePeriodLabel(closedSummary)}` : ""}
       </p>
       {cardExpenses.expenses.length === 0 ? (
         <p
@@ -1272,20 +1009,6 @@ function CardCategoryChart({
   );
 }
 
-// ── Helper para navegar entre períodos ───────────────────────────────────────
-function shiftPeriod(
-  closed: { start: Date; end: Date; dueDate: Date },
-  offset: number
-) {
-  const add = (d: Date, n: number) =>
-    new Date(d.getFullYear(), d.getMonth() + n, d.getDate());
-  return {
-    start: add(closed.start, offset),
-    end: add(closed.end, offset),
-    dueDate: add(closed.dueDate, offset),
-  };
-}
-
 // ── Histórico de faturas ──────────────────────────────────────────────────────
 function InvoiceHistory({
   card,
@@ -1298,70 +1021,107 @@ function InvoiceHistory({
   onDeleteTx: (txId: string) => void;
   onEditTx: (txId: string) => void;
 }) {
-  const [offset, setOffset] = useState(0);
-  const { closed } = getBillingPeriods(card.closingDay, card.dueDay);
-  const closedStartMs = closed.start.getTime();
+  const { cardInvoices } = useUser();
 
-  const period = useMemo(
-    () => shiftPeriod(closed, offset),
-    // closed is recreated each render; closedStartMs is a stable primitive
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [closedStartMs, offset]
-  );
-
-  const entries = useMemo<BillEntry[]>(() => {
-    const list: BillEntry[] = [];
-    for (const t of transactions) {
-      if (t.creditCardId !== card.id) continue;
-      if (t.type !== TransactionTypes.WITHDRAW) continue;
-      const excluded = new Set(t.recurrence?.excludedInstallments ?? []);
-      t.paymentHistory.forEach((payment, idx) => {
-        if (t.kind === TransactionKind.INSTALLMENT && excluded.has(idx + 1))
-          return;
-        const d = new Date(payment.dueDate);
-        if (d >= period.start && d < period.end) {
-          const total =
-            t.recurrence?.installmentsCount ?? t.paymentHistory.length;
-          list.push({
-            txId: t.id,
-            description: t.description || "Sem descrição",
-            amount: payment.amount,
-            date: d,
-            installment:
-              t.kind === TransactionKind.INSTALLMENT
-                ? { current: idx + 1, total }
-                : undefined,
-          });
-        }
-      });
+  // Ciclos navegáveis: os do resolver (com movimento, incluindo
+  // futuros) mais os âncoras — última fechada e ciclo aberto —
+  // ordenados cronologicamente. A navegação é por chave de ciclo,
+  // sem matemática local de datas.
+  const cycles = useMemo<InvoiceCycleSummary[]>(() => {
+    const byKey = new Map<string, InvoiceCycleSummary>();
+    for (const cycle of cardInvoices.listCycles(card.id)) {
+      byKey.set(cycle.key, cycle);
     }
-    return list.sort((a, b) => b.date.getTime() - a.date.getTime());
-  }, [transactions, card.id, period]);
+    const lastClosed = cardInvoices.getLastClosedCycleSummary(card.id);
+    if (lastClosed) byKey.set(lastClosed.key, lastClosed);
+    const open = cardInvoices.getOpenCycleSummary(card.id);
+    if (open) byKey.set(open.key, open);
+    return [...byKey.values()].sort((a, b) => compareCivil(a.end, b.end));
+  }, [cardInvoices, card.id]);
 
-  const total = useMemo(
-    () => entries.reduce((s, e) => s + e.amount, 0),
-    [entries]
+  const openKey = cardInvoices.getOpenCycleSummary(card.id)?.key;
+  const lastClosedKey = cardInvoices.getLastClosedCycleSummary(card.id)?.key;
+
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const selectedIndex = useMemo(() => {
+    const bySelected = cycles.findIndex((c) => c.key === selectedKey);
+    if (bySelected >= 0) return bySelected;
+    const byLastClosed = cycles.findIndex((c) => c.key === lastClosedKey);
+    return byLastClosed >= 0 ? byLastClosed : Math.max(cycles.length - 1, 0);
+  }, [cycles, selectedKey, lastClosedKey]);
+
+  const cycle = cycles[selectedIndex] ?? null;
+
+  const entries = useMemo<BillEntry[]>(
+    () => (cycle ? entriesForCycle(transactions, card.id, cycle) : []),
+    [transactions, card.id, cycle]
   );
 
-  const { isPaid, paidAt } = useMemo(() => {
-    const tolerance = new Date(period.end.getTime() + 45 * 24 * 60 * 60 * 1000);
-    const paidEntry = transactions.find(
-      (t) =>
-        t.description === `Fatura ${card.name}` &&
-        !t.creditCardId &&
-        t.accountId &&
-        t.paymentHistory?.[0]?.isPaid === true &&
-        new Date(t.dueDate) >= period.end &&
-        new Date(t.dueDate) < tolerance
-    );
-    return {
-      isPaid: !!paidEntry,
-      paidAt: paidEntry?.paymentHistory?.[0]?.paidAt ?? null,
-    };
-  }, [transactions, card.name, period]);
+  if (!cycle) return null;
 
-  const periodLabel =
-    offset === 0 ? `${fmtMonth(period.start)} (atual)` : fmtMonth(period.start);
+  const today = todayCivil();
+  const isOpenCycle = cycle.key === openKey;
+  const isFutureCycle = !isOpenCycle && compareCivil(cycle.end, today) > 0;
+  const stateLabel = isOpenCycle
+    ? "em aberto"
+    : isFutureCycle
+    ? "futura"
+    : cycle.key === lastClosedKey
+    ? "última fechada"
+    : "fechada";
+
+  const statusChip =
+    cycle.status === "paid" ? (
+      <span
+        className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full"
+        style={{
+          background: "rgba(34,197,94,0.15)",
+          color: "var(--green)",
+        }}
+      >
+        <FiCheck className="h-3 w-3" />
+        Paga
+      </span>
+    ) : cycle.partiallyPaid ? (
+      <span
+        className="text-xs px-2.5 py-1 rounded-full"
+        style={{ background: "var(--red-dim)", color: "var(--red)" }}
+      >
+        Parcial · restam {fmt(cycle.remaining)}
+      </span>
+    ) : cycle.status === "overdue" ? (
+      <span
+        className="text-xs px-2.5 py-1 rounded-full"
+        style={{ background: "var(--red-dim)", color: "var(--red)" }}
+      >
+        Vencida
+      </span>
+    ) : cycle.status === "open" ? (
+      <span
+        className="text-xs px-2.5 py-1 rounded-full"
+        style={{
+          background: "var(--bg-overlay)",
+          color: "var(--text-secondary)",
+        }}
+      >
+        Em aberto
+      </span>
+    ) : (
+      <span
+        className="text-xs px-2.5 py-1 rounded-full"
+        style={{ background: "var(--red-dim)", color: "var(--red)" }}
+      >
+        Pendente
+      </span>
+    );
+
+  const canPrev = selectedIndex > 0;
+  const canNext = selectedIndex < cycles.length - 1;
+  const navButtonStyle = (enabled: boolean) => ({
+    background: enabled ? "var(--bg-overlay)" : "transparent",
+    color: enabled ? "var(--text-secondary)" : "var(--text-disabled)",
+    cursor: enabled ? "pointer" : "not-allowed",
+  });
 
   return (
     <div
@@ -1385,33 +1145,36 @@ function InvoiceHistory({
         </p>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setOffset((o) => o - 1)}
+            onClick={() =>
+              canPrev && setSelectedKey(cycles[selectedIndex - 1].key)
+            }
+            disabled={!canPrev}
             className="w-7 h-7 rounded-lg flex items-center justify-center transition-all"
-            style={{
-              background: "var(--bg-overlay)",
-              color: "var(--text-secondary)",
-            }}
-            title="Mês anterior"
+            style={navButtonStyle(canPrev)}
+            title="Fatura anterior"
           >
             <FiChevronLeft className="h-4 w-4" />
           </button>
           <span
-            className="text-sm font-medium min-w-[96px] text-center capitalize"
+            className="text-sm font-medium min-w-[150px] text-center"
             style={{ color: "var(--text-primary)" }}
           >
-            {periodLabel}
+            {cyclePeriodLabel(cycle)}{" "}
+            <span
+              className="text-xs font-normal"
+              style={{ color: "var(--text-muted)" }}
+            >
+              ({stateLabel})
+            </span>
           </span>
           <button
-            onClick={() => setOffset((o) => o + 1)}
-            disabled={offset >= 0}
+            onClick={() =>
+              canNext && setSelectedKey(cycles[selectedIndex + 1].key)
+            }
+            disabled={!canNext}
             className="w-7 h-7 rounded-lg flex items-center justify-center transition-all"
-            style={{
-              background: offset >= 0 ? "transparent" : "var(--bg-overlay)",
-              color:
-                offset >= 0 ? "var(--text-disabled)" : "var(--text-secondary)",
-              cursor: offset >= 0 ? "not-allowed" : "pointer",
-            }}
-            title="Próximo mês"
+            style={navButtonStyle(canNext)}
+            title="Próxima fatura"
           >
             <FiChevronRight className="h-4 w-4" />
           </button>
@@ -1425,50 +1188,21 @@ function InvoiceHistory({
       >
         <div>
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            Total da fatura
+            Total da fatura · vence {fmtCivilDate(cycle.dueDate)}
           </p>
           <p
             className="text-xl font-bold mt-0.5"
             style={{ color: "var(--text-primary)" }}
           >
-            {fmt(total)}
+            {fmt(cycle.total)}
           </p>
+          {cycle.paid > 0 && cycle.remaining > 0 && (
+            <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+              Pago {fmt(cycle.paid)} · restam {fmt(cycle.remaining)}
+            </p>
+          )}
         </div>
-        {isPaid ? (
-          <span
-            className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full"
-            style={{
-              background: "rgba(34,197,94,0.15)",
-              color: "var(--green)",
-            }}
-          >
-            <FiCheck className="h-3 w-3" />
-            Paga
-            {paidAt
-              ? ` em ${new Date(paidAt).toLocaleDateString("pt-BR", {
-                  day: "2-digit",
-                  month: "short",
-                })}`
-              : ""}
-          </span>
-        ) : offset === 0 ? (
-          <span
-            className="text-xs px-2.5 py-1 rounded-full"
-            style={{ background: "var(--red-dim)", color: "var(--red)" }}
-          >
-            Pendente
-          </span>
-        ) : (
-          <span
-            className="text-xs px-2.5 py-1 rounded-full"
-            style={{
-              background: "var(--bg-overlay)",
-              color: "var(--text-disabled)",
-            }}
-          >
-            Não paga
-          </span>
-        )}
+        {statusChip}
       </div>
 
       {/* Entries */}
@@ -1482,60 +1216,12 @@ function InvoiceHistory({
           </p>
         ) : (
           entries.map((entry, i) => (
-            <div
+            <BillEntryRow
               key={`${entry.txId}-${i}`}
-              className="flex items-center justify-between py-2.5 border-b last:border-b-0"
-              style={{ borderColor: "var(--border-subtle)" }}
-            >
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <p
-                    className="text-sm font-medium"
-                    style={{ color: "var(--text-primary)" }}
-                  >
-                    {entry.description}
-                  </p>
-                  {entry.installment && (
-                    <span
-                      className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-                      style={{
-                        background: "var(--bg-overlay)",
-                        color: "var(--text-muted)",
-                      }}
-                    >
-                      {entry.installment.current}/{entry.installment.total}x
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                  {entry.date.toLocaleDateString("pt-BR")}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <p
-                  className="text-sm font-semibold"
-                  style={{ color: "var(--red)" }}
-                >
-                  -{fmt(entry.amount)}
-                </p>
-                <button
-                  onClick={() => onEditTx(entry.txId)}
-                  className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
-                  style={{ background: "var(--bg-overlay)" }}
-                  title="Editar"
-                >
-                  <FiEdit2 className="h-3 w-3" style={{ color: "var(--text-muted)" }} />
-                </button>
-                <button
-                  onClick={() => onDeleteTx(entry.txId)}
-                  className="w-6 h-6 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
-                  style={{ background: "var(--red-dim)" }}
-                  title="Apagar"
-                >
-                  <FiTrash2 className="h-3 w-3" style={{ color: "var(--red)" }} />
-                </button>
-              </div>
-            </div>
+              entry={entry}
+              onEditTx={onEditTx}
+              onDeleteTx={onDeleteTx}
+            />
           ))
         )}
       </div>
@@ -1872,7 +1558,7 @@ export default function CreditCardsPage() {
   const [showForm, setShowForm] = useState(false);
   const [paying, setPaying] = useState<{
     card: ICreditCard;
-    amount: number;
+    cycle: InvoiceCycleSummary;
   } | null>(null);
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [editingCard, setEditingCard] = useState<ICreditCard | null>(null);
@@ -1982,7 +1668,7 @@ export default function CreditCardsPage() {
                     transactions={transactions}
                     onDelete={() => handleDelete(card.id, card.name)}
                     onEdit={() => setEditingCard(card)}
-                    onPay={(amount) => setPaying({ card, amount })}
+                    onPay={(cycle) => setPaying({ card, cycle })}
                     onDeleteTx={handleDeleteTx}
                     onEditTx={(txId) => setEditingTxId(txId)}
                   />
@@ -2006,6 +1692,8 @@ export default function CreditCardsPage() {
                   <InstallmentsTracker
                     card={card}
                     transactions={transactions}
+                    onDeleteTx={handleDeleteTx}
+                    onEditTx={(txId) => setEditingTxId(txId)}
                   />
                 ) : (
                   <CardCategoryChart
@@ -2023,7 +1711,7 @@ export default function CreditCardsPage() {
       {paying && (
         <PayInvoiceModal
           card={paying.card}
-          invoiceAmount={paying.amount}
+          cycle={paying.cycle}
           onClose={() => setPaying(null)}
         />
       )}
