@@ -1,3 +1,4 @@
+import { stripUndefinedDeep } from "@/utils/firestoreData";
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { User } from "@/domain/entities/user/User";
 import { IUser } from "@/domain/interfaces/user/IUser";
@@ -18,7 +19,7 @@ export class UserRepositoryFirestore implements IRepository<User> {
   serialize(user: User): unknown {
     // Nunca persistir credencial: a senha vive apenas no Firebase Auth
     // (auditoria S1). `toJSON()` já exclui qualquer campo de senha.
-    return user.toJSON();
+    return stripUndefinedDeep(user.toJSON());
   }
 
   async save(user: User): Promise<User> {

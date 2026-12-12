@@ -1,3 +1,4 @@
+import { stripUndefinedDeep } from "@/utils/firestoreData";
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { Investment } from "@/domain/entities/investment/Investment";
 import { db } from "../services/firebaseConfig";
@@ -19,10 +20,10 @@ export class InvestmentRepositoryFirestore implements IRepository<Investment> {
   private collection = this.collectionName;
 
   serialize(investment: Investment): unknown {
-    return {
+    return stripUndefinedDeep({
       ...investment.toJSON(),
       updatedAt: Timestamp.fromDate(investment.updatedAt),
-    };
+    });
   }
 
   async save(investment: Investment): Promise<Investment> {

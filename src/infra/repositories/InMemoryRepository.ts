@@ -1,4 +1,5 @@
 import { IRepository } from "../../domain/interfaces/repository/repository";
+import { stripUndefinedDeep } from "@/utils/firestoreData";
 
 /**
  * Repositório em memória para testes dos usecases, sem Firebase.
@@ -28,7 +29,15 @@ export class InMemoryRepository<T extends { id: string }>
   }
 
   serialize(entity: T): unknown {
-    return structuredClone(entity);
+    // Espelha os repositórios Firestore: serializa via toJSON e remove
+    // `undefined` em profundidade, para os testes exercitarem o mesmo
+    // formato que vai para o banco.
+    const candidate = entity as unknown as { toJSON?: unknown };
+    const raw =
+      entity && typeof candidate.toJSON === "function"
+        ? (candidate.toJSON as () => unknown)()
+        : entity;
+    return stripUndefinedDeep(structuredClone(raw));
   }
 
   async save(data: T): Promise<T> {

@@ -1,3 +1,4 @@
+import { stripUndefinedDeep } from "@/utils/firestoreData";
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { Category } from "@/domain/entities/category/Category";
 import { ICategory } from "@/domain/interfaces/category/ICategory";
@@ -18,7 +19,7 @@ export class CategoryRepositoryFirestore implements IRepository<Category> {
   private collection = this.collectionName;
 
   serialize(category: Category): unknown {
-    return category.toJSON();
+    return stripUndefinedDeep(category.toJSON());
   }
 
   async save(category: Category): Promise<Category> {

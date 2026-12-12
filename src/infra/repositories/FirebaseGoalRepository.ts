@@ -1,3 +1,4 @@
+import { stripUndefinedDeep } from "@/utils/firestoreData";
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { Goal } from "@/domain/entities/goal/Goal";
 import { IGoal } from "@/domain/interfaces/goal/IGoal";
@@ -18,7 +19,7 @@ export class GoalRepositoryFirestore implements IRepository<Goal> {
   private collection = this.collectionName;
 
   serialize(goal: Goal): unknown {
-    return goal.toJSON();
+    return stripUndefinedDeep(goal.toJSON());
   }
 
   async save(goal: Goal): Promise<Goal> {

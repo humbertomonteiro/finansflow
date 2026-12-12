@@ -1,5 +1,6 @@
 import { IRepository } from "@/domain/interfaces/repository/repository";
 import { Transaction } from "@/domain/entities/transaction/Transaction";
+import { stripUndefinedDeep } from "@/utils/firestoreData";
 import { auth, db } from "../services/firebaseConfig";
 import {
   doc,
@@ -31,11 +32,9 @@ export class TransactionRepositoryFirestore
         paidAt: payment.paidAt ? Timestamp.fromDate(payment.paidAt) : null,
       })),
     };
-    // Firestore rejeita campos com valor undefined
-    Object.keys(data).forEach((k) => {
-      if (data[k] === undefined) delete data[k];
-    });
-    return data;
+    // Firestore rejeita campos com valor undefined, inclusive
+    // aninhados (ex.: recurrence.endDate) — remove em profundidade.
+    return stripUndefinedDeep(data);
   }
 
   async save(transaction: Transaction): Promise<Transaction> {
@@ -93,12 +92,7 @@ export class TransactionRepositoryFirestore
         : undefined,
     };
 
-    // Firestore rejeita campos com valor undefined
-    Object.keys(updateData).forEach((k) => {
-      if (updateData[k] === undefined) delete updateData[k];
-    });
-
-    await setDoc(docRef, updateData, { merge: true });
+    await setDoc(docRef, stripUndefinedDeep(updateData), { merge: true });
 
     const updatedDoc = await getDoc(docRef);
     if (updatedDoc.exists()) {
