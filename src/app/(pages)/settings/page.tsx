@@ -1,6 +1,7 @@
 "use client";
 
 import { Title } from "../../components/shared/Title";
+import { EmptyState, LoadingState } from "@/app/components/shared/PageStates";
 import { BoxUser } from "@/app/components/shared/BoxUser";
 import { ConfirmDialog } from "@/app/components/shared/ConfirmDialog";
 
@@ -15,7 +16,7 @@ import {
 } from "react-icons/md";
 import { IoExitOutline } from "react-icons/io5";
 import { BsCreditCard2Front } from "react-icons/bs";
-import { FiAlertCircle, FiLoader, FiActivity } from "react-icons/fi";
+import { FiAlertCircle, FiCreditCard, FiDollarSign, FiLoader, FiActivity } from "react-icons/fi";
 import {
   BalanceDiagnosticUsecase,
   AccountDiagnostic,
@@ -403,7 +404,7 @@ export default function Settings() {
   };
 
   if (loading) {
-    return <p className="text-gray-400 p-6">Carregando...</p>;
+    return <LoadingState label="Carregando configurações…" />;
   }
 
   if (!user) return null;
@@ -491,12 +492,12 @@ export default function Settings() {
                     </div>
                   ))
                 ) : (
-                  <p
-                    className="text-sm text-center py-2"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    Nenhuma conta cadastrada.
-                  </p>
+                  <EmptyState
+                    compact
+                    icon={<FiDollarSign className="h-5 w-5" style={{ color: "var(--accent-light)" }} />}
+                    title="Nenhuma conta cadastrada"
+                    description="Crie sua primeira conta no formulário abaixo."
+                  />
                 )}
               </div>
 
@@ -504,7 +505,7 @@ export default function Settings() {
               {(accounts?.length ?? 0) < 3 && (
                 <div
                   className="flex flex-col gap-2 pt-4"
-                  style={{ borderTop: "1px solid var(--border-default" }}
+                  style={{ borderTop: "1px solid var(--border-default)" }}
                 >
                   <p
                     className="text-sm font-medium"
@@ -659,12 +660,12 @@ export default function Settings() {
                     </div>
                   ))
                 ) : (
-                  <p
-                    className="text-sm text-center py-2"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    Nenhum cartão cadastrado.
-                  </p>
+                  <EmptyState
+                    compact
+                    icon={<FiCreditCard className="h-5 w-5" style={{ color: "var(--accent-light)" }} />}
+                    title="Nenhum cartão cadastrado"
+                    description="Adicione um cartão no formulário abaixo."
+                  />
                 )}
               </div>
 
@@ -1155,12 +1156,17 @@ export default function Settings() {
                   </button>
                 </div>
               ) : (
-                <p
-                  className="text-sm text-center py-2"
-                  style={{ color: "var(--text-  )" }}
-                >
-                  Nenhum dado disponível.
-                </p>
+                <EmptyState
+                  compact
+                  icon={
+                    <FiActivity
+                      className="h-5 w-5"
+                      style={{ color: "var(--accent-light)" }}
+                    />
+                  }
+                  title="Nenhum dado disponível"
+                  description="Cadastre contas e transações para ver o diagnóstico."
+                />
               )}
             </div>
           )}

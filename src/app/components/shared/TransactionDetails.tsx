@@ -1,6 +1,11 @@
 "use client";
 
 import { useState, useEffect, useId, useRef } from "react";
+import {
+  civilDateString,
+  formatCivilDate,
+  isInCivilMonth,
+} from "@/utils/civilDate";
 import { useFocusTrap } from "@/app/hooks/useFocusTrap";
 import { createPortal } from "react-dom";
 import { useUser } from "@/app/hooks/useUser";
@@ -458,9 +463,10 @@ function SettleModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const resetAmount = amountInput.reset;
   useEffect(() => {
-    amountInput.reset(remainingTotal);
-  }, [remainingTotal]);
+    resetAmount(remainingTotal);
+  }, [remainingTotal, resetAmount]);
 
   const settlementAmount = amountInput.parseAmount();
   const discount = remainingTotal - settlementAmount;
@@ -632,35 +638,34 @@ export const TransactionDetails = ({
     setMounted(true);
   }, []);
 
+  // Inicializa o formulário uma vez por transação aberta. O guarda por
+  // id (ref) mantém a semântica original — trocar de mês com o modal
+  // aberto não apaga a edição em andamento — sem omitir dependências.
+  const initializedForRef = useRef<string | null>(null);
+  const resetAmount = amountInput.reset;
   useEffect(() => {
-    if (transaction) {
-      setStep("view");
-      setEditedDesc(transaction.description ?? "");
-      const initAmount = (() => {
-        if (transaction.kind === TransactionKind.FIXED) {
-          const entry = transaction.paymentHistory.find((p) => {
-            const d = new Date(p.dueDate);
-            return d.getFullYear() === year && d.getMonth() + 1 === month;
-          });
-          return entry?.amount ?? transaction.amount;
-        }
-        if (transaction.kind === TransactionKind.INSTALLMENT) {
-          return transaction.paymentHistory[0]?.amount ?? transaction.amount;
-        }
-        return transaction.amount;
-      })();
-      setEditedCategory(transaction.categoryId);
-      setEditScope(EditScope.SINGLE);
-      amountInput.reset(initAmount);
-      const d = new Date(transaction.dueDate);
-      setEditedDate(
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
-          2,
-          "0"
-        )}-${String(d.getDate()).padStart(2, "0")}`
-      );
-    }
-  }, [transaction?.id]);
+    if (!transaction) return;
+    if (initializedForRef.current === transaction.id) return;
+    initializedForRef.current = transaction.id;
+    setStep("view");
+    setEditedDesc(transaction.description ?? "");
+    const initAmount = (() => {
+      if (transaction.kind === TransactionKind.FIXED) {
+        const entry = transaction.paymentHistory.find((p) =>
+          isInCivilMonth(p.dueDate, year, month)
+        );
+        return entry?.amount ?? transaction.amount;
+      }
+      if (transaction.kind === TransactionKind.INSTALLMENT) {
+        return transaction.paymentHistory[0]?.amount ?? transaction.amount;
+      }
+      return transaction.amount;
+    })();
+    setEditedCategory(transaction.categoryId);
+    setEditScope(EditScope.SINGLE);
+    resetAmount(initAmount);
+    setEditedDate(civilDateString(transaction.dueDate));
+  }, [transaction, year, month, resetAmount]);
 
   useEffect(() => {
     if (isOpen) document.body.style.overflow = "hidden";
@@ -707,10 +712,9 @@ export const TransactionDetails = ({
   // Para INSTALLMENT: mantém paymentHistory[0].amount (valor por parcela).
   // Para SIMPLE: usa transaction.amount diretamente.
   const displayAmount = isFixed
-    ? (transaction.paymentHistory.find((p) => {
-        const d = new Date(p.dueDate);
-        return d.getFullYear() === year && d.getMonth() + 1 === month;
-      })?.amount ?? transaction.amount)
+    ? (transaction.paymentHistory.find((p) =>
+        isInCivilMonth(p.dueDate, year, month)
+      )?.amount ?? transaction.amount)
     : isInstallment
     ? (transaction.paymentHistory[0]?.amount ?? transaction.amount)
     : transaction.amount;
@@ -923,9 +927,7 @@ export const TransactionDetails = ({
                 },
                 {
                   label: "Vencimento",
-                  value: format(new Date(transaction.dueDate), "dd/MM/yyyy", {
-                    locale: ptBR,
-                  }),
+                  value: formatCivilDate(transaction.dueDate),
                 },
                 {
                   label: "Recorrência",

@@ -56,7 +56,6 @@ export class TransactionRepositoryFirestore
     const docRef = doc(db, this.collection, id);
     const docSnap = await getDoc(docRef);
     if (!docSnap.exists()) {
-      console.log(`Transaction ${id} not found`);
       return null;
     }
     const transaction = this.mapToTransaction(docSnap.data());

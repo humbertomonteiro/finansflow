@@ -7,6 +7,11 @@ import { useRouter } from "next/navigation";
 import { useUser } from "@/app/hooks/useUser";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import {
+  compareCivil,
+  formatCivilDate,
+  todayCivil,
+} from "@/utils/civilDate";
+import {
   FiSearch,
   FiX,
   FiArrowRight,
@@ -20,7 +25,8 @@ const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function formatDate(date: Date): string {
-  return new Date(date).toLocaleDateString("pt-BR", {
+  // Vencimento é data civil: formata sem deslocar o dia em UTC-3.
+  return formatCivilDate(date, {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -73,12 +79,9 @@ function ResultItem({
   const dueDate = payment?.dueDate ?? transaction.dueDate;
   const amount = payment?.amount ?? transaction.amount;
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const due = new Date(dueDate);
-  due.setHours(0, 0, 0, 0);
-  const isOverdue = !isPaid && due < today;
-  const isToday = !isPaid && due.getTime() === today.getTime();
+  const daysToDue = compareCivil(dueDate, todayCivil());
+  const isOverdue = !isPaid && daysToDue < 0;
+  const isToday = !isPaid && daysToDue === 0;
 
   const kindLabel: Record<string, string> = {
     simple: "Simples",

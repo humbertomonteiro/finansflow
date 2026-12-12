@@ -1,6 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { EmptyState, LoadingState } from "@/app/components/shared/PageStates";
+import { FormAddTransaction } from "@/app/components/shared/FormAddTransaction";
+import {
+  compareCivil,
+  formatCivilDate,
+  isInCivilMonth,
+  parseCivilDateString,
+} from "@/utils/civilDate";
 import { TransactionList } from "@/app/components/shared/TransactionList";
 import { Title } from "@/app/components/shared/Title";
 import { useUser } from "@/app/hooks/useUser";
@@ -25,7 +33,6 @@ import {
 import {
   RiArrowUpCircleLine,
   RiArrowDownCircleLine,
-  RiMoneyDollarCircleLine,
 } from "react-icons/ri";
 import { TbScale } from "react-icons/tb";
 
@@ -43,10 +50,8 @@ function getPaymentIndex(
   year: number,
   month: number
 ): number {
-  const idx = tx.paymentHistory.findIndex(
-    (p) =>
-      new Date(p.dueDate).getFullYear() === year &&
-      new Date(p.dueDate).getMonth() + 1 === month
+  const idx = tx.paymentHistory.findIndex((p) =>
+    isInCivilMonth(p.dueDate, year, month)
   );
   if (idx === -1 && tx.kind === TransactionKind.FIXED) return 0;
   return idx;
@@ -60,8 +65,7 @@ function isTxPaid(tx: ITransaction, year: number, month: number): boolean {
 // ── Retorna a dueDate relevante de uma transação para o mês ────
 function getTxDueDate(tx: ITransaction, year: number, month: number): Date {
   const idx = getPaymentIndex(tx, year, month);
-  const raw = tx.paymentHistory[idx]?.dueDate ?? tx.dueDate;
-  return new Date(raw);
+  return tx.paymentHistory[idx]?.dueDate ?? tx.dueDate;
 }
 
 // ── Componente ─────────────────────────────────────────────────
@@ -70,12 +74,14 @@ export default function Transactions() {
     transactions,
     categories,
     metrics,
-    currentBalance,
+    loading,
     year,
     month,
     creditCards,
     cardInvoices,
   } = useUser();
+  const [showForm, setShowForm] = useState(false);
+  const isInitialLoading = loading && transactions === null;
 
   const [payingCard, setPayingCard] = useState<ICreditCard | null>(null);
 
@@ -160,19 +166,10 @@ export default function Transactions() {
       }
       if (dateFrom || dateTo) {
         const txDate = getTxDueDate(tx, year, month);
-        const txLocal = new Date(
-          txDate.getFullYear(),
-          txDate.getMonth(),
-          txDate.getDate()
-        );
-        if (dateFrom) {
-          const [fy, fm, fd] = dateFrom.split("-").map(Number);
-          if (txLocal < new Date(fy, fm - 1, fd)) return false;
-        }
-        if (dateTo) {
-          const [ty, tm, td] = dateTo.split("-").map(Number);
-          if (txLocal > new Date(ty, tm - 1, td)) return false;
-        }
+        if (dateFrom && compareCivil(txDate, parseCivilDateString(dateFrom)) < 0)
+          return false;
+        if (dateTo && compareCivil(txDate, parseCivilDateString(dateTo)) > 0)
+          return false;
       }
       return true;
     });
@@ -235,7 +232,7 @@ export default function Transactions() {
     if (!categories) return [];
     const usedIds = new Set(baseTransactions.map((tx) => tx.categoryId));
     return categories.filter((c) => usedIds.has(c.id));
-  }, [categories, transactions]);
+  }, [categories, baseTransactions]);
 
   const chipBase =
     "flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full cursor-pointer transition-all whitespace-nowrap select-none";
@@ -270,12 +267,31 @@ export default function Transactions() {
 
   // ── Render ───────────────────────────────────────────────────
   return (
-    <div className="flex flex-col gap-5 animate-fade-in pb-48">
+    <div className="flex flex-col gap-6 animate-fade-in pb-48">
       <Title navigateMonth>Transações</Title>
 
-      {/* Cards de contexto */}
+      {/* Resumo do mês (o saldo das contas mora no Dashboard: aqui
+          ele competia com os números do mês sem ser do mês) */}
+      {isInitialLoading ? (
+        <div
+          role="status"
+          aria-label="Carregando resumo do mês"
+          className="grid grid-cols-3 rounded-sm overflow-hidden"
+          style={{
+            border: "1px solid var(--border-default)",
+            background: "var(--bg-surface)",
+            boxShadow: "var(--shadow-card)",
+          }}
+        >
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="p-4">
+              <div className="skeleton h-10 rounded-md" />
+            </div>
+          ))}
+        </div>
+      ) : (
       <div
-        className="grid grid-cols-2 md:grid-cols-4 rounded-sm overflow-hidden"
+        className="grid grid-cols-3 rounded-sm overflow-hidden"
         style={{
           border: "1px solid var(--border-default)",
           background: "var(--bg-surface)",
@@ -283,12 +299,6 @@ export default function Transactions() {
         }}
       >
         {[
-          {
-            label: "Saldo atual",
-            value: fmt(currentBalance ?? 0),
-            icon: <RiMoneyDollarCircleLine className="h-4 w-4" />,
-            color: (currentBalance ?? 0) >= 0 ? "var(--green)" : "var(--red)",
-          },
           {
             label: "Receitas do mês",
             value: fmt(metrics?.revenues ?? 0),
@@ -315,7 +325,7 @@ export default function Transactions() {
             key={item.label}
             className="p-4 flex flex-col gap-1"
             style={{
-              borderRight: i < 3 ? "1px solid var(--border-subtle)" : "none",
+              borderRight: i < 2 ? "1px solid var(--border-subtle)" : "none",
             }}
           >
             <div className="flex items-center justify-between">
@@ -333,6 +343,7 @@ export default function Transactions() {
           </div>
         ))}
       </div>
+      )}
       {/* Faturas de cartão do mês */}
       {visibleInvoices.length > 0 && (
         <div
@@ -405,7 +416,7 @@ export default function Transactions() {
                         ) : (
                           <p className="text-[10px]" style={{ color: isOverdue ? "var(--red)" : "var(--yellow)" }}>
                             {isOverdue ? "Venceu" : "Vence"}{" "}
-                            {dueDate.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}
+                            {formatCivilDate(dueDate, { day: "2-digit", month: "short" })}
                           </p>
                         )}
                       </div>
@@ -459,6 +470,8 @@ export default function Transactions() {
           </div>
         </div>
       )}
+
+      {showForm && <FormAddTransaction onClose={() => setShowForm(false)} />}
 
       {/* Modal de pagamento (compartilhado, ciclo pagável) */}
       {payingCard && payableCycle && payableCycle.remaining > 0 && (
@@ -830,7 +843,7 @@ export default function Transactions() {
           const exactDate = dateFrom && dateFrom === dateTo ? dateFrom : "";
           const active = !!exactDate;
           const label = active
-            ? new Date(exactDate + "T00:00:00").toLocaleDateString("pt-BR", {
+            ? formatCivilDate(parseCivilDateString(exactDate), {
                 day: "2-digit",
                 month: "2-digit",
               })
@@ -922,7 +935,8 @@ export default function Transactions() {
             )}
           </div>
           {filtered.length > 0 && (
-            <div className="hidden md:flex items-center gap-4">
+            <div className="hidden md:flex flex-col items-end gap-0.5">
+              <div className="flex items-center gap-4">
               <span className="money text-xs" style={{ color: "var(--green)" }}>
                 +{fmt(filteredMetrics.revenues)}
               </span>
@@ -950,48 +964,45 @@ export default function Transactions() {
                 {filteredMetrics.pendingCount} pendente
                 {filteredMetrics.pendingCount !== 1 ? "s" : ""}
               </span>
+              </div>
+              <span className="text-[0.65rem]" style={{ color: "var(--text-muted)" }}>
+                totais da lista, sem compras de cartão
+              </span>
             </div>
           )}
         </div>
 
         <div className="p-4">
-          {filtered.length > 0 ? (
+          {isInitialLoading ? (
+            <LoadingState label="Carregando transações…" />
+          ) : filtered.length > 0 ? (
             <TransactionList transactions={filtered} hideSort={false} />
           ) : (
-            <div className="flex flex-col items-center justify-center py-16 gap-3">
-              <div
-                className="w-12 h-12 rounded-2xl flex items-center justify-center"
-                style={{ background: "var(--bg-overlay)" }}
-              >
+            <EmptyState
+              compact
+              icon={
                 <CiSearch
                   className="h-6 w-6"
                   style={{ color: "var(--text-muted)" }}
                 />
-              </div>
-              <p
-                className="text-sm font-medium"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                Nenhuma transação encontrada
-              </p>
-              <p
-                className="text-xs text-center max-w-xs"
-                style={{ color: "var(--text-muted)" }}
-              >
-                {activeFilterCount > 0 || search
-                  ? "Tente ajustar os filtros ou limpar a busca"
-                  : "Adicione transações pelo botão + na barra lateral"}
-              </p>
-              {(activeFilterCount > 0 || search) && (
-                <button
-                  onClick={clearAllFilters}
-                  className="text-xs underline underline-offset-2 mt-1 cursor-pointer"
-                  style={{ color: "var(--accent-light)" }}
-                >
-                  Limpar filtros
-                </button>
-              )}
-            </div>
+              }
+              title="Nenhuma transação encontrada"
+              description={
+                activeFilterCount > 0 || search
+                  ? "Tente ajustar os filtros ou limpar a busca."
+                  : "Registre sua primeira transação deste mês para começar."
+              }
+              actionLabel={
+                activeFilterCount > 0 || search
+                  ? "Limpar filtros"
+                  : "Nova transação"
+              }
+              onAction={
+                activeFilterCount > 0 || search
+                  ? clearAllFilters
+                  : () => setShowForm(true)
+              }
+            />
           )}
         </div>
       </div>

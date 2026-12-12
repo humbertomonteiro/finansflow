@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { civilFromDate, todayCivil } from "@/utils/civilDate";
 import { createPortal } from "react-dom";
 import { useUser } from "@/app/hooks/useUser";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
@@ -14,11 +15,8 @@ const fmt = (v: number) =>
 
 // Retorna quantos dias faltam (negativo = atrasado)
 function daysFromToday(date: Date): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return Math.round((d.getTime() - today.getTime()) / 86_400_000);
+  // Datas civis (meia-noite UTC): diferença exata em dias, sem fuso local.
+  return Math.round((date.getTime() - todayCivil().getTime()) / 86_400_000);
 }
 
 function getDueLabel(days: number): string {
@@ -43,9 +41,7 @@ function NotifItem({ transaction, onPay, paying }: NotifItemProps) {
   const amount = pendingPayment?.amount ?? transaction.amount;
 
   // Usa a dueDate da transação (já é a ocorrência específica após processamento pelo filtro)
-  const txDueDate = new Date(transaction.dueDate);
-  const txYear = txDueDate.getFullYear();
-  const txMonth = txDueDate.getMonth() + 1;
+  const { year: txYear, month: txMonth } = civilFromDate(transaction.dueDate);
 
   const days = daysFromToday(dueDate);
   const isOverdue = days < 0;

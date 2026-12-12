@@ -1,6 +1,12 @@
 "use client";
 
 import { useState, useRef } from "react";
+import {
+  civilFromDate,
+  formatCivilDate,
+  formatCivilMonthYear,
+  todayCivil,
+} from "@/utils/civilDate";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { FiArrowRight } from "react-icons/fi";
@@ -64,20 +70,14 @@ export const TransactionItemList = ({
 
   // Extrai o ano/mês da dueDate da transação (já é a data da ocorrência específica
   // após processamento pelo FilteredTransactionsListUsecase ou getTransactionsUpToToday).
-  const txDueDate = new Date(transaction.dueDate);
-  const txYear = txDueDate.getFullYear();
-  const txMonth = txDueDate.getMonth() + 1;
+  const txDueDate = transaction.dueDate;
+  const { year: txYear, month: txMonth } = civilFromDate(txDueDate);
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const dueDate = new Date(transaction.dueDate);
-  dueDate.setHours(0, 0, 0, 0);
-  const isOverdue = !payment?.isPaid && dueDate < today;
-  const isNearby =
-    !payment?.isPaid &&
-    !isOverdue &&
-    dueDate >= today &&
-    dueDate.getTime() - today.getTime() <= 10 * 24 * 60 * 60 * 1000;
+  const daysToDue = Math.round(
+    (transaction.dueDate.getTime() - todayCivil().getTime()) / 86_400_000
+  );
+  const isOverdue = !payment?.isPaid && daysToDue < 0;
+  const isNearby = !payment?.isPaid && daysToDue >= 0 && daysToDue <= 10;
 
   const getCategoryName = (id: string) =>
     categories?.find((c) => c.id === id)?.name ?? "Sem categoria";
@@ -526,9 +526,7 @@ export const TransactionItemList = ({
                     Vencimento
                   </p>
                   <p style={{ color: "var(--text-secondary)" }}>
-                    {format(transaction.dueDate, "dd/MM/yyyy", {
-                      locale: ptBR,
-                    })}
+                    {formatCivilDate(transaction.dueDate)}
                   </p>
                 </div>
                 {payment?.paidAt && (
@@ -716,7 +714,7 @@ export const TransactionItemList = ({
             isFixed || isInstallment ? (
               <>
                 Só a ocorrência de{" "}
-                {format(txDueDate, "MMMM/yyyy", { locale: ptBR })} (
+                {formatCivilMonthYear(txDueDate)} (
                 {formatCurrency(displayAmount)}) será apagada; as demais
                 continuam. Você poderá desfazer logo em seguida.
               </>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 /**
  * useAmountInput — hook para campos de valor monetário
@@ -28,16 +28,16 @@ export function useAmountInput(initialValue: number = 0) {
     initialValue > 0 ? String(initialValue).replace(".", ",") : ""
   );
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     // Permite: dígitos, vírgula, ponto, e só um separador decimal por vez
     // Remove qualquer caractere que não seja número, vírgula ou ponto
     const filtered = val.replace(/[^\d.,]/g, "");
     setRaw(filtered);
-  };
+  }, []);
 
   // Converte o que o usuário digitou para number
-  const parseAmount = (): number => {
+  const parseAmount = useCallback((): number => {
     if (!raw.trim()) return NaN;
 
     let normalized = raw.trim();
@@ -63,17 +63,19 @@ export function useAmountInput(initialValue: number = 0) {
 
     const result = parseFloat(normalized);
     return result;
-  };
+  }, [raw]);
 
-  const isValid = (): boolean => {
+  const isValid = useCallback((): boolean => {
     const v = parseAmount();
     return !isNaN(v) && v > 0;
-  };
+  }, [parseAmount]);
 
   // Formata para exibir após salvar (ex: ao reabrir modal)
-  const reset = (newValue: number) => {
+  // Estável (useCallback): efeitos podem depender de `reset` sem
+  // reexecutar a cada render — essencial para não apagar a digitação.
+  const reset = useCallback((newValue: number) => {
     setRaw(newValue > 0 ? String(newValue).replace(".", ",") : "");
-  };
+  }, []);
 
   return {
     raw, // string — usar em value={raw}
