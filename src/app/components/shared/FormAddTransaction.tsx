@@ -15,6 +15,7 @@ import { getCycleForDate } from "@/utils/cardInvoices";
 import { cyclePeriodLabel } from "@/utils/cardBillEntries";
 import { civilFromDate, compareCivil, todayCivil } from "@/utils/civilDate";
 import { useFocusTrap } from "@/app/hooks/useFocusTrap";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 interface FormErrors {
   description?: string;
@@ -36,6 +37,16 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [markAsPaid, setMarkAsPaid] = useState(false);
+  const [futureCyclePrompt, setFutureCyclePrompt] = useState<{
+    message: string;
+    pending: {
+      newTransaction: Omit<ITransaction, "id" | "paymentHistory">;
+      year: number;
+      month: number;
+      accountId?: string;
+      creditCardId?: string;
+    };
+  } | null>(null);
   const [selectedSource, setSelectedSource] = useState(""); // "acc_<id>" | "cc_<id>"
 
   const amountInput = useAmountInput();
@@ -185,6 +196,18 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
     const dueDateString = new Date(dueDate).toISOString().split("T")[0];
     const [year, month, day] = dueDateString.split("-").map(Number);
 
+    const newTransaction: Omit<ITransaction, "id" | "paymentHistory"> = {
+      type,
+      amount,
+      dueDate: new Date(year, month - 1, day),
+      categoryId,
+      ...(accountId && { accountId }),
+      ...(creditCardId && { creditCardId }),
+      description,
+      recurrence,
+      kind,
+    };
+
     // Compra no cartão datada além do ciclo aberto atual: confirma,
     // informando em qual fatura ela cairá (evita o erro de ano que
     // fazia a compra "sumir" das telas do cartão).
@@ -200,29 +223,35 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             "janeiro", "fevereiro", "março", "abril", "maio", "junho",
             "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
           ];
-          const confirmed = window.confirm(
-            `Essa compra cairá na fatura de ${monthNames[closing.month - 1]}/${closing.year} ` +
+          setFutureCyclePrompt({
+            message:
+              `Essa compra cairá na fatura de ${monthNames[closing.month - 1]}/${closing.year} ` +
               `(ciclo ${cyclePeriodLabel(chosenCycle)}), que ainda não é a fatura atual. ` +
-              `Confira se a data está certa. Deseja continuar?`
-          );
-          if (!confirmed) return;
+              `Confira se a data está certa.`,
+            pending: { newTransaction, year, month, accountId, creditCardId },
+          });
+          return;
         }
       }
     }
 
-    setIsLoading(true);
+    await submitTransaction({ newTransaction, year, month, accountId, creditCardId });
+  };
 
-    const newTransaction: Omit<ITransaction, "id" | "paymentHistory"> = {
-      type,
-      amount,
-      dueDate: new Date(year, month - 1, day),
-      categoryId,
-      ...(accountId && { accountId }),
-      ...(creditCardId && { creditCardId }),
-      description,
-      recurrence,
-      kind,
-    };
+  const submitTransaction = async ({
+    newTransaction,
+    year,
+    month,
+    accountId,
+    creditCardId,
+  }: {
+    newTransaction: Omit<ITransaction, "id" | "paymentHistory">;
+    year: number;
+    month: number;
+    accountId?: string;
+    creditCardId?: string;
+  }) => {
+    setIsLoading(true);
 
     try {
       const created = await createTransactionController(newTransaction);
@@ -674,6 +703,23 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             : "Adicionar Despesa"}
         </button>
       </form>
+
+      {futureCyclePrompt && (
+        <ConfirmDialog
+          title="Compra em fatura futura"
+          description={futureCyclePrompt.message}
+          confirmLabel="Continuar mesmo assim"
+          cancelLabel="Voltar e corrigir"
+          destructive={false}
+          loading={isLoading}
+          onConfirm={async () => {
+            const { pending } = futureCyclePrompt;
+            setFutureCyclePrompt(null);
+            await submitTransaction(pending);
+          }}
+          onCancel={() => setFutureCyclePrompt(null)}
+        />
+      )}
     </div>
   );
 };

@@ -7,6 +7,7 @@ import { CalculateInvestmentSummaryUsecase } from "@/domain/usecases/investment/
 import { IInvestment } from "@/domain/interfaces/investment/IInvestment";
 import { InvestmentEvolutionChart } from "@/app/components/shared/InvestmentEvolutionChart";
 import { TagInvestmentModal } from "@/app/components/shared/TagInvestmentModal";
+import { ConfirmDialog } from "@/app/components/shared/ConfirmDialog";
 import { BsPiggyBank } from "react-icons/bs";
 import {
   FiChevronDown,
@@ -28,6 +29,12 @@ export function InvestmentTrackerSection() {
     description: string;
     existing?: IInvestment | null;
   } | null>(null);
+  const [confirmingRemoval, setConfirmingRemoval] = useState<{
+    investmentId: string;
+    description: string;
+    assetName?: string;
+  } | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   const summary = useMemo(
     () =>
@@ -276,7 +283,15 @@ export function InvestmentTrackerSection() {
                           <button
                             type="button"
                             aria-label={`Remover classificação de ${c.description}`}
-                            onClick={() => c.investmentId && deleteInvestment(c.investmentId)}
+                            onClick={() =>
+                              c.investmentId &&
+                              setConfirmingRemoval({
+                                investmentId: c.investmentId,
+                                description: c.description,
+                                assetName: findInvestment(c.investmentId)
+                                  ?.assetName,
+                              })
+                            }
                             className="w-10 h-10 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
                             style={{ background: "var(--red-dim)" }}
                             title="Remover classificação"
@@ -321,6 +336,35 @@ export function InvestmentTrackerSection() {
           transactionDescription={tagging.description}
           existing={tagging.existing}
           onClose={() => setTagging(null)}
+        />
+      )}
+
+      {confirmingRemoval && (
+        <ConfirmDialog
+          title={`Remover a classificação de "${confirmingRemoval.description}"?`}
+          description={
+            <>
+              A etiqueta de investimento
+              {confirmingRemoval.assetName
+                ? ` (${confirmingRemoval.assetName})`
+                : ""}{" "}
+              será removida. A transação continua existindo normalmente.
+            </>
+          }
+          confirmLabel="Remover classificação"
+          loading={removing}
+          onConfirm={async () => {
+            setRemoving(true);
+            try {
+              await deleteInvestment(confirmingRemoval.investmentId);
+              setConfirmingRemoval(null);
+            } catch {
+              // O erro já vira toast no contexto.
+            } finally {
+              setRemoving(false);
+            }
+          }}
+          onCancel={() => setConfirmingRemoval(null)}
         />
       )}
     </div>

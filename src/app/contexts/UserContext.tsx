@@ -38,6 +38,9 @@ import {
   EditScope,
 } from "@/controllers/transaction/EditTransactionController";
 import { RemoveTransactionController } from "@/controllers/transaction/RemoveTransactionController";
+import { RestoreTransactionController } from "@/controllers/transaction/RestoreTransactionController";
+import type { TransactionUndoSnapshot } from "@/domain/usecases/transaction/RemoveTransactionUsecase";
+import { useToast } from "@/app/contexts/ToastContext";
 import { logoutController } from "@/controllers/user/LogoutController";
 import { UpdateUserController } from "@/controllers/user/UpdateUserController";
 import { updateAccountController } from "@/controllers/account/UpdateAccountController";
@@ -115,6 +118,12 @@ interface UserContextType {
   ) => Promise<string>;
   updateTransaction: (updatedTransaction: ITransaction) => void;
   loading: boolean;
+  /**
+   * true depois do primeiro estado definitivo do Firebase Auth.
+   * As guardas de rota só podem redirecionar para /login com isto
+   * true — antes, a sessão ainda está sendo restaurada (F5).
+   */
+  isAuthReady: boolean;
   dataError: string | null;
   retryDataLoad: () => Promise<void>;
   logout: () => Promise<void>;
@@ -187,7 +196,8 @@ export const UserContext = createContext<UserContextType>({
   editTransaction: async () => {},
   removeTransaction: async () => "x",
   updateTransaction: () => {},
-  loading: false,
+  loading: true,
+  isAuthReady: false,
   dataError: null,
   retryDataLoad: async () => {},
   logout: async () => {},
@@ -251,9 +261,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [investments, setInvestments] = useState<IInvestment[] | null>(null);
   const [creditCards, setCreditCards] = useState<ICreditCard[] | null>(null);
   const [ccInvoiceAlerts, setCcInvoiceAlerts] = useState<CcInvoiceAlert[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Começa true: até o primeiro onAuthStateChanged, a sessão está
+  // sendo restaurada e nenhuma guarda pode concluir "deslogado".
+  const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
+  const toast = useToast();
 
   const cardInvoices = useMemo(
     () => new CardInvoiceResolver(creditCards ?? [], allTransactions ?? []),
@@ -646,8 +659,23 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const deleteCreditCard = async (cardId: string) => {
-    await DeleteCreditCardController(cardId);
-    setCreditCards((prev) => (prev ? prev.filter((c) => c.id !== cardId) : []));
+    const card = creditCards?.find((c) => c.id === cardId);
+    try {
+      await DeleteCreditCardController(cardId);
+      setCreditCards((prev) =>
+        prev ? prev.filter((c) => c.id !== cardId) : []
+      );
+      toast.success(
+        card ? `Cartão "${card.name}" apagado.` : "Cartão apagado."
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível apagar o cartão. Tente novamente."
+      );
+      throw error;
+    }
   };
 
   const addGoal = async (categoryId: string, monthlyLimit: number) => {
@@ -668,8 +696,14 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const deleteGoal = async (goalId: string) => {
-    await DeleteGoalController(goalId);
-    setGoals((prev) => (prev ? prev.filter((g) => g.id !== goalId) : []));
+    try {
+      await DeleteGoalController(goalId);
+      setGoals((prev) => (prev ? prev.filter((g) => g.id !== goalId) : []));
+      toast.success("Meta apagada.");
+    } catch (error) {
+      toast.error("Não foi possível apagar a meta. Tente novamente.");
+      throw error;
+    }
   };
 
   const fetchInvestments = async () => {
@@ -711,10 +745,18 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const deleteInvestment = async (investmentId: string) => {
-    await DeleteInvestmentController(investmentId);
-    setInvestments((prev) =>
-      prev ? prev.filter((i) => i.id !== investmentId) : []
-    );
+    try {
+      await DeleteInvestmentController(investmentId);
+      setInvestments((prev) =>
+        prev ? prev.filter((i) => i.id !== investmentId) : []
+      );
+      toast.success("Classificação de investimento removida.");
+    } catch (error) {
+      toast.error(
+        "Não foi possível remover a classificação. Tente novamente."
+      );
+      throw error;
+    }
   };
 
   const fetchTransactions = async () => {
@@ -909,13 +951,25 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  const restoreTransaction = async (snapshot: TransactionUndoSnapshot) => {
+    await RestoreTransactionController(snapshot);
+    // Recarrega do servidor: transação, saldos e investimentos
+    // voltam exatamente como estavam antes da exclusão.
+    await fetchAllTransactions();
+    await fetchAccounts();
+    if (snapshot.deletedInvestments.length > 0) {
+      await fetchInvestments();
+    }
+  };
+
   const removeTransaction = async (
     transactionId: string,
     scope: TransactionRemovalScope = TransactionRemovalScope.ALL
   ): Promise<string> => {
+    const removedTx = allTransactions?.find((t) => t.id === transactionId);
     setLoading(true);
     try {
-      const { message, balanceUpdate, needsAccountRefresh } =
+      const { message, balanceUpdate, needsAccountRefresh, undo } =
         await RemoveTransactionController(transactionId, scope, year, month);
 
       if (scope === TransactionRemovalScope.ALL) {
@@ -924,6 +978,14 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
             ? prevTransactions.filter((t) => t.id !== transactionId)
             : null
         );
+        // A etiqueta de investimento vinculada sai no mesmo commit
+        // atômico da remoção (snapshot em `undo.deletedInvestments`).
+        if (undo && undo.deletedInvestments.length > 0) {
+          const deletedIds = new Set(undo.deletedInvestments.map((i) => i.id));
+          setInvestments((prev) =>
+            prev ? prev.filter((i) => !deletedIds.has(i.id)) : []
+          );
+        }
       } else {
         // Escopos parciais alteram exclusões/endDate no servidor:
         // recarrega a lista em vez de recalcular datas localmente.
@@ -936,28 +998,31 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         setCurrentBalance(balanceUpdate);
       }
 
-      if (scope === TransactionRemovalScope.ALL) {
-        const linkedInvestment = investments?.find(
-          (i) => i.transactionId === transactionId
-        );
-        if (linkedInvestment) {
+      if (undo) {
+        const description = removedTx?.description || "Transação";
+        const scopeLabel =
+          scope === TransactionRemovalScope.CURRENT_MONTH
+            ? `Ocorrência de "${description}" apagada.`
+            : scope === TransactionRemovalScope.FROM_MONTH_ONWARD
+              ? `"${description}" apagada deste mês em diante.`
+              : `"${description}" apagada.`;
+        toast.undo(scopeLabel, async () => {
           try {
-            await DeleteInvestmentController(linkedInvestment.id);
-            setInvestments((prev) =>
-              prev ? prev.filter((i) => i.id !== linkedInvestment.id) : []
-            );
-          } catch (e) {
-            console.error(
-              "Failed to clean up orphaned investment metadata:",
-              e
+            await restoreTransaction(undo);
+            toast.success(`"${description}" restaurada.`);
+          } catch (error) {
+            console.error("Failed to restore transaction:", error);
+            toast.error(
+              "Não foi possível desfazer a exclusão. Tente novamente."
             );
           }
-        }
+        });
       }
 
       return message;
     } catch (error) {
       console.error("Failed to remove transaction:", error);
+      toast.error("Não foi possível apagar a transação. Tente novamente.");
       throw error;
     } finally {
       setLoading(false);
@@ -1039,6 +1104,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         removeTransaction,
         updateTransaction,
         loading,
+        isAuthReady,
         dataError,
         retryDataLoad,
         logout,
@@ -1070,7 +1136,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       nearbyTransactions, overdueTransactions, paidTransactions,
       unpaidTransactions, filterTransactions, metrics, currentBalance,
       projectedBalance, monthlyMetrics, dataCategoryExpenses, month,
-      year, loading, dataError, goals, creditCards, cardInvoices,
+      year, loading, isAuthReady, dataError, goals, creditCards, cardInvoices,
       ccInvoiceAlerts, investments,
     ]
   );

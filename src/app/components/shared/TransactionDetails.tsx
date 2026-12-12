@@ -752,8 +752,12 @@ export const TransactionDetails = ({
 
   const handleDelete = async (scope: TransactionRemovalScope) => {
     if (!transaction) return;
-    await removeTransaction(transaction.id, scope, year, month);
-    onClose();
+    try {
+      await removeTransaction(transaction.id, scope, year, month);
+      onClose();
+    } catch {
+      // O erro já vira toast no contexto; mantém os detalhes abertos.
+    }
   };
 
   const handleSettle = async (amount: number, accountId: string) => {
@@ -1055,6 +1059,12 @@ export const TransactionDetails = ({
               onClick={() => handleDelete(TransactionRemovalScope.ALL)}
               variant="danger"
             />
+            <p
+              className="text-xs text-center"
+              style={{ color: "var(--text-muted)" }}
+            >
+              Depois de excluir, você poderá desfazer por alguns segundos.
+            </p>
             <button
               onClick={() => setStep("view")}
               className="w-full mt-1 text-xs underline underline-offset-2 cursor-pointer"
@@ -1089,27 +1099,29 @@ export const TransactionDetails = ({
                       setStep("edit_form");
                     } else setStep("edit_choose_scope");
                   }}
-                  className="w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer"
+                  className="w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer"
                   style={{
                     background: "var(--bg-overlay)",
                     color: "var(--text-secondary)",
                     border: "1px solid var(--border-subtle)",
                   }}
+                  aria-label="Editar transação"
                   title="Editar"
                 >
-                  <FiEdit2 className="h-4 w-4" />
+                  <FiEdit2 className="h-4 w-4" aria-hidden />
                 </button>
                 <button
                   onClick={() => setStep("delete_scope")}
-                  className="w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer"
+                  className="w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer"
                   style={{
                     background: "var(--red-dim)",
                     color: "var(--red)",
                     border: "1px solid rgba(239,68,68,0.2)",
                   }}
+                  aria-label="Excluir transação"
                   title="Excluir"
                 >
-                  <FiTrash2 className="h-4 w-4" />
+                  <FiTrash2 className="h-4 w-4" aria-hidden />
                 </button>
                 {canSettle && (
                   <button

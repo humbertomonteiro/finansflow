@@ -8,7 +8,12 @@ import { FOCUSABLE_SELECTOR, nextFocusableIndex } from "@/utils/focusTrap";
  * (modal central ou painel lateral): foco inicial dentro do
  * container, Tab/Shift+Tab circulando sem escapar, Esc fecha e
  * foco devolvido ao elemento que abriu ao desmontar.
+ *
+ * Diálogos aninhados (ex.: ConfirmDialog sobre um Modal, PR B):
+ * só o trap do topo da pilha responde ao teclado; os de baixo
+ * voltam a responder quando o de cima fecha.
  */
+const trapStack: symbol[] = [];
 export function useFocusTrap(
   containerRef: RefObject<HTMLElement | null>,
   onClose: () => void,
@@ -35,7 +40,12 @@ export function useFocusTrap(
     if (initial) initial.focus();
     else container.focus();
 
+    const trapId = Symbol("focus-trap");
+    trapStack.push(trapId);
+    const isTopmost = () => trapStack[trapStack.length - 1] === trapId;
+
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!isTopmost()) return;
       if (event.key === "Escape") {
         event.preventDefault();
         onCloseRef.current();
@@ -60,6 +70,8 @@ export function useFocusTrap(
 
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
+      const index = trapStack.indexOf(trapId);
+      if (index >= 0) trapStack.splice(index, 1);
       document.body.style.overflow = previousOverflow;
       previouslyFocused?.focus?.();
     };

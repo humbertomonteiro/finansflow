@@ -21,6 +21,7 @@ import {
 import { compareCivil, todayCivil } from "@/utils/civilDate";
 import { PayInvoiceModal } from "@/app/components/shared/PayInvoiceModal";
 import { Modal } from "@/app/components/shared/Modal";
+import { ConfirmDialog } from "@/app/components/shared/ConfirmDialog";
 import { BsCreditCard2Front } from "react-icons/bs";
 import {
   FiChevronDown,
@@ -1340,25 +1341,54 @@ export default function CreditCardsPage() {
   } | null>(null);
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
   const [editingCard, setEditingCard] = useState<ICreditCard | null>(null);
+  const [confirmingCardDelete, setConfirmingCardDelete] = useState<{
+    id: string;
+    name: string;
+    purchases: number;
+  } | null>(null);
+  const [confirmingTxDelete, setConfirmingTxDelete] =
+    useState<ITransaction | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  const handleDelete = async (cardId: string, cardName: string) => {
-    if (
-      !confirm(
-        `Remover o cartão "${cardName}"? Esta ação não pode ser desfeita.`
-      )
-    )
-      return;
-    await deleteCreditCard(cardId);
+  const handleDelete = (cardId: string, cardName: string) => {
+    const purchases = transactions.filter(
+      (t) => t.creditCardId === cardId
+    ).length;
+    setConfirmingCardDelete({ id: cardId, name: cardName, purchases });
   };
 
-  const handleDeleteTx = async (txId: string) => {
+  const handleConfirmCardDelete = async () => {
+    if (!confirmingCardDelete) return;
+    setDeleting(true);
+    try {
+      await deleteCreditCard(confirmingCardDelete.id);
+      setConfirmingCardDelete(null);
+    } catch {
+      // O erro (ex.: compras vinculadas) já vira toast no contexto.
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleDeleteTx = (txId: string) => {
     const tx = transactions.find((t) => t.id === txId);
-    const isInstallment = tx?.kind === TransactionKind.INSTALLMENT;
-    const msg = isInstallment
-      ? `Apagar este parcelamento? Todas as ${tx?.recurrence?.installmentsCount ?? ""}x parcelas serão removidas.`
-      : `Apagar esta transação? Esta ação não pode ser desfeita.`;
-    if (!confirm(msg)) return;
-    await removeTransaction(txId, TransactionRemovalScope.ALL);
+    if (tx) setConfirmingTxDelete(tx);
+  };
+
+  const handleConfirmTxDelete = async () => {
+    if (!confirmingTxDelete) return;
+    setDeleting(true);
+    try {
+      await removeTransaction(
+        confirmingTxDelete.id,
+        TransactionRemovalScope.ALL
+      );
+      setConfirmingTxDelete(null);
+    } catch {
+      // O erro já vira toast no contexto; mantém o diálogo aberto.
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const canAdd = (creditCards?.length ?? 0) < 2;
@@ -1464,6 +1494,55 @@ export default function CreditCardsPage() {
         <EditCardModal
           card={editingCard}
           onClose={() => setEditingCard(null)}
+        />
+      )}
+
+      {confirmingCardDelete && (
+        <ConfirmDialog
+          title={`Apagar o cartão "${confirmingCardDelete.name}"?`}
+          description={
+            confirmingCardDelete.purchases > 0 ? (
+              <>
+                Este cartão possui {confirmingCardDelete.purchases}{" "}
+                {confirmingCardDelete.purchases === 1
+                  ? "compra vinculada"
+                  : "compras vinculadas"}
+                . Remova as compras antes de excluir o cartão, para não
+                perder o histórico.
+              </>
+            ) : (
+              <>O cartão será apagado. Esta ação não pode ser desfeita.</>
+            )
+          }
+          confirmLabel="Apagar cartão"
+          confirmDisabled={confirmingCardDelete.purchases > 0}
+          loading={deleting}
+          onConfirm={handleConfirmCardDelete}
+          onCancel={() => setConfirmingCardDelete(null)}
+        />
+      )}
+
+      {confirmingTxDelete && (
+        <ConfirmDialog
+          title={`Apagar "${confirmingTxDelete.description}"?`}
+          description={
+            confirmingTxDelete.kind === TransactionKind.INSTALLMENT ? (
+              <>
+                Todas as {confirmingTxDelete.recurrence.installmentsCount}x
+                parcelas ({fmt(confirmingTxDelete.amount)} no total) serão
+                apagadas. Você poderá desfazer logo em seguida.
+              </>
+            ) : (
+              <>
+                A compra de {fmt(confirmingTxDelete.amount)} será apagada da
+                fatura. Você poderá desfazer logo em seguida.
+              </>
+            )
+          }
+          confirmLabel="Apagar"
+          loading={deleting}
+          onConfirm={handleConfirmTxDelete}
+          onCancel={() => setConfirmingTxDelete(null)}
         />
       )}
     </div>

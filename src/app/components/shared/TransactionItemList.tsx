@@ -10,6 +10,8 @@ import Link from "next/link";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { TransactionDetails } from "./TransactionDetails";
 import { Modal } from "./Modal";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -41,6 +43,8 @@ export const TransactionItemList = ({
   const [isPaying, setIsPaying] = useState(false);
   const [showAccountPicker, setShowAccountPicker] = useState(false);
   const [pickerAccountId, setPickerAccountId] = useState<string>("");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Swipe state
   const touchStartX = useRef<number | null>(null);
@@ -167,27 +171,31 @@ export const TransactionItemList = ({
         setIsPaying(false);
       }
     } else if (swipeAction === "delete") {
-      if (confirm(`Remover "${transaction.description}"?`)) {
-        await removeTransaction(
-          transaction.id,
-          isFixed || isInstallment
-            ? (
-                await import(
-                  "@/domain/enums/transaction/TransactionRemovalScope"
-                )
-              ).TransactionRemovalScope.CURRENT_MONTH
-            : (
-                await import(
-                  "@/domain/enums/transaction/TransactionRemovalScope"
-                )
-              ).TransactionRemovalScope.ALL
-        );
-      }
+      setConfirmingDelete(true);
     }
     setSwipeOffset(0);
     setSwipeAction(null);
     touchStartX.current = null;
     touchStartY.current = null;
+  };
+
+  const handleConfirmDelete = async () => {
+    setDeleting(true);
+    try {
+      await removeTransaction(
+        transaction.id,
+        isFixed || isInstallment
+          ? TransactionRemovalScope.CURRENT_MONTH
+          : TransactionRemovalScope.ALL,
+        txYear,
+        txMonth
+      );
+      setConfirmingDelete(false);
+    } catch {
+      // O erro já vira toast no contexto; mantém o diálogo aberto.
+    } finally {
+      setDeleting(false);
+    }
   };
 
   // ── Estilos dinâmicos ─────────────────────────────────────
@@ -699,6 +707,34 @@ export const TransactionItemList = ({
             Confirmar
           </button>
         </Modal>
+      )}
+
+      {confirmingDelete && (
+        <ConfirmDialog
+          title={`Apagar "${transaction.description}"?`}
+          description={
+            isFixed || isInstallment ? (
+              <>
+                Só a ocorrência de{" "}
+                {format(txDueDate, "MMMM/yyyy", { locale: ptBR })} (
+                {formatCurrency(displayAmount)}) será apagada; as demais
+                continuam. Você poderá desfazer logo em seguida.
+              </>
+            ) : (
+              <>
+                A transação de {formatCurrency(displayAmount)} será apagada
+                {payment?.isPaid
+                  ? " e o valor voltará ao saldo da conta"
+                  : ""}
+                . Você poderá desfazer logo em seguida.
+              </>
+            )
+          }
+          confirmLabel="Apagar"
+          loading={deleting}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setConfirmingDelete(false)}
+        />
       )}
     </>
   );
