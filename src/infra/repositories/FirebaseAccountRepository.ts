@@ -12,6 +12,7 @@ import {
   query,
   where,
   Timestamp,
+  type DocumentData,
 } from "firebase/firestore";
 
 export class AccountRepositoryFirestore implements IRepository<Account> {
@@ -34,36 +35,14 @@ export class AccountRepositoryFirestore implements IRepository<Account> {
 
   async findAll(): Promise<Account[]> {
     const snapshot = await getDocs(collection(db, this.collection));
-    return snapshot.docs.map((doc) => {
-      const data = doc.data();
-      return Account.fromData({
-        id: data.id,
-        name: data.name,
-        balance: data.balance || 0,
-        transactionsIds: data.transactionsIds || [],
-        updatedAt:
-          data.updatedAt instanceof Timestamp
-            ? data.updatedAt.toDate()
-            : new Date(data.updatedAt),
-      });
-    });
+    return snapshot.docs.map((doc) => this.mapToAccount(doc.data()));
   }
 
   async findById(id: string): Promise<Account | null> {
     const docRef = doc(db, this.collection, id);
     const docSnap = await getDoc(docRef);
     if (!docSnap.exists()) return null;
-    const data = docSnap.data();
-    return Account.fromData({
-      id: data.id,
-      name: data.name,
-      balance: data.balance || 0,
-      transactionsIds: data.transactionsIds || [],
-      updatedAt:
-        data.updatedAt instanceof Timestamp
-          ? data.updatedAt.toDate()
-          : new Date(data.updatedAt),
-    });
+    return this.mapToAccount(docSnap.data());
   }
 
   async update(id: string, account: Partial<Account>): Promise<Account> {
@@ -108,6 +87,23 @@ export class AccountRepositoryFirestore implements IRepository<Account> {
             ? data.updatedAt.toDate()
             : new Date(data.updatedAt),
       });
+    });
+  }
+
+  private mapToAccount(data: DocumentData): Account {
+    // `userId` precisa sobreviver à leitura: sem ele, a escrita
+    // seguinte da conta vai sem dono e as regras owner-only negam
+    // o lote inteiro ("Missing or insufficient permissions").
+    return Account.fromData({
+      id: data.id,
+      userId: data.userId,
+      name: data.name,
+      balance: data.balance || 0,
+      transactionsIds: data.transactionsIds || [],
+      updatedAt:
+        data.updatedAt instanceof Timestamp
+          ? data.updatedAt.toDate()
+          : new Date(data.updatedAt),
     });
   }
 }
