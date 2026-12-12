@@ -69,7 +69,12 @@ export async function loadOwnedAccount(
   }
   if (userRepository) {
     const user = await userRepository.findById(userId);
-    if (user?.accountsIds.includes(accountId)) return account;
+    if (user?.accountsIds.includes(accountId)) {
+      // Devolve a conta já com o dono preenchido: a escrita seguinte
+      // precisa carregar `userId`, senão as regras owner-only negam
+      // o lote inteiro.
+      return Account.fromData({ ...accountData, userId });
+    }
   }
   throw new OwnershipError("Conta pertence a outro usuário.");
 }
