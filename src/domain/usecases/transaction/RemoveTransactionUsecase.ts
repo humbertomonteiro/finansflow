@@ -191,12 +191,12 @@ export class RemoveTransactionUsecase {
     year: number,
     month: number
   ): Promise<RemoveCurrentMonth> {
-    const { kind, amount, paymentHistory, id, recurrence } = transaction;
+    const { kind, paymentHistory, id, recurrence } = transaction;
     let updateAccount: Account = account;
 
     try {
       if (kind === TransactionKind.INSTALLMENT) {
-        let paymentIndex = paymentHistory.findIndex(
+        const paymentIndex = paymentHistory.findIndex(
           (payment) =>
             payment.dueDate.getUTCFullYear() === year &&
             payment.dueDate.getUTCMonth() + 1 === month
@@ -209,7 +209,13 @@ export class RemoveTransactionUsecase {
         const paymentEntry = paymentHistory[paymentIndex];
 
         if (paymentEntry.isPaid) {
-          updateAccount = this.adjustBalance(transaction, account, amount);
+          // Reverte somente o valor desta parcela, nunca o total do
+          // parcelamento (B1).
+          updateAccount = this.adjustBalance(
+            transaction,
+            account,
+            paymentEntry.amount
+          );
         }
 
         const excludedInstallments = recurrence.excludedInstallments || [];
@@ -293,10 +299,12 @@ export class RemoveTransactionUsecase {
 
     if (newEndDate < dueDate) {
       await this.transactionRepository.delete(id);
-      const updatedTransactionsIds = account.transactionsIds.filter(
+      const updatedTransactionsIds = updateAccount.transactionsIds.filter(
         (tId) => tId !== id
       );
-      updateAccount = account.update({
+      // Parte de updateAccount para não descartar a reversão de saldo já
+      // calculada acima (B2).
+      updateAccount = updateAccount.update({
         transactionsIds: updatedTransactionsIds,
       });
       return updateAccount;

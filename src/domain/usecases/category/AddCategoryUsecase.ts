@@ -1,6 +1,5 @@
 import { IRepository } from "../../interfaces/repository/repository";
 import { User } from "../../entities/user/User";
-import { IUser } from "../../interfaces/user/IUser";
 
 export class AddCategoryUsecase {
   constructor(private readonly userRepository: IRepository<User>) {}
@@ -15,9 +14,7 @@ export class AddCategoryUsecase {
         throw new Error("User not found");
       }
 
-      const user = User.fromData(
-        userData as unknown as IUser & { password: string }
-      );
+      const user = User.fromData(userData);
 
       const userCategories = user.categoriesIds;
 

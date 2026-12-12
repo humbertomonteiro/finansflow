@@ -170,8 +170,8 @@ export default function Transactions() {
       addTransaction(tx);
       await refreshAccounts();
       setPayingCard(null);
-    } catch (e: any) {
-      setPayError(e?.message ?? "Erro ao registrar pagamento.");
+    } catch (e) {
+      setPayError((e instanceof Error ? e.message : undefined) ?? "Erro ao registrar pagamento.");
     } finally {
       setPayLoading(false);
     }

@@ -6,8 +6,6 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/app/hooks/useUser";
 import { IAccount } from "@/domain/interfaces/account/IAccount";
-import { AnnualMetrics } from "@/domain/usecases/transaction/AnnualMetricsUsecase";
-import { CategoryExpensesSummary } from "@/domain/usecases/transaction/CalculateCategoryExpensesUsecase";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import {
@@ -205,8 +203,8 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
     try {
       await updateAccount(acc.id, { name: editName.trim(), balance });
       setEditingId(null);
-    } catch (e: any) {
-      setError(e?.message ?? "Erro ao salvar");
+    } catch (e) {
+      setError((e instanceof Error ? e.message : undefined) ?? "Erro ao salvar");
     } finally {
       setSaving(false);
     }
@@ -386,18 +384,13 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
 // 2. RECEITAS — barra de progresso pago/pendente
 // ══════════════════════════════════════════════════════════════
 function RevenuesModal({ onClose }: { onClose: () => void }) {
-  const { metrics, transactions } = useUser();
+  const { metrics } = useUser();
   const router = useRouter();
 
   const paid = metrics?.revenuesPaid ?? 0;
   const total = metrics?.revenues ?? 0;
   const pending = total - paid;
   const pct = total > 0 ? (paid / total) * 100 : 0;
-
-  // Top receitas do mês (não pagas primeiro)
-  const revenueList = (transactions ?? [])
-    .filter((t) => t.type === "deposit")
-    .slice(0, 5);
 
   return (
     <div className="px-5 py-4 flex flex-col gap-4">

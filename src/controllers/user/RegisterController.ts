@@ -1,23 +1,32 @@
 import { CreateUserUseCase } from "@/domain/usecases/user/CreateUserUseCase";
 import { CreateAccountUsecase } from "@/domain/usecases/account/CreateAccountUsecase";
-import { CreateCategoryUsecase } from "@/domain/usecases/category/CreateCategoryUsecase";
 import { UserRepositoryFirestore } from "@/infra/repositories/FirebaseUserRepository";
 import { AccountRepositoryFirestore } from "@/infra/repositories/FirebaseAccountRepository";
 import { AddAccountUsecase } from "@/domain/usecases/account/AddAccountUsecase";
 import { auth } from "@/infra/services/firebaseConfig";
-import { createUserWithEmailAndPassword } from "firebase/auth";
+import { createUserWithEmailAndPassword, deleteUser } from "firebase/auth";
+import { mapAuthError } from "./authErrors";
 
-import bcrypt from "bcryptjs";
-
+/**
+ * Cadastro: primeiro o Firebase Auth (que garante a unicidade do e-mail
+ * com `auth/email-already-in-use`), depois o perfil e a conta inicial no
+ * Firestore. Nenhum hash de senha é gerado ou gravado fora do Firebase
+ * Auth (auditoria S1/S2). Se a criação do perfil falhar, a credencial
+ * recém-criada é removida para não deixar conta órfã.
+ */
 export const registerController = async (
   name: string,
   email: string,
   password: string
 ) => {
+  let credential;
   try {
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(password, saltRounds);
+    credential = await createUserWithEmailAndPassword(auth, email, password);
+  } catch (error) {
+    throw new Error(mapAuthError(error));
+  }
 
+  try {
     const userRepository = new UserRepositoryFirestore();
     const createUserUseCase = new CreateUserUseCase(userRepository);
 
@@ -28,7 +37,6 @@ export const registerController = async (
     const user = await createUserUseCase.execute({
       name,
       email,
-      password: hashedPassword,
       accountsIds: [],
       categoriesIds: [],
     });
@@ -42,11 +50,9 @@ export const registerController = async (
 
     await addAccountUseCase.execute(user.id, account.id);
 
-    await createUserWithEmailAndPassword(auth, email, password);
-
     return user;
-  } catch (error) {
-    console.error(error);
-    throw error;
+  } catch {
+    await deleteUser(credential.user).catch(() => undefined);
+    throw new Error("Erro ao criar sua conta. Tente novamente.");
   }
 };

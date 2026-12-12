@@ -11,6 +11,7 @@ import {
   query,
   where,
   Timestamp,
+  type DocumentData,
 } from "firebase/firestore";
 
 export class TransactionRepositoryFirestore
@@ -133,7 +134,7 @@ export class TransactionRepositoryFirestore
     return snapshot.docs.map((doc) => this.mapToTransaction(doc.data()));
   }
 
-  private mapToTransaction(data: any): Transaction {
+  private mapToTransaction(data: DocumentData): Transaction {
     // Converte a dueDate principal
     const dueDate =
       data.dueDate instanceof Timestamp
@@ -141,7 +142,7 @@ export class TransactionRepositoryFirestore
         : new Date(data.dueDate);
 
     // Converte o paymentHistory
-    const paymentHistory = (data.paymentHistory || []).map((payment: any) => ({
+    const paymentHistory = (data.paymentHistory || []).map((payment: DocumentData) => ({
       ...payment,
       dueDate:
         payment.dueDate instanceof Timestamp
@@ -175,7 +176,7 @@ export class TransactionRepositoryFirestore
     } as Transaction;
   }
 
-  // private mapToTransaction(data: any): Transaction {
+  // private mapToTransaction(data: DocumentData): Transaction {
 
   //   return {
   //     ...data,
@@ -184,7 +185,7 @@ export class TransactionRepositoryFirestore
   //       data.dueDate instanceof Timestamp
   //         ? data.dueDate.toDate()
   //         : new Date(data.dueDate),
-  //     paymentHistory: (data.paymentHistory || []).map((payment: any) => ({
+  //     paymentHistory: (data.paymentHistory || []).map((payment: DocumentData) => ({
   //       ...payment,
   //       dueDate:
   //         payment.dueDate instanceof Timestamp

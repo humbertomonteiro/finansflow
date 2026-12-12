@@ -12,6 +12,7 @@ import {
   Title,
   Tooltip,
   Legend,
+  type TooltipItem,
 } from "chart.js";
 
 // Registre os componentes do Chart.js que você vai usar
@@ -76,7 +77,7 @@ export function LineChart({ data }: LineChartProps) {
       },
       tooltip: {
         callbacks: {
-          label: function (context: any) {
+          label: function (context: TooltipItem<"line">) {
             let label = context.dataset.label || "";
             if (label) {
               label += ": ";
@@ -100,7 +101,7 @@ export function LineChart({ data }: LineChartProps) {
       y: {
         ticks: {
           color: tickColor,
-          callback: (value: any) => `R$ ${value.toLocaleString("pt-BR")}`,
+          callback: (value: string | number) => `R$ ${Number(value).toLocaleString("pt-BR")}`,
         },
         grid: { color: gridColor },
       },

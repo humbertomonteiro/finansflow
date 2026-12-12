@@ -37,7 +37,15 @@ O projeto segue os princípios de **Clean Architecture**: entidades de domínio,
 
 | Funcionalidade | Descrição |
 |---|---|
-| Autenticação | Login e registro via Firebase Auth |
+| Autenticação | Login, registro e recuperação de senha via Firebase Auth |
+| Cartões de crédito | Até 2 cartões, com fatura por ciclo, pagamento e alertas de vencimento |
+| Transferências | Entre contas, com reversão ao remover |
+| Quitação de parcelamento | Quita as parcelas restantes com valor negociado |
+| Investimentos | Acompanhamento com taxa de juros e gráfico de evolução |
+| Busca global | Pesquisa rápida de transações |
+| Notificações | Alertas no app (vencimentos e metas) |
+| Tema claro/escuro | Alternância de tema |
+| Ajuste manual de saldo | Correção do saldo de uma conta em Configurações |
 | Transações simples | Receita ou despesa avulsa |
 | Transações parceladas | Divide automaticamente em N parcelas mensais |
 | Transações fixas | Recorrência mensal sem data final |
@@ -62,7 +70,8 @@ O projeto segue os princípios de **Clean Architecture**: entidades de domínio,
 - **[TypeScript](https://www.typescriptlang.org/)** — Tipagem estática
 - **[Firebase](https://firebase.google.com/)** — Autenticação (Auth) + Banco de dados (Firestore)
 - **[Tailwind CSS 4](https://tailwindcss.com/)** — Estilização utilitária
-- **[Recharts](https://recharts.org/)** — Gráficos
+- **[Chart.js](https://www.chartjs.org/)** (+ react-chartjs-2) — Gráficos
+- **[Vitest](https://vitest.dev/)** — Testes automatizados
 - **[date-fns](https://date-fns.org/)** — Manipulação de datas
 - **[react-icons](https://react-icons.github.io/react-icons/)** — Ícones
 
@@ -75,7 +84,7 @@ O projeto utiliza **Clean Architecture** adaptada para frontend:
 ```
 src/
 ├── domain/           # Núcleo da aplicação (independente de framework)
-│   ├── entities/     # Entidades com regras de negócio (User, Account, Transaction, Category)
+│   ├── entities/     # Entidades com regras de negócio (User, Account, Transaction, Category, Goal, CreditCard, Investment)
 │   ├── usecases/     # Casos de uso (CreateTransaction, MetricsUsecase...)
 │   ├── interfaces/   # Contratos (ITransaction, IAccount...)
 │   └── enums/        # Enumerações (TransactionKind, TransactionTypes...)
@@ -95,7 +104,7 @@ src/
 │
 ├── constants/        # Categorias padrão
 ├── errors/           # Classes de erro por domínio
-└── utils/            # Utilitários (generateUID, dateUtils)
+└── utils/            # Utilitários (generateUID, dateUtils, regras de fatura de cartão)
 ```
 
 ### Fluxo de dados
@@ -115,7 +124,7 @@ UI Component
 
 ### Pré-requisitos
 
-- Node.js >= 18
+- Node.js >= 20
 - npm, yarn ou pnpm
 - Projeto Firebase configurado (Firestore + Authentication)
 
@@ -138,6 +147,18 @@ npm run dev
 
 Acesse [http://localhost:3000](http://localhost:3000).
 
+### Scripts
+
+```bash
+npm run dev        # desenvolvimento
+npm test           # testes automatizados (Vitest)
+npm run typecheck  # verificação de tipos (tsc)
+npm run lint       # ESLint
+npm run build      # build de produção
+```
+
+Os mesmos comandos rodam no CI (`.github/workflows/ci.yml`) a cada push e pull request.
+
 ---
 
 ## Variáveis de Ambiente
@@ -151,6 +172,7 @@ NEXT_PUBLIC_FIREBASE_PROJECT_ID=seu_projeto_id
 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=seu_projeto.appspot.com
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=seu_sender_id
 NEXT_PUBLIC_FIREBASE_APP_ID=seu_app_id
+NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=seu_measurement_id  # opcional
 ```
 
 > ⚠️ Nunca comite o `.env.local` no repositório. Ele já está no `.gitignore`.
@@ -170,7 +192,8 @@ finansflow/
 │   │   │   ├── dashboard/page.tsx
 │   │   │   ├── transactions/page.tsx
 │   │   │   ├── performance/page.tsx
-│   │   │   ├── goals/page.tsx          ← Nova
+│   │   │   ├── goals/page.tsx
+│   │   │   ├── credit-cards/page.tsx
 │   │   │   ├── settings/page.tsx
 │   │   │   └── layout.tsx
 │   │   ├── components/
@@ -187,8 +210,13 @@ finansflow/
 │   ├── errors/
 │   ├── infra/
 │   └── utils/
+├── scripts/                # Manutenção (ex.: limpeza de hashes legados)
+├── .github/workflows/      # CI
 ├── middleware.ts
 ├── next.config.ts
+├── eslint.config.mjs
+├── vitest.config.mts
+├── .env.example
 ├── package.json
 └── tsconfig.json
 ```
@@ -209,28 +237,48 @@ Análise detalhada: porcentagem de despesas sobre receitas, resumo por categoria
 ### `/goals`
 Defina limites mensais de gasto por categoria. Barras de progresso mostram visualmente quanto já foi consumido de cada meta. Alertas automáticos ao atingir 80% ou ultrapassar o limite.
 
+### `/credit-cards`
+Gerencie até 2 cartões de crédito: limite, dias de fechamento e vencimento, fatura do ciclo atual, pagamento de fatura e alertas de vencimento.
+
 ### `/settings`
 - **Contas**: crie (até 3) e remova contas bancárias
-- **Categorias**: crie (até 20) e remova categorias personalizadas
+- **Categorias**: crie (até 25) e remova categorias personalizadas
 - **Perfil**: edite seu nome de exibição
+- **Saldo**: ajuste manual do saldo e diagnóstico de saldo
 - **Sair**: logout seguro
 
 ---
 
 ## Roadmap
 
+- [x] Ajuste manual de saldo de conta
+- [x] Recuperação de senha
+- [x] Testes automatizados e CI
 - [ ] Exportar transações como CSV/PDF
-- [ ] Ajuste manual de saldo de conta
+- [ ] Importar extrato (CSV/OFX)
 - [ ] Tela de "Começar do zero" (reset de dados)
+- [ ] Exclusão de conta e dos dados (LGPD)
+- [ ] Regras do Firestore versionadas e UID como chave de propriedade
 - [ ] Suporte a múltiplas moedas
-- [ ] Notificações de vencimento
+- [ ] Notificações push/e-mail de vencimento
 - [ ] PWA (Progressive Web App) — instalável no celular
+
+---
+
+## Segurança
+
+A senha do usuário é gerenciada apenas pelo **Firebase Auth** — nenhum hash de senha é gravado no Firestore. Versões antigas gravavam um hash bcrypt no documento do usuário; para remover esses campos legados do banco, rode o script de manutenção (dry-run por padrão):
+
+```bash
+npm install --no-save firebase-admin
+GOOGLE_APPLICATION_CREDENTIALS=/caminho/service-account.json node scripts/remove-password-fields.mjs
+```
 
 ---
 
 ## Licença
 
-Distribuído sob a licença MIT. Consulte `LICENSE` para mais informações.
+Ainda não há um arquivo de licença neste repositório.
 
 ---
 

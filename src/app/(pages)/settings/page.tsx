@@ -10,7 +10,6 @@ import {
   MdOutlineReplay,
   MdAdd,
   MdDelete,
-  MdClose,
   MdCheck,
 } from "react-icons/md";
 import { IoExitOutline } from "react-icons/io5";
@@ -29,7 +28,6 @@ import { ICategory } from "@/domain/interfaces/category/ICategory";
 
 import { createAccountController } from "@/controllers/account/CreateAccountController";
 import { removeAccountController } from "@/controllers/account/RemoveAccountController";
-import { updateAccountController } from "@/controllers/account/UpdateAccountController";
 import { CreateCategoryController } from "@/controllers/category/CreateCategoryController";
 import { removeCategoryController } from "@/controllers/category/RemoveCategoryController";
 
@@ -171,8 +169,8 @@ export default function Settings() {
       setNewAccountName("");
       setNewAccountBalance("");
       setAccountSuccess(`Conta "${newAccountName.trim()}" criada com sucesso!`);
-    } catch (error: any) {
-      const msg = error?.message?.includes("3 accounts")
+    } catch (error) {
+      const msg = (error instanceof Error ? error.message : undefined)?.includes("3 accounts")
         ? "Limite de 3 contas atingido."
         : "Erro ao criar conta. Tente novamente.";
       setAccountError(msg);
@@ -191,7 +189,7 @@ export default function Settings() {
     setAccountLoading(true);
     setAccountError(null);
     try {
-      await removeAccountController(account.id);
+      await removeAccountController(account.id, user?.id);
       await refreshAccounts();
       setAccountSuccess(`Conta "${account.name}" removida.`);
     } catch {
@@ -253,10 +251,10 @@ export default function Settings() {
       setNewCardDueDay("");
       setNewCardColor("#7c3aed");
       setCardSuccess(`Cartão "${newCardName.trim()}" criado!`);
-    } catch (error: any) {
-      const msg = error?.message?.includes("2 cartões")
+    } catch (error) {
+      const msg = (error instanceof Error ? error.message : undefined)?.includes("2 cartões")
         ? "Limite de 2 cartões atingido."
-        : error?.message ?? "Erro ao criar cartão.";
+        : (error instanceof Error ? error.message : undefined) ?? "Erro ao criar cartão.";
       setCardError(msg);
     } finally {
       setCardLoading(false);
@@ -317,8 +315,8 @@ export default function Settings() {
       setBalanceAccountId("");
       setNewBalance("");
       setRenameName("");
-    } catch (error: any) {
-      setBalanceError(error?.message ?? "Erro ao atualizar conta.");
+    } catch (error) {
+      setBalanceError((error instanceof Error ? error.message : undefined) ?? "Erro ao atualizar conta.");
     } finally {
       setBalanceLoading(false);
     }
@@ -347,8 +345,8 @@ export default function Settings() {
       await refreshCategories();
       setCategorySuccess(`Categoria "${newCategoryName.trim()}" criada!`);
       setNewCategoryName("");
-    } catch (error: any) {
-      const msg = error?.message?.includes("25 categories")
+    } catch (error) {
+      const msg = (error instanceof Error ? error.message : undefined)?.includes("25 categories")
         ? "Limite de 25 categorias personalizadas atingido."
         : "Erro ao criar categoria.";
       setCategoryError(msg);
@@ -362,7 +360,7 @@ export default function Settings() {
     setCategoryLoading(true);
     setCategoryError(null);
     try {
-      await removeCategoryController(category.id);
+      await removeCategoryController(category.id, user?.id);
       await refreshCategories();
       setCategorySuccess(`Categoria "${category.name}" removida.`);
     } catch {
@@ -381,8 +379,6 @@ export default function Settings() {
   // Categorias criadas pelo usuário (não são as padrão de id numérico simples)
   const userCreatedCategories =
     categories?.filter((c) => isNaN(Number(c.id))) ?? [];
-  const defaultCategories =
-    categories?.filter((c) => !isNaN(Number(c.id))) ?? [];
 
   return (
     <div className="flex flex-col gap-6">

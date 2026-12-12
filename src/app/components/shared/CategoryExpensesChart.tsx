@@ -3,7 +3,7 @@
 import React from "react";
 import { Doughnut } from "react-chartjs-2";
 import { useTheme } from "next-themes";
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
+import { Chart as ChartJS, ArcElement, Tooltip, Legend, type TooltipItem } from "chart.js";
 import { GenerateCategoryChartDataUsecase } from "@/domain/usecases/transaction/GenerateCategoryChartDataUsecase";
 import { CategoryExpensesSummary } from "@/domain/usecases/transaction/CalculateCategoryExpensesUsecase";
 
@@ -54,7 +54,7 @@ export function CategoryExpensesChart({
         bodyColor: bodyColor,
         padding: 12,
         callbacks: {
-          label: function (context: any) {
+          label: function (context: TooltipItem<"doughnut">) {
             let label = context.label || "";
             if (label) label += ": ";
             if (context.parsed !== null) {

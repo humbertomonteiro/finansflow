@@ -14,7 +14,6 @@ import { auth } from "@/infra/services/firebaseConfig";
 import { onAuthStateChanged } from "firebase/auth";
 
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
-import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { getBillingPeriods } from "@/utils/getBillingPeriod";
 
 import { CardInvoiceResolver } from "@/utils/cardInvoices";
@@ -70,7 +69,7 @@ import {
   AnnualMetrics,
 } from "@/domain/usecases/transaction/AnnualMetricsUsecase";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 const filteredTransactionsListUsecase = new FilteredTransactionsListUsecase();
 
@@ -254,6 +253,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (transactions) fetchMetrics();
@@ -304,10 +304,14 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    if (isAuthReady && !user) {
+    // Rotas públicas não exigem sessão: sem esta isenção, a guarda
+    // redirecionava /register e / para /login e o cadastro ficava
+    // inalcançável para quem não está logado.
+    const publicPaths = ["/", "/login", "/register"];
+    if (isAuthReady && !user && !publicPaths.includes(pathname)) {
       router.push("/login");
     }
-  }, [isAuthReady, user]);
+  }, [isAuthReady, user, pathname, router]);
 
   useEffect(() => {
     if (user) {

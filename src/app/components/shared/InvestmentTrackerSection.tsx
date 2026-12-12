@@ -74,7 +74,7 @@ export function InvestmentTrackerSection() {
           Nenhum investimento rastreado ainda
         </p>
         <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-          Crie uma despesa em uma categoria com "Investimentos" no nome para começar a acompanhar.
+          Crie uma despesa em uma categoria com &quot;Investimentos&quot; no nome para começar a acompanhar.
         </p>
         <Link
           href="/transactions"

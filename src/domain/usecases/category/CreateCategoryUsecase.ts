@@ -2,7 +2,6 @@ import { ICategory } from "../../interfaces/category/ICategory";
 import { IRepository } from "../../interfaces/repository/repository";
 import { Category } from "../../entities/category/Category";
 import { User } from "../../entities/user/User";
-import { IUser } from "../../interfaces/user/IUser";
 
 export class CreateCategoryUsecase {
   constructor(
@@ -20,9 +19,7 @@ export class CreateCategoryUsecase {
     const userData = await this.userRepository.findById(userId);
     if (!userData) throw new Error("User not found");
 
-    const user = User.fromData(
-      userData as unknown as IUser & { password: string },
-    );
+    const user = User.fromData(userData);
 
     // 2. Verifica limite
     if (user.categoriesIds.length >= MAX_CATEGORIES) {

@@ -11,6 +11,7 @@ import {
   query,
   where,
   Timestamp,
+  type DocumentData,
 } from "firebase/firestore";
 
 export class InvestmentRepositoryFirestore implements IRepository<Investment> {
@@ -67,7 +68,7 @@ export class InvestmentRepositoryFirestore implements IRepository<Investment> {
     return snapshot.docs.map((d) => this.mapToInvestment(d.data()));
   }
 
-  private mapToInvestment(data: any): Investment {
+  private mapToInvestment(data: DocumentData): Investment {
     return Investment.fromData({
       id: data.id,
       userId: data.userId,

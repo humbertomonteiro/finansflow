@@ -46,8 +46,8 @@ export function TagInvestmentModal({
         await addInvestment(transactionId, assetName.trim(), rate);
       }
       onClose();
-    } catch (e: any) {
-      setError(e?.message ?? "Erro ao salvar classificação.");
+    } catch (e) {
+      setError((e instanceof Error ? e.message : undefined) ?? "Erro ao salvar classificação.");
     } finally {
       setLoading(false);
     }
@@ -59,8 +59,8 @@ export function TagInvestmentModal({
     try {
       await deleteInvestment(existing.id);
       onClose();
-    } catch (e: any) {
-      setError(e?.message ?? "Erro ao remover classificação.");
+    } catch (e) {
+      setError((e instanceof Error ? e.message : undefined) ?? "Erro ao remover classificação.");
     } finally {
       setLoading(false);
     }

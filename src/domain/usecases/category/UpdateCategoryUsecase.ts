@@ -11,21 +11,20 @@ export class UpdateCategoryUsecase {
   async execute(
     categoryId: string,
     userId: string,
-    category: Category
+    categoryData: Category
   ): Promise<Category> {
-    try {
-      const category = await this.categoryRepository.findById(categoryId);
-      if (!category) throw new Error("Category not found");
+    const existingCategory =
+      await this.categoryRepository.findById(categoryId);
+    if (!existingCategory) throw new Error("Category not found");
 
-      const user = await this.userRepository.findById(userId);
-      if (!user) throw new Error("User not found");
+    const user = await this.userRepository.findById(userId);
+    if (!user) throw new Error("User not found");
 
-      const updatedCategory = category.update(category);
-      await this.categoryRepository.update(categoryId, updatedCategory);
+    // Antes, o parâmetro era sombreado pela categoria buscada e o update
+    // aplicava os dados antigos sobre si mesmos (nenhuma alteração).
+    const updatedCategory = existingCategory.update(categoryData);
+    await this.categoryRepository.update(categoryId, updatedCategory);
 
-      return updatedCategory;
-    } catch (error) {
-      throw new Error("Category not found" + error);
-    }
+    return updatedCategory;
   }
 }

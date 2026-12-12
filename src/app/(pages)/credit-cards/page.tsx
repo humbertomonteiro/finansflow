@@ -95,8 +95,8 @@ function PayInvoiceModal({
       addTransaction(paidTx ?? tx);
       await refreshAccounts();
       onClose();
-    } catch (e: any) {
-      setError(e?.message ?? "Erro ao registrar pagamento.");
+    } catch (e) {
+      setError((e instanceof Error ? e.message : undefined) ?? "Erro ao registrar pagamento.");
     } finally {
       setLoading(false);
     }
@@ -222,8 +222,8 @@ function EditCardModal({
         color,
       });
       onClose();
-    } catch (e: any) {
-      setError(e?.message ?? "Erro ao editar cartão.");
+    } catch (e) {
+      setError((e instanceof Error ? e.message : undefined) ?? "Erro ao editar cartão.");
     } finally {
       setLoading(false);
     }
@@ -1588,8 +1588,8 @@ function EditTransactionModal({
         amount: payloadAmount,
       });
       onClose();
-    } catch (e: any) {
-      setError(e?.message ?? "Erro ao editar transação.");
+    } catch (e) {
+      setError((e instanceof Error ? e.message : undefined) ?? "Erro ao editar transação.");
     } finally {
       setLoading(false);
     }
@@ -1735,11 +1735,11 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
       setClosingDay("");
       setDueDay("");
       setColor(CARD_COLORS[0].hex);
-    } catch (e: any) {
+    } catch (e) {
       setError(
-        e?.message?.includes("2 cartões")
+        (e instanceof Error ? e.message : undefined)?.includes("2 cartões")
           ? "Limite de 2 cartões atingido."
-          : e?.message ?? "Erro ao criar cartão."
+          : (e instanceof Error ? e.message : undefined) ?? "Erro ao criar cartão."
       );
     } finally {
       setLoading(false);
