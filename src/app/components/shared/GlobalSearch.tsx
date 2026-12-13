@@ -101,7 +101,7 @@ function ResultItem({
     >
       {/* Ícone tipo */}
       <div
-        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+        className="w-8 h-8 rounded-md flex items-center justify-center shrink-0"
         style={{
           background: isDeposit
             ? "var(--green-dim)"
@@ -266,7 +266,7 @@ export function GlobalSearch() {
   const SearchButton = (
     <button
       onClick={() => setOpen(true)}
-      className="flex items-center gap-2 px-3 h-9 rounded-xl text-sm transition-all cursor-pointer w-full"
+      className="flex items-center gap-2 px-3 h-9 rounded-md text-sm transition-all cursor-pointer w-full"
       style={{
         background: "var(--bg-overlay)",
         border: "1px solid var(--border-subtle)",
@@ -283,7 +283,7 @@ export function GlobalSearch() {
       <FiSearch className="h-3.5 w-3.5 shrink-0" />
       <span className="flex-1 text-left text-[13px]">Buscar...</span>
       <span
-        className="hidden lg:flex items-center gap-0.5 text-[13px] px-1.5 py-0.5 rounded"
+        className="hidden lg:flex items-center gap-0.5 text-[13px] px-1.5 py-0.5 rounded-[5px]"
         style={{
           background: "var(--bg-elevated)",
           color: "var(--text-disabled)",
@@ -298,7 +298,7 @@ export function GlobalSearch() {
   const SearchIconButton = (
     <button
       onClick={() => setOpen(true)}
-      className="w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer"
+      className="w-9 h-9 rounded-md flex items-center justify-center transition-all cursor-pointer"
       style={{
         background: "transparent",
         border: "1px solid transparent",
@@ -342,7 +342,7 @@ export function GlobalSearch() {
               style={{
                 background: "var(--bg-elevated)",
                 border: "1px solid var(--border-strong)",
-                borderRadius: "var(--radius-sm)",
+                borderRadius: "var(--radius-modal)",
                 boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
                 maxHeight: "70vh",
               }}
@@ -375,7 +375,7 @@ export function GlobalSearch() {
                     type="button"
                     aria-label="Limpar busca"
                     onClick={() => setQuery("")}
-                    className="w-10 h-10 rounded flex items-center justify-center cursor-pointer transition-all"
+                    className="w-10 h-10 rounded-md flex items-center justify-center cursor-pointer transition-all"
                     style={{ color: "var(--text-muted)" }}
                     onMouseEnter={(e) =>
                       (e.currentTarget.style.background = "var(--bg-hover)")
@@ -388,7 +388,7 @@ export function GlobalSearch() {
                   </button>
                 ) : (
                   <kbd
-                    className="text-[13px] px-1.5 py-0.5 rounded"
+                    className="text-[13px] px-1.5 py-0.5 rounded-[5px]"
                     style={{
                       background: "var(--bg-overlay)",
                       color: "var(--text-disabled)",
@@ -406,7 +406,7 @@ export function GlobalSearch() {
                   // Estado vazio — dicas
                   <div className="flex flex-col items-center justify-center gap-3 py-12">
                     <div
-                      className="w-12 h-12 rounded-2xl flex items-center justify-center"
+                      className="w-12 h-12 rounded-md flex items-center justify-center"
                       style={{ background: "var(--bg-overlay)" }}
                     >
                       <FiSearch
@@ -515,7 +515,7 @@ export function GlobalSearch() {
                   style={{ color: "var(--text-disabled)" }}
                 >
                   <kbd
-                    className="px-1 py-0.5 rounded mr-1"
+                    className="px-1 py-0.5 rounded-[5px] mr-1"
                     style={{
                       background: "var(--bg-overlay)",
                       border: "1px solid var(--border-subtle)",
@@ -530,7 +530,7 @@ export function GlobalSearch() {
                   style={{ color: "var(--text-disabled)" }}
                 >
                   <kbd
-                    className="px-1 py-0.5 rounded mr-1"
+                    className="px-1 py-0.5 rounded-[5px] mr-1"
                     style={{
                       background: "var(--bg-overlay)",
                       border: "1px solid var(--border-subtle)",

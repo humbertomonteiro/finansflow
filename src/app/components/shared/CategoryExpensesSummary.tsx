@@ -20,7 +20,7 @@ export const CategoryExpensesSummary = ({
 
   return (
     <div
-      className="rounded-sm overflow-hidden"
+      className="rounded-xl overflow-hidden"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-default)",

@@ -384,8 +384,17 @@ export const TransactionList = ({
             // ↓ data-date-group adicionado aqui — é o que a página
             //   usa para localizar o grupo e fazer scrollIntoView
             <div key={key} data-date-group={key}>
-              {/* Cabeçalho do grupo */}
-              <div className="flex items-center justify-between mb-2 px-1">
+              {/* Cabeçalho do grupo — faixa com fundo um degrau
+                  acima da página e raio de card: a divisão entre
+                  dias fica visível de relance ao rolar, sem virar
+                  um card (sem sombra, borda sutil). */}
+              <div
+                className="flex items-center justify-between mb-3 px-4 py-2.5 rounded-xl"
+                style={{
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-subtle)",
+                }}
+              >
                 <div className="flex items-center gap-2">
                   {isSelecting && (
                     <button
@@ -457,7 +466,7 @@ export const TransactionList = ({
         mounted &&
         createPortal(
           <div
-            className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md rounded-2xl shadow-2xl animate-[fadeIn_0.2s_ease-out]"
+            className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md rounded-xl shadow-2xl animate-[fadeIn_0.2s_ease-out]"
             style={{
               background: "var(--bg-elevated)",
               border: "1px solid var(--border-accent)",
@@ -550,7 +559,7 @@ export const TransactionList = ({
               <button
                 onClick={handleResolveAll}
                 disabled={isResolvingAll || selectionMetrics.pendentes === 0}
-                className={`w-full h-10 rounded-xl flex items-center justify-center gap-2
+                className={`w-full h-10 rounded-md flex items-center justify-center gap-2
                 font-semibold text-sm transition-all cursor-pointer
                 disabled:opacity-40 disabled:cursor-not-allowed
                 ${selectionMetrics.pendentes > 0 ? "btn-paid" : "btn-neutral"}`}

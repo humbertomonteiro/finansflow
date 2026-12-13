@@ -96,7 +96,7 @@ export default function Register() {
       <div className="w-full max-w-sm animate-fade-in-scale">
         <div className="flex flex-col items-center mb-8">
           <div
-            className="w-12 h-12 rounded-2xl flex items-center justify-center mb-4"
+            className="w-12 h-12 rounded-md flex items-center justify-center mb-4"
             style={{
               background: "var(--accent)",
               boxShadow: "0 0 32px var(--accent-glow)",
@@ -173,7 +173,7 @@ export default function Register() {
               <div
                 id="register-error"
                 role="alert"
-                className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm animate-fade-in"
+                className="flex items-center gap-2 px-3 py-2.5 rounded-sm text-sm animate-fade-in"
                 style={{ background: "var(--red-dim)", color: "var(--red)" }}
               >
                 <FiAlertCircle className="h-4 w-4 shrink-0" />

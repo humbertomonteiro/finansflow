@@ -78,7 +78,7 @@ export function InvestmentTrackerSection() {
 
   return (
     <div
-      className="rounded-sm p-5 flex flex-col gap-5"
+      className="rounded-xl p-5 flex flex-col gap-5"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-default)",
@@ -161,7 +161,7 @@ export function InvestmentTrackerSection() {
                     existing: null,
                   })
                 }
-                className="shrink-0 flex items-center gap-1 text-sm px-3 min-h-[44px] rounded-xl font-medium transition-all"
+                className="shrink-0 flex items-center gap-1 text-sm px-3 min-h-[44px] rounded-md font-medium transition-all"
                 style={{
                   background: "var(--accent-dim)",
                   color: "var(--accent-light)",

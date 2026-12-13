@@ -1167,7 +1167,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
             onClick={() => void retryDataLoad()}
             style={{
               border: "1px solid #fff",
-              borderRadius: "6px",
+              borderRadius: "var(--radius-control)",
               padding: "4px 12px",
               background: "transparent",
               color: "#fff",

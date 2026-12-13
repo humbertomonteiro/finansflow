@@ -48,7 +48,7 @@ export const NavigateMonth = () => {
       <button
         onClick={handlePrev}
         aria-label="Mês anterior"
-        className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+        className="w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
         style={{ color: "var(--text-secondary)" }}
         onMouseEnter={(e) =>
           (e.currentTarget.style.background = "var(--bg-hover)")
@@ -91,7 +91,7 @@ export const NavigateMonth = () => {
       <button
         onClick={handleNext}
         aria-label="Próximo mês"
-        className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+        className="w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
         style={{ color: "var(--text-secondary)" }}
         onMouseEnter={(e) =>
           (e.currentTarget.style.background = "var(--bg-hover)")

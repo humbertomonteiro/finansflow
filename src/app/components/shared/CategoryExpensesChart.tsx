@@ -112,7 +112,7 @@ export function CategoryExpensesChart({
     <div
       role="img"
       aria-label={chartLabel}
-      className="rounded-sm p-4 flex justify-center items-center"
+      className="rounded-xl p-4 flex justify-center items-center"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-default)",

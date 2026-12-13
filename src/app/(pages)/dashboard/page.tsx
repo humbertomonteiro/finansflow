@@ -191,7 +191,7 @@ export default function Dashboard() {
           >
             {/* Hover overlay */}
             <div
-              className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none rounded-sm"
+              className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none rounded-xl"
               style={{ background: "rgba(255,255,255,0.03)" }}
             />
 
@@ -199,7 +199,7 @@ export default function Dashboard() {
             <div className="flex items-center justify-between">
               <p className="type-label">Metas</p>
               <div
-                className="w-9 h-9 rounded-lg flex items-center justify-center bg-orange-600 shrink-0"
+                className="w-9 h-9 rounded-md flex items-center justify-center bg-orange-600 shrink-0"
                 style={{ opacity: 0.9 }}
                 aria-hidden
               >
@@ -256,7 +256,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {overdueTransactions && overdueTransactions.length > 0 && (
             <div
-              className="rounded-sm overflow-hidden"
+              className="rounded-xl overflow-hidden"
               style={{
                 background: "var(--bg-surface)",
                 border: "1px solid var(--red-border)",
@@ -292,7 +292,7 @@ export default function Dashboard() {
 
           {nearbyTransactions && nearbyTransactions.length > 0 && (
             <div
-              className="rounded-sm overflow-hidden"
+              className="rounded-xl overflow-hidden"
               style={{
                 background: "var(--bg-surface)",
                 border: "1px solid var(--border-default)",

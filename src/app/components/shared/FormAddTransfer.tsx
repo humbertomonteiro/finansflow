@@ -139,7 +139,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
       <div className="flex items-center justify-between px-2 mb-4">
         <div className="flex items-center gap-2">
           <div
-            className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+            className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
             style={{ background: "var(--accent-dim)", border: "1px solid var(--border-accent)" }}
           >
             <FiArrowRight className="h-3.5 w-3.5" style={{ color: "var(--accent-light)" }} />
@@ -151,7 +151,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
         <button
           type="button"
           aria-label="Fechar"
-          className="h-11 w-11 flex items-center justify-center rounded-lg cursor-pointer transition-all btn-neutral"
+          className="h-11 w-11 flex items-center justify-center rounded-md cursor-pointer transition-all btn-neutral"
           onClick={onClose}
           disabled={isLoading}
         >
@@ -163,7 +163,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
       {successMessage && (
         <div
           role="status"
-          className="mx-2 flex items-center gap-2 p-3 rounded-lg text-sm"
+          className="mx-2 flex items-center gap-2 p-3 rounded-sm text-sm"
           style={{ background: "var(--green-dim)", border: "1px solid var(--green-border)", color: "var(--green)" }}
         >
           <FiCheck className="h-4 w-4 shrink-0" aria-hidden /> {successMessage}
@@ -172,7 +172,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
       {errorMessage && (
         <div
           role="alert"
-          className="mx-2 flex items-center gap-2 p-3 rounded-lg text-sm"
+          className="mx-2 flex items-center gap-2 p-3 rounded-sm text-sm"
           style={{ background: "var(--red-dim)", border: "1px solid var(--red-border)", color: "var(--red)" }}
         >
           <FiAlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {errorMessage}
@@ -318,7 +318,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
           role="switch"
           aria-checked={markAsPaid}
           disabled={isLoading}
-          className="flex w-full text-left items-center justify-between px-3 py-3 rounded-xl cursor-pointer transition-all"
+          className="flex w-full text-left items-center justify-between px-3 py-3 rounded-md cursor-pointer transition-all"
           style={{
             background: markAsPaid
               ? "rgba(139,92,246,0.1)"

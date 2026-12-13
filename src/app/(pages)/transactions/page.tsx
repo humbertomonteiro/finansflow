@@ -276,7 +276,7 @@ export default function Transactions() {
         <div
           role="status"
           aria-label="Carregando resumo do mês"
-          className="grid grid-cols-3 rounded-sm overflow-hidden"
+          className="grid grid-cols-3 rounded-xl overflow-hidden"
           style={{
             border: "1px solid var(--border-default)",
             background: "var(--bg-surface)",
@@ -291,7 +291,7 @@ export default function Transactions() {
         </div>
       ) : (
       <div
-        className="grid grid-cols-3 rounded-sm overflow-hidden"
+        className="grid grid-cols-3 rounded-xl overflow-hidden"
         style={{
           border: "1px solid var(--border-default)",
           background: "var(--bg-surface)",
@@ -345,7 +345,7 @@ export default function Transactions() {
       {/* Faturas de cartão do mês */}
       {visibleInvoices.length > 0 && (
         <div
-          className="rounded-sm overflow-hidden"
+          className="rounded-xl overflow-hidden"
           style={{
             background: "var(--bg-surface)",
             border: "1px solid var(--border-default)",
@@ -449,7 +449,7 @@ export default function Transactions() {
                             type="button"
                             aria-label={`Pagar fatura do cartão ${card.name}`}
                             onClick={() => setPayingCard(card)}
-                            className="text-sm px-4 min-h-[44px] rounded-xl font-semibold transition-all cursor-pointer"
+                            className="text-sm px-4 min-h-[44px] rounded-md font-semibold transition-all cursor-pointer"
                             style={{
                               background: "var(--accent-dim)",
                               color: "var(--accent-light)",
@@ -483,7 +483,7 @@ export default function Transactions() {
       {/* Barra de busca + filtros */}
       <div className="flex gap-2">
         <div
-          className="flex items-center gap-2 flex-1 px-3 rounded-xl h-12"
+          className="flex items-center gap-2 flex-1 px-3 rounded-md h-12"
           style={{
             background: "var(--bg-surface)",
             border: "1px solid var(--border-default)",
@@ -523,7 +523,7 @@ export default function Transactions() {
           aria-expanded={showFilters}
           aria-controls="transactions-filters-panel"
           onClick={() => setShowFilters((p) => !p)}
-          className="flex items-center gap-1.5 px-3 h-12 rounded-xl text-sm font-medium transition-all cursor-pointer"
+          className="flex items-center gap-1.5 px-3 h-12 rounded-md text-sm font-medium transition-all cursor-pointer"
           style={{
             background:
               showFilters || activeFilterCount > 0
@@ -562,7 +562,7 @@ export default function Transactions() {
       {showFilters && (
         <div
           id="transactions-filters-panel"
-          className="rounded-sm p-4 flex flex-col gap-4 animate-fade-in"
+          className="rounded-xl p-4 flex flex-col gap-4 animate-fade-in"
           style={{
             background: "var(--bg-surface)",
             border: "1px solid var(--border-default)",
@@ -695,7 +695,7 @@ export default function Transactions() {
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="text-[13px] px-3 min-h-[44px] rounded-lg cursor-pointer min-w-0 max-w-full"
+                  className="text-[13px] px-3 min-h-[44px] rounded-md cursor-pointer min-w-0 max-w-full"
                   style={{
                     background: "var(--bg-elevated)",
                     border: "1px solid var(--border-subtle)",
@@ -720,7 +720,7 @@ export default function Transactions() {
                   value={dateTo}
                   min={dateFrom || undefined}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="text-[13px] px-3 min-h-[44px] rounded-lg cursor-pointer min-w-0 max-w-full"
+                  className="text-[13px] px-3 min-h-[44px] rounded-md cursor-pointer min-w-0 max-w-full"
                   style={{
                     background: "var(--bg-elevated)",
                     border: "1px solid var(--border-subtle)",

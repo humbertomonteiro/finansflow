@@ -89,7 +89,7 @@ export const Aside = () => {
           <div className="flex items-center px-4 py-5">
             <Link href="/dashboard" className="flex items-center gap-2.5 group">
               <div
-                className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
                 style={{
                   background: "var(--accent)",
                   boxShadow: "0 0 12px var(--accent-glow)",
@@ -123,7 +123,7 @@ export const Aside = () => {
                     <Link
                       href={href}
                       aria-current={active ? "page" : undefined}
-                      className="flex items-center gap-3 px-3 py-3 min-h-[44px] rounded-lg text-[15px] font-medium transition-all duration-150 group"
+                      className="flex items-center gap-3 px-3 py-3 min-h-[44px] rounded-md text-[15px] font-medium transition-all duration-150 group"
                       style={{
                         background: active
                           ? "var(--accent-dim)"
@@ -177,7 +177,6 @@ export const Aside = () => {
               <button
                 onClick={() => setShowForm(true)}
                 className="button button-primary w-full"
-                style={{ borderRadius: "var(--radius-sm)" }}
               >
                 <FiPlus className="h-4 w-4" />
                 Nova Transação
@@ -201,7 +200,7 @@ export const Aside = () => {
             onClick={toggleTheme}
             aria-label={isDark ? "Ativar modo claro" : "Ativar modo escuro"}
             aria-pressed={isDark}
-            className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+            className="w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
             style={{
               background: "var(--bg-elevated)",
               color: "var(--text-muted)",
@@ -237,7 +236,7 @@ export const Aside = () => {
           {BellButton}
           {user && (
             <div
-              className="flex items-center gap-2 pl-1 pr-1.5 py-[0.75px] rounded-xl cursor-default"
+              className="flex items-center gap-2 pl-1 pr-1.5 py-[0.75px] rounded-md cursor-default"
               style={{
                 background: "var(--bg-overlay)",
                 border: "1px solid var(--border-subtle)",
@@ -284,7 +283,7 @@ export const Aside = () => {
       >
         <Link href="/dashboard" className="flex items-center gap-2">
           <div
-            className="w-6 h-6 rounded-md flex items-center justify-center"
+            className="w-6 h-6 rounded-[7px] flex items-center justify-center"
             style={{ background: "var(--accent)" }}
           >
             <span className="text-white font-bold text-[13px]">FF</span>

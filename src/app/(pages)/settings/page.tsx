@@ -420,7 +420,7 @@ export default function Settings() {
       <BoxUser />
 
       <ul
-        className="flex flex-col py-2 px-2 rounded-sm"
+        className="flex flex-col py-2 px-2 rounded-xl"
         style={{
           background: "var(--bg-surface)",
           border: "1px solid var(--border-subtle)",
@@ -433,7 +433,7 @@ export default function Settings() {
             onClick={() => togglePanel("accounts")}
             aria-expanded={activePanel === "accounts"}
             aria-controls="settings-panel-accounts"
-            className="w-full flex items-center justify-between gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
+            className="w-full flex items-center justify-between gap-4 p-4 transition-all cursor-pointer hover:rounded-md"
             style={{
               borderBottom: "1px solid var(--border-subtle)",
             }}
@@ -450,7 +450,7 @@ export default function Settings() {
           {activePanel === "accounts" && (
             <div
               id="settings-panel-accounts"
-              className="rounded-sm mx-2 my-2 p-4 flex flex-col gap-4"
+              className="rounded-xl mx-2 my-2 p-4 flex flex-col gap-4"
               style={{ background: "var(--bg-surface)" }}
             >
               {/* Lista de contas */}
@@ -459,7 +459,7 @@ export default function Settings() {
                   accounts.map((account) => (
                     <div
                       key={account.id}
-                      className="flex items-center justify-between rounded-sm px-4 py-3"
+                      className="flex items-center justify-between rounded-md px-4 py-3"
                       style={{ background: "var(--bg-overlay)" }}
                     >
                       <div>
@@ -485,7 +485,7 @@ export default function Settings() {
                         aria-label={`Remover conta ${account.name}`}
                         onClick={() => handleRemoveAccount(account)}
                         disabled={accountLoading}
-                        className="h-11 w-11 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
+                        className="h-11 w-11 rounded-md bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
                       >
                         <MdDelete className="h-4 w-4" aria-hidden />
                       </button>
@@ -587,7 +587,7 @@ export default function Settings() {
             onClick={() => togglePanel("credit-cards")}
             aria-expanded={activePanel === "credit-cards"}
             aria-controls="settings-panel-credit-cards"
-            className="w-full flex items-center justify-between gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
+            className="w-full flex items-center justify-between gap-4 p-4 transition-all cursor-pointer hover:rounded-md"
             style={{ borderBottom: "1px solid var(--border-subtle)" }}
           >
             <span className="flex items-center gap-4">
@@ -600,7 +600,7 @@ export default function Settings() {
           {activePanel === "credit-cards" && (
             <div
               id="settings-panel-credit-cards"
-              className="rounded-sm mx-2 my-2 p-4 flex flex-col gap-4"
+              className="rounded-xl mx-2 my-2 p-4 flex flex-col gap-4"
               style={{ background: "var(--bg-surface)" }}
             >
               {/* Lista de cartões */}
@@ -609,12 +609,12 @@ export default function Settings() {
                   creditCards.map((card) => (
                     <div
                       key={card.id}
-                      className="flex items-center justify-between rounded-sm px-4 py-3"
+                      className="flex items-center justify-between rounded-md px-4 py-3"
                       style={{ background: "var(--bg-overlay)" }}
                     >
                       <div className="flex items-center gap-3">
                         <div
-                          className="w-8 h-8 rounded-sm flex items-center justify-center shrink-0"
+                          className="w-8 h-8 rounded-md flex items-center justify-center shrink-0"
                           style={{
                             background: card.color + "33",
                             border: `1px solid ${card.color}66`,
@@ -653,7 +653,7 @@ export default function Settings() {
                           handleRemoveCreditCard(card.id, card.name)
                         }
                         disabled={cardLoading}
-                        className="h-11 w-11 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
+                        className="h-11 w-11 rounded-md bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
                       >
                         <MdDelete className="h-4 w-4" aria-hidden />
                       </button>
@@ -753,11 +753,11 @@ export default function Settings() {
                           aria-label={`Cor ${c.label}`}
                           title={c.label}
                           onClick={() => setNewCardColor(c.hex)}
-                          className="w-10 h-10 rounded-sm flex items-center justify-center transition-all"
+                          className="w-10 h-10 rounded-md flex items-center justify-center transition-all"
                         >
                           <span
                             aria-hidden
-                            className="w-7 h-7 rounded-sm"
+                            className="w-7 h-7 rounded-md"
                             style={{
                               background: c.hex,
                               outline:
@@ -814,7 +814,7 @@ export default function Settings() {
             onClick={() => togglePanel("categories")}
             aria-expanded={activePanel === "categories"}
             aria-controls="settings-panel-categories"
-            className="w-full flex items-center justify-between gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
+            className="w-full flex items-center justify-between gap-4 p-4 transition-all cursor-pointer hover:rounded-md"
             style={{ borderBottom: "1px solid var(--border-subtle)" }}
           >
             <span className="flex items-center gap-4">
@@ -829,7 +829,7 @@ export default function Settings() {
           {activePanel === "categories" && (
             <div
               id="settings-panel-categories"
-              className="rounded-sm mx-2 my-2 p-4 flex flex-col gap-4"
+              className="rounded-xl mx-2 my-2 p-4 flex flex-col gap-4"
               style={{ background: "var(--bg-surface)" }}
             >
               {/* Categorias personalizadas */}
@@ -839,7 +839,7 @@ export default function Settings() {
                     {userCreatedCategories.map((cat) => (
                       <div
                         key={cat.id}
-                        className="flex items-center justify-between rounded-sm px-4 py-2"
+                        className="flex items-center justify-between rounded-md px-4 py-2"
                         style={{ background: "var(--bg-overlay)" }}
                       >
                         <span
@@ -853,7 +853,7 @@ export default function Settings() {
                           aria-label={`Remover categoria ${cat.name}`}
                           onClick={() => handleRemoveCategory(cat)}
                           disabled={categoryLoading}
-                          className="h-11 w-11 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
+                          className="h-11 w-11 rounded-md bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
                         >
                           <MdDelete className="h-3 w-3" aria-hidden />
                         </button>
@@ -927,7 +927,7 @@ export default function Settings() {
             onClick={() => togglePanel("balance")}
             aria-expanded={activePanel === "balance"}
             aria-controls="settings-panel-balance"
-            className="w-full flex items-center gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
+            className="w-full flex items-center gap-4 p-4 transition-all cursor-pointer hover:rounded-md"
             style={{ borderBottom: "1px solid var(--border-subtle)" }}
           >
             <MdOutlineBalance className="h-5 w-5" />
@@ -937,7 +937,7 @@ export default function Settings() {
           {activePanel === "balance" && (
             <div
               id="settings-panel-balance"
-              className="rounded-sm mx-2 my-2 p-4 flex flex-col gap-3"
+              className="rounded-xl mx-2 my-2 p-4 flex flex-col gap-3"
               style={{ background: "var(--bg-surface)" }}
             >
               <p className="text-sm" style={{ color: "var(--text-muted)" }}>
@@ -1055,7 +1055,7 @@ export default function Settings() {
             }}
             aria-expanded={activePanel === "diagnostic"}
             aria-controls="settings-panel-diagnostic"
-            className="w-full flex items-center gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
+            className="w-full flex items-center gap-4 p-4 transition-all cursor-pointer hover:rounded-md"
             style={{
               borderBottom: "1px solid var(--border-subtle)",
             }}
@@ -1067,7 +1067,7 @@ export default function Settings() {
           {activePanel === "diagnostic" && (
             <div
               id="settings-panel-diagnostic"
-              className="rounded-sm mx-2 mb-2 p-4 flex flex-col gap-4"
+              className="rounded-xl mx-2 mb-2 p-4 flex flex-col gap-4"
               style={{ background: "var(--bg-surface)" }}
             >
               <p className="text-sm" style={{ color: "var(--text-muted)" }}>
@@ -1093,7 +1093,7 @@ export default function Settings() {
                     return (
                       <div
                         key={d.accountId}
-                        className="rounded-sm p-4 flex flex-col gap-2"
+                        className="rounded-xl p-4 flex flex-col gap-2"
                         style={{ background: "var(--bg-surface)" }}
                       >
                         <p
@@ -1178,14 +1178,14 @@ export default function Settings() {
             onClick={() => togglePanel("reset")}
             aria-expanded={activePanel === "reset"}
             aria-controls="settings-panel-reset"
-            className="w-full flex items-center gap-4 p-4 transition-all cursor-pointer hover:rounded-sm"
+            className="w-full flex items-center gap-4 p-4 transition-all cursor-pointer hover:rounded-md"
             style={{ borderBottom: "1px solid var(--border-subtle)" }}
           >
             <MdOutlineReplay className="h-5 w-5" />
             Começar do zero
           </button>
           {activePanel === "reset" && (
-            <div id="settings-panel-reset" className="rounded-sm mx-2 mb-2 p-4">
+            <div id="settings-panel-reset" className="rounded-xl mx-2 mb-2 p-4">
               <p className="text-red-400 text-sm mb-3">
                 Atenção: Esta ação irá apagar todas as suas transações e contas.
                 Esta operação é irreversível.
@@ -1206,7 +1206,7 @@ export default function Settings() {
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex gap-4 p-4 hover:bg-red-900 hover:text-gray-200 transition-all cursor-pointer hover:rounded-sm"
+            className="w-full flex gap-4 p-4 hover:bg-red-900 hover:text-gray-200 transition-all cursor-pointer hover:rounded-md"
           >
             <span className="flex items-center gap-4">
               <IoExitOutline className="h-5 w-5" aria-hidden />

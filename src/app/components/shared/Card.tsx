@@ -73,7 +73,7 @@ const Card = ({ value, title, icon, color, highligth, onClick }: CardProps) => {
           {title}
         </p>
         <div
-          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+          className="w-9 h-9 rounded-md flex items-center justify-center shrink-0"
           style={{ background: color, opacity: 0.9 }}
           aria-hidden
         >

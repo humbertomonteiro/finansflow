@@ -89,7 +89,7 @@ export function PayInvoiceModal({
   return (
     <Modal title={`Pagar fatura · ${card.name}`} onClose={onClose} maxWidthClass="max-w-sm">
         <div
-          className="rounded-xl p-4 text-center"
+          className="rounded-sm p-4 text-center"
           style={{ background: "var(--bg-overlay)" }}
         >
           <p className="text-[13px] mb-1" style={{ color: "var(--text-muted)" }}>
