@@ -318,7 +318,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
       </div>
 
       <form className="flex-1 min-h-0 flex flex-col" onSubmit={handleSubmit} noValidate>
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col gap-5">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-5 py-5 flex flex-col gap-5 [&>*]:min-w-0">
 
       {/* Feedback */}
       {successMessage && (
@@ -365,7 +365,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             role="radio"
             aria-checked={type === t}
             disabled={isLoading}
-            className="button flex-1 font-semibold transition-all text-sm min-h-[48px]"
+            className="button button-type-selector flex-1 font-semibold transition-all min-h-[48px]"
             style={
               type === t
                 ? active
@@ -439,7 +439,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 aria-required="true"
                 aria-invalid={!!errors.dueDate}
                 aria-describedby={[isCreditCardSelected ? "tx-date-hint" : null, errors.dueDate ? "tx-date-error" : null].filter(Boolean).join(" ") || undefined}
-                className={`input max-w-[100%] ${errors.dueDate ? "border-red-500" : ""}`}
+                className={`input ${errors.dueDate ? "border-red-500" : ""}`}
                 type="date"
                 name="dueDate"
                 defaultValue={todayInputValue}
@@ -618,7 +618,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 aria-required="true"
                 aria-invalid={!!errors.dueDate}
                 aria-describedby={errors.dueDate ? "tx-transfer-date-error" : undefined}
-                className={`input max-w-[100%] ${errors.dueDate ? "border-red-500" : ""}`}
+                className={`input ${errors.dueDate ? "border-red-500" : ""}`}
                 type="date"
                 name="dueDate"
                 defaultValue={todayInputValue}

@@ -307,6 +307,13 @@ body::before {
 /* ── Input ─────────────────────────────────────────────────── */
 .input {
   width: 100%;
+  /* Sem min-width: 0, o input de data do iOS impõe sua largura
+     intrínseca ao item flex/grid pai e estoura a tela (rolagem
+     horizontal). max-width + border-box garantem que nenhum
+     campo passe do contêiner em qualquer formulário. */
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   font-family: var(--font-sans);
   /* 16px: texto primário da escala e sem zoom automático no iOS */
   font-size: 1rem;
@@ -364,6 +371,16 @@ select.input option {
 .button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* Seletor de tipo (Receita/Despesa/Transferência) do formulário:
+   três botões dividindo a largura dos campos. Padding enxuto e
+   fonte fluida para "Transferência" caber sem estourar em 360px;
+   min-width: 0 permite encolher dentro do flex. */
+.button-type-selector {
+  padding: 0 0.375rem;
+  min-width: 0;
+  font-size: clamp(0.75rem, 3.6vw, 0.875rem);
 }
 
 .button-primary {
@@ -573,8 +590,29 @@ select.input option {
 input[type="date"],
 input[type="datetime-local"] {
   color-scheme: dark;
+  min-width: 0;
+  max-width: 100%;
 }
 html.light input[type="date"],
 html.light input[type="datetime-local"] {
   color-scheme: light;
+}
+
+/* iOS/WebKit: o input de data nativo tem largura intrínseca que
+   ignora o contêiner e desalinhava o campo dos demais. Em
+   dispositivos de toque, remover a aparência nativa faz o campo
+   respeitar width/height como os outros inputs (o toque continua
+   abrindo o seletor nativo de data). No desktop (mouse), a
+   aparência nativa e o ícone de calendário são mantidos. */
+@media (pointer: coarse) {
+  input[type="date"],
+  input[type="datetime-local"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+  }
 }
