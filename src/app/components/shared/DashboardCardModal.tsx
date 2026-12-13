@@ -128,7 +128,7 @@ export function DashboardCardModal({ type, onClose }: DashboardCardModalProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-full max-w-md max-h-[85vh] flex flex-col rounded-sm animate-fade-in-scale overflow-hidden outline-none"
+        className="w-full max-w-md max-h-[85vh] flex flex-col rounded-2xl animate-fade-in-scale overflow-hidden outline-none"
         style={{
           background: "var(--bg-elevated)",
           border: "1px solid var(--border-strong)",
@@ -155,7 +155,7 @@ export function DashboardCardModal({ type, onClose }: DashboardCardModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+            className="w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
             style={{ color: "var(--text-muted)" }}
             onMouseEnter={(e) =>
               (e.currentTarget.style.background = "var(--bg-hover)")
@@ -385,7 +385,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
                   type="button"
                   onClick={() => startEdit(acc)}
                   aria-label={`Editar conta ${acc.name}`}
-                  className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer transition-all"
+                  className="w-10 h-10 rounded-md flex items-center justify-center cursor-pointer transition-all"
                   style={{ color: "var(--text-muted)" }}
                   onMouseEnter={(e) =>
                     (e.currentTarget.style.background = "var(--bg-hover)")
@@ -491,7 +491,7 @@ function RevenuesModal({ onClose }: { onClose: () => void }) {
           router.push("/transactions");
           onClose();
         }}
-        className="flex items-center justify-between w-full px-4 py-3 rounded-xl transition-all cursor-pointer"
+        className="flex items-center justify-between w-full px-4 py-3 rounded-md transition-all cursor-pointer"
         style={{
           background: "var(--bg-overlay)",
           border: "1px solid var(--border-subtle)",
@@ -1355,7 +1355,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
           router.push("/performance");
           onClose();
         }}
-        className="flex items-center justify-between w-full px-4 py-3 rounded-sm transition-all cursor-pointer"
+        className="flex items-center justify-between w-full px-4 py-3 rounded-md transition-all cursor-pointer"
         style={{
           background: "var(--bg-overlay)",
           border: "1px solid var(--border-subtle)",
@@ -1434,7 +1434,7 @@ function GoalsModal({ onClose }: { onClose: () => void }) {
         /* ── Empty state ── */
         <div className="flex flex-col items-center gap-3 py-8 text-center">
           <div
-            className="w-14 h-14 rounded-sm flex items-center justify-center"
+            className="w-14 h-14 rounded-md flex items-center justify-center"
             style={{ background: "var(--bg-overlay)" }}
           >
             <FiTarget
@@ -1630,7 +1630,7 @@ function GoalsModal({ onClose }: { onClose: () => void }) {
               router.push("/goals");
               onClose();
             }}
-            className="flex items-center justify-between w-full px-4 py-3 rounded-xl transition-all cursor-pointer"
+            className="flex items-center justify-between w-full px-4 py-3 rounded-md transition-all cursor-pointer"
             style={{
               background: "var(--bg-overlay)",
               border: "1px solid var(--border-subtle)",

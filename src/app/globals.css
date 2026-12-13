@@ -87,12 +87,24 @@
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "DM Mono", "Fira Code", monospace;
 
-  /* Radius */
-  --radius-sm: 8px;
-  --radius-md: 12px;
+  /* Radius — escala única (padrão: cards de métrica do
+     Dashboard, 20px). Papéis semânticos:
+     card 20 · modal 24 · control 14 (inputs, botões, linhas) ·
+     inner 12 (caixas dentro de cards/modais) · chip pill.
+     As classes rounded-* do Tailwind leem estes tokens:
+     sm=inner · md=control · lg=16 (intermediário) ·
+     xl=card · 2xl=modal · full=chip/círculo. */
+  --radius-sm: 12px;
+  --radius-md: 14px;
   --radius-lg: 16px;
   --radius-xl: 20px;
+  --radius-2xl: 24px;
   --radius-full: 9999px;
+  --radius-card: var(--radius-xl);
+  --radius-modal: var(--radius-2xl);
+  --radius-control: var(--radius-md);
+  --radius-inner: var(--radius-sm);
+  --radius-chip: var(--radius-full);
 
   /* Shadow */
   --shadow-card: 5px 5px 5px 15px rgba(0, 0, 0, 0.4),
@@ -293,14 +305,14 @@ body::before {
 .surface {
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
 
 .surface-elevated {
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-elevated);
 }
 
@@ -320,7 +332,7 @@ body::before {
   font-weight: 400;
   background: var(--bg-overlay);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   padding: 0 0.875rem;
   height: 48px;
   color: var(--text-primary);
@@ -362,7 +374,7 @@ select.input option {
   font-weight: 500;
   height: 44px;
   padding: 0 1.25rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
@@ -533,7 +545,7 @@ select.input option {
   );
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-inner);
 }
 
 /* ── Utilitários layout ─────────────────────────────────────── */

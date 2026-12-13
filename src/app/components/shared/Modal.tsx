@@ -64,7 +64,7 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="Fechar"
-              className="flex h-11 w-11 items-center justify-center rounded-lg"
+              className="flex h-11 w-11 items-center justify-center rounded-md"
               style={{ color: "var(--text-secondary)" }}
             >
               <FiX className="h-5 w-5" aria-hidden />

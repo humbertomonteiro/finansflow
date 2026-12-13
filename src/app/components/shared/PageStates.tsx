@@ -72,7 +72,7 @@ export function EmptyState({
       className={
         compact
           ? "flex flex-col items-center justify-center gap-2 py-6 text-center"
-          : "flex flex-col items-center justify-center gap-3 rounded-sm px-6 py-14 text-center"
+          : "flex flex-col items-center justify-center gap-3 rounded-xl px-6 py-14 text-center"
       }
       style={
         compact
@@ -85,7 +85,7 @@ export function EmptyState({
       }
     >
       <div
-        className="flex h-12 w-12 items-center justify-center rounded-2xl"
+        className="flex h-12 w-12 items-center justify-center rounded-md"
         style={{ background: "var(--bg-overlay)" }}
         aria-hidden
       >
@@ -120,7 +120,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center gap-3 rounded-sm px-6 py-14 text-center"
+      className="flex flex-col items-center justify-center gap-3 rounded-xl px-6 py-14 text-center"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-default)",
@@ -128,7 +128,7 @@ export function ErrorState({
       }}
     >
       <div
-        className="flex h-12 w-12 items-center justify-center rounded-2xl"
+        className="flex h-12 w-12 items-center justify-center rounded-md"
         style={{ background: "var(--red-dim)" }}
         aria-hidden
       >

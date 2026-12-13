@@ -116,7 +116,7 @@ function NotifItem({ transaction, onPay, paying }: NotifItemProps) {
             ? "Marcar como recebido"
             : "Marcar como pago"
         }
-        className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 transition-all cursor-pointer disabled:opacity-40"
+        className="w-10 h-10 rounded-md flex items-center justify-center shrink-0 transition-all cursor-pointer disabled:opacity-40"
         style={{
           background: "var(--bg-overlay)",
           border: "1px solid var(--border-subtle)",
@@ -179,7 +179,7 @@ function InvoiceNotifItem({ alert }: { alert: CcInvoiceAlert }) {
       </div>
       <Link
         href="/credit-cards"
-        className="shrink-0 text-[13px] px-2 py-1 rounded-lg font-medium transition-all"
+        className="shrink-0 text-[13px] px-2 py-1 rounded-md font-medium transition-all"
         style={{
           background: "var(--accent-dim)",
           color: "var(--accent-light)",
@@ -258,7 +258,7 @@ export function NotificationPanel() {
       onClick={() => setOpen((p) => !p)}
       aria-expanded={open}
       aria-controls="notifications-panel"
-      className="relative w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer"
+      className="relative w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
       style={{
         background: open ? "var(--accent-dim)" : "transparent",
         border: open
@@ -306,7 +306,7 @@ export function NotificationPanel() {
               maxHeight: "70vh",
               background: "var(--bg-elevated)",
               border: "1px solid var(--border-strong)",
-              borderRadius: "var(--radius-sm)",
+              borderRadius: "var(--radius-modal)",
               boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
             }}
           >
@@ -342,7 +342,7 @@ export function NotificationPanel() {
                 type="button"
                 aria-label="Fechar notificações"
                 onClick={() => setOpen(false)}
-                className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer transition-all"
+                className="w-10 h-10 rounded-md flex items-center justify-center cursor-pointer transition-all"
                 style={{ color: "var(--text-muted)" }}
                 onMouseEnter={(e) =>
                   (e.currentTarget.style.background = "var(--bg-hover)")

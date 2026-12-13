@@ -406,7 +406,7 @@ export const TransactionItemList = ({
                 className="shrink-0 h-11 w-11 -m-2 rounded-full flex items-center justify-center transition-all duration-150"
               >
                 <span
-                  className="h-6 w-6 rounded-md border-2 flex items-center justify-center"
+                  className="h-6 w-6 rounded-[6px] border-2 flex items-center justify-center"
                   style={{
                     background: isSelected ? "var(--accent)" : "transparent",
                     borderColor: isSelected
@@ -627,7 +627,7 @@ export const TransactionItemList = ({
                 role="radio"
                 aria-checked={pickerAccountId === acc.id}
                 onClick={() => setPickerAccountId(acc.id)}
-                className="flex items-center justify-between rounded-xl px-4 py-3 transition-all cursor-pointer min-h-[44px]"
+                className="flex items-center justify-between rounded-md px-4 py-3 transition-all cursor-pointer min-h-[44px]"
                 style={{
                   background:
                     pickerAccountId === acc.id

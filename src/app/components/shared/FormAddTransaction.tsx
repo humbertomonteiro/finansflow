@@ -324,7 +324,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
       {successMessage && (
         <div
           role="status"
-          className="flex items-center gap-2 p-3.5 rounded-xl text-sm"
+          className="flex items-center gap-2 p-3.5 rounded-sm text-sm"
           style={{ background: "var(--green-dim)", border: "1px solid var(--green-border)", color: "var(--green)" }}
         >
           <FiCheck className="h-4 w-4 shrink-0" aria-hidden /> {successMessage}
@@ -333,7 +333,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-center gap-2 p-3.5 rounded-xl text-sm"
+          className="flex items-center gap-2 p-3.5 rounded-sm text-sm"
           style={{ background: "var(--red-dim)", border: "1px solid var(--red-border)", color: "var(--red)" }}
         >
           <FiAlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {errorMessage}
@@ -647,7 +647,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
 
         {/* Toggle já pago/recebido/transferido — hidden for credit card purchases */}
         {isCreditCardSelected && (
-          <p className="text-[13px] px-3.5 py-3 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", color: "var(--text-muted)" }}>
+          <p className="text-[13px] px-3.5 py-3 rounded-sm" style={{ background: "rgba(255,255,255,0.04)", color: "var(--text-muted)" }}>
             Compras no cartão são registradas na fatura. Pague a fatura em Cartões.
           </p>
         )}
@@ -656,7 +656,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
           role="switch"
           aria-checked={markAsPaid}
           disabled={isLoading}
-          className={`flex w-full text-left items-center justify-between px-3 py-3 rounded-xl cursor-pointer transition-all ${isCreditCardSelected ? "hidden" : ""}`}
+          className={`flex w-full text-left items-center justify-between px-3 py-3 rounded-md cursor-pointer transition-all ${isCreditCardSelected ? "hidden" : ""}`}
           style={{
             background: markAsPaid
               ? isDeposit

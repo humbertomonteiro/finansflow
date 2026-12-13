@@ -368,7 +368,7 @@ export default function Goals() {
       {/* Card resumo geral */}
       {hasGoals && (
         <div
-          className="rounded-sm p-4 flex flex-col gap-3"
+          className="rounded-xl p-4 flex flex-col gap-3"
           style={{
             background: "var(--bg-surface)",
             border: "1px solid var(--border-default)",
@@ -558,7 +558,7 @@ export default function Goals() {
                               aria-label={`Novo limite de ${getCategoryName(categoryId)}`}
                               value={editValue}
                               onChange={(e) => setEditValue(e.target.value)}
-                              className="w-28 rounded-lg px-2.5 py-1.5 text-sm"
+                              className="w-28 rounded-md px-2.5 py-1.5 text-sm"
                               style={{
                                 background: "var(--bg-elevated)",
                                 border: "1px solid var(--border-subtle)",
@@ -695,7 +695,7 @@ export default function Goals() {
           {categoriesAvailable.length > 0 && (
             <button
               onClick={() => setShowModal(true)}
-              className="flex items-center justify-center gap-2 w-full min-h-[52px] rounded-xl text-base font-medium transition-all cursor-pointer"
+              className="flex items-center justify-center gap-2 w-full min-h-[52px] rounded-md text-base font-medium transition-all cursor-pointer"
               style={{
                 background: "transparent",
                 border: "1px dashed var(--border-subtle)",

@@ -89,7 +89,7 @@ export const BoxUser = () => {
               type="button"
               aria-label="Salvar nome"
               onClick={handleSave}
-              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+              className="w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
               style={{ background: "var(--green-dim)", color: "var(--green)" }}
             >
               <FiCheck className="h-4 w-4" aria-hidden />
@@ -101,7 +101,7 @@ export const BoxUser = () => {
                 setEdit(false);
                 setNewName(user?.name || "");
               }}
-              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+              className="w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
               style={{ color: "var(--text-muted)" }}
               onMouseEnter={(e) =>
                 (e.currentTarget.style.background = "var(--bg-hover)")
@@ -118,7 +118,7 @@ export const BoxUser = () => {
             type="button"
             aria-label="Editar nome"
             onClick={() => setEdit(true)}
-            className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+            className="w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
             style={{ color: "var(--text-muted)" }}
             onMouseEnter={(e) =>
               (e.currentTarget.style.background = "var(--bg-hover)")

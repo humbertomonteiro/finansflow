@@ -92,7 +92,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={loading}
-            className="min-h-10 rounded-xl px-4 text-sm font-medium disabled:opacity-60"
+            className="min-h-10 rounded-md px-4 text-sm font-medium disabled:opacity-60"
             style={{
               background: "var(--bg-overlay)",
               color: "var(--text-primary)",
@@ -105,7 +105,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={loading || confirmDisabled}
-            className="min-h-10 rounded-xl px-4 text-sm font-semibold text-white disabled:opacity-60"
+            className="min-h-10 rounded-md px-4 text-sm font-semibold text-white disabled:opacity-60"
             style={{
               background: destructive ? "#b91c1c" : "var(--accent)",
             }}

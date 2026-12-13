@@ -128,7 +128,7 @@ function ToastCard({
           type="button"
           onClick={handleAction}
           disabled={acting}
-          className="min-h-10 shrink-0 rounded-lg px-3 text-sm font-semibold disabled:opacity-60"
+          className="min-h-10 shrink-0 rounded-md px-3 text-sm font-semibold disabled:opacity-60"
           style={{ color: "var(--accent-light)" }}
         >
           {acting ? "Desfazendo…" : toast.actionLabel}
@@ -138,7 +138,7 @@ function ToastCard({
         type="button"
         onClick={() => onDismiss(toast.id)}
         aria-label="Fechar aviso"
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md"
         style={{ color: "var(--text-secondary)" }}
       >
         <FiX className="h-4 w-4" aria-hidden />

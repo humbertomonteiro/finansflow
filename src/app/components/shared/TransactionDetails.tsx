@@ -79,7 +79,7 @@ function ScopeOption({
       role="radio"
       aria-checked={active}
       onClick={() => onSelect(scope)}
-      className="w-full text-left p-3.5 rounded-sm transition-all cursor-pointer"
+      className="w-full text-left p-3.5 rounded-md transition-all cursor-pointer"
       style={{
         background: active ? "var(--accent-dim)" : "var(--bg-overlay)",
         border: active
@@ -89,7 +89,7 @@ function ScopeOption({
     >
       <div className="flex items-start gap-3">
         <div
-          className="w-4 h-4 rounded-sm border-2 mt-0.5 shrink-0 flex items-center justify-center"
+          className="w-4 h-4 rounded-[5px] border-2 mt-0.5 shrink-0 flex items-center justify-center"
           style={{
             borderColor: active ? "var(--accent)" : "var(--border-strong)",
             background: active ? "var(--accent)" : "transparent",
@@ -131,7 +131,7 @@ function DeleteOption({
   return (
     <button
       onClick={onClick}
-      className="w-full h-auto min-h-[44px] rounded-xl text-sm font-medium transition-all cursor-pointer text-left px-4 py-3 flex flex-col gap-0.5"
+      className="w-full h-auto min-h-[44px] rounded-md text-sm font-medium transition-all cursor-pointer text-left px-4 py-3 flex flex-col gap-0.5"
       style={
         variant === "danger"
           ? {
@@ -306,7 +306,7 @@ function EditFormScreen({
   return (
     <div className="px-5 py-4 flex flex-col gap-4">
       <div
-        className="flex items-center gap-2 px-3 py-2 rounded-lg text-[13px]"
+        className="flex items-center gap-2 px-3 py-2 rounded-sm text-[13px]"
         style={{
           background: "var(--accent-dim)",
           color: "var(--accent-light)",
@@ -790,7 +790,7 @@ export const TransactionDetails = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto overflow-x-clip rounded-sm animate-fade-in-scale outline-none"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto overflow-x-clip rounded-2xl animate-fade-in-scale outline-none"
         style={{
           background: "var(--bg-elevated)",
           border: "1px solid var(--border-strong)",
@@ -813,7 +813,7 @@ export const TransactionDetails = ({
                     ? setStep(isSimple ? "view" : "edit_choose_scope")
                     : setStep("view")
                 }
-                className="w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer"
+                className="w-10 h-10 rounded-md flex items-center justify-center cursor-pointer"
                 style={{
                   color: "var(--text-muted)",
                   transform: "rotate(180deg)",
@@ -823,7 +823,7 @@ export const TransactionDetails = ({
               </button>
             )}
             <div
-              className="w-2 h-2 rounded-sm"
+              className="w-2 h-2 rounded-full"
               style={{ background: isDeposit ? "var(--green)" : "var(--red)" }}
             />
             <h2
@@ -842,7 +842,7 @@ export const TransactionDetails = ({
             type="button"
             aria-label="Fechar"
             onClick={onClose}
-            className="w-10 h-10 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+            className="w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
             style={{ color: "var(--text-muted)" }}
             onMouseEnter={(e) =>
               (e.currentTarget.style.background = "var(--bg-hover)")
@@ -957,7 +957,7 @@ export const TransactionDetails = ({
 
             {isRecurring && (
               <div
-                className="flex items-center gap-1.5 px-3 py-2 rounded-sm text-[13px]"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-md text-[13px]"
                 style={{
                   background: "var(--accent-dim)",
                   color: "var(--accent-light)",
@@ -1009,7 +1009,7 @@ export const TransactionDetails = ({
           <div className="px-5 py-4 flex flex-col gap-2">
             <div className="flex items-center gap-3 mb-2">
               <div
-                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                className="w-9 h-9 rounded-md flex items-center justify-center shrink-0"
                 style={{ background: "var(--red-dim)" }}
               >
                 <FiAlertTriangle
@@ -1101,7 +1101,7 @@ export const TransactionDetails = ({
                       setStep("edit_form");
                     } else setStep("edit_choose_scope");
                   }}
-                  className="w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer"
+                  className="w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
                   style={{
                     background: "var(--bg-overlay)",
                     color: "var(--text-secondary)",
@@ -1114,7 +1114,7 @@ export const TransactionDetails = ({
                 </button>
                 <button
                   onClick={() => setStep("delete_scope")}
-                  className="w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer"
+                  className="w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
                   style={{
                     background: "var(--red-dim)",
                     color: "var(--red)",
@@ -1128,7 +1128,7 @@ export const TransactionDetails = ({
                 {canSettle && (
                   <button
                     onClick={() => setStep("settle")}
-                    className="flex items-center gap-1.5 text-[13px] px-3 h-9 rounded-xl transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 text-[13px] px-3 h-9 rounded-md transition-all cursor-pointer"
                     style={{
                       background: "var(--accent-dim)",
                       color: "var(--accent-light)",

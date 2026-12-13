@@ -789,7 +789,7 @@ function CreditCardSection({
 
   return (
     <div
-      className="rounded-2xl overflow-hidden"
+      className="rounded-xl overflow-hidden"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-subtle)",
@@ -807,7 +807,7 @@ function CreditCardSection({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center"
+              className="w-10 h-10 rounded-md flex items-center justify-center"
               style={{
                 background: card.color + "33",
                 border: `1px solid ${card.color}66`,
@@ -833,7 +833,7 @@ function CreditCardSection({
           <div className="flex items-center gap-2">
             <button
               onClick={onEdit}
-              className="w-11 h-11 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
+              className="w-11 h-11 rounded-md flex items-center justify-center transition-all opacity-60 hover:opacity-100"
               style={{
                 background: "var(--bg-overlay)",
                 border: "1px solid transparent",
@@ -848,7 +848,7 @@ function CreditCardSection({
             </button>
             <button
               onClick={onDelete}
-              className="w-11 h-11 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
+              className="w-11 h-11 rounded-md flex items-center justify-center transition-all opacity-60 hover:opacity-100"
               style={{
                 background: "var(--red-dim)",
                 border: "1px solid transparent",
@@ -924,7 +924,7 @@ function CreditCardSection({
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setSelectedKey(payable.key)}
-              className="text-sm px-3 min-h-[44px] rounded-xl font-medium transition-all cursor-pointer"
+              className="text-sm px-3 min-h-[44px] rounded-md font-medium transition-all cursor-pointer"
               style={{
                 background: "var(--bg-overlay)",
                 color: "var(--text-secondary)",
@@ -935,7 +935,7 @@ function CreditCardSection({
             </button>
             <button
               onClick={() => onPay(payable)}
-              className="text-sm px-4 min-h-[44px] rounded-xl font-semibold transition-all cursor-pointer"
+              className="text-sm px-4 min-h-[44px] rounded-md font-semibold transition-all cursor-pointer"
               style={{
                 background: "var(--accent-dim)",
                 color: "var(--accent-light)",
@@ -973,7 +973,7 @@ function CreditCardSection({
                 canPrev && setSelectedKey(cycles[selectedIndex - 1].key)
               }
               disabled={!canPrev}
-              className="w-11 h-11 rounded-lg flex items-center justify-center transition-all"
+              className="w-11 h-11 rounded-md flex items-center justify-center transition-all"
               style={navButtonStyle(canPrev)}
               title="Fatura anterior"
               aria-label="Fatura anterior"
@@ -995,7 +995,7 @@ function CreditCardSection({
                 canNext && setSelectedKey(cycles[selectedIndex + 1].key)
               }
               disabled={!canNext}
-              className="w-11 h-11 rounded-lg flex items-center justify-center transition-all"
+              className="w-11 h-11 rounded-md flex items-center justify-center transition-all"
               style={navButtonStyle(canNext)}
               title="Próxima fatura"
               aria-label="Próxima fatura"
@@ -1152,7 +1152,7 @@ function EditTransactionModal({
     <Modal title="Editar transação" onClose={onClose} maxWidthClass="max-w-sm">
         {isInstallment && (
           <p
-            className="text-[13px] px-3 py-2.5 rounded-lg"
+            className="text-[13px] px-3 py-2.5 rounded-sm"
             style={{ background: "var(--bg-overlay)", color: "var(--text-muted)" }}
           >
             Parcelamento {installmentsCount}x · Alterar o valor atualiza todas as parcelas não pagas.
@@ -1287,7 +1287,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <div
-      className="rounded-2xl p-5 flex flex-col gap-4"
+      className="rounded-xl p-5 flex flex-col gap-4"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-subtle)",
@@ -1496,7 +1496,7 @@ export default function CreditCardsPage() {
         {canAdd && !showForm && (
           <button
             onClick={() => setShowForm(true)}
-            className="flex items-center gap-1.5 text-sm px-4 min-h-[44px] rounded-lg transition-all button button-primary"
+            className="flex items-center gap-1.5 text-sm px-4 min-h-[44px] rounded-md transition-all button button-primary"
           >
             <FiPlus className="h-3.5 w-3.5" />
             Novo cartão

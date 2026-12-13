@@ -96,7 +96,7 @@ export default function Login() {
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
           <div
-            className="w-12 h-12 rounded-2xl flex items-center justify-center mb-4"
+            className="w-12 h-12 rounded-md flex items-center justify-center mb-4"
             style={{
               background: "var(--accent)",
               boxShadow: "0 0 32px var(--accent-glow)",
@@ -164,7 +164,7 @@ export default function Login() {
                 <div
                   id="reset-error"
                   role="alert"
-                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm animate-fade-in"
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-sm text-sm animate-fade-in"
                   style={{ background: "var(--red-dim)", color: "var(--red)" }}
                 >
                   <FiAlertCircle className="h-4 w-4 shrink-0" />
@@ -176,7 +176,7 @@ export default function Login() {
               {resetSuccess && (
                 <div
                   role="status"
-                  className="flex items-start gap-2 px-3 py-2.5 rounded-lg text-sm animate-fade-in"
+                  className="flex items-start gap-2 px-3 py-2.5 rounded-sm text-sm animate-fade-in"
                   style={{
                     background: "var(--green-dim, var(--accent-dim))",
                     color: "var(--green, var(--accent-light))",
@@ -290,7 +290,7 @@ export default function Login() {
                 <div
                   id="login-error"
                   role="alert"
-                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm animate-fade-in"
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-sm text-sm animate-fade-in"
                   style={{ background: "var(--red-dim)", color: "var(--red)" }}
                 >
                   <FiAlertCircle className="h-4 w-4 shrink-0" />
