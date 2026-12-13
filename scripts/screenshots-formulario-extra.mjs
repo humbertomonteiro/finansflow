@@ -1,7 +1,6 @@
 // Conferência complementar: formulário no desktop (painel lateral)
 // e modal de edição de transação com campo de data.
 import { chromium } from "playwright-core";
-import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
