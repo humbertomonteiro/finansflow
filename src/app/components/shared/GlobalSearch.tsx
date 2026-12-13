@@ -133,15 +133,15 @@ function ResultItem({
           />
         </p>
         <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <span className="text-[13px]" style={{ color: "var(--text-muted)" }}>
             {categoryName}
           </span>
           <span style={{ color: "var(--border-default)" }}>·</span>
-          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <span className="text-[13px]" style={{ color: "var(--text-muted)" }}>
             {formatDate(dueDate)}
           </span>
           <span style={{ color: "var(--border-default)" }}>·</span>
-          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <span className="text-[13px]" style={{ color: "var(--text-muted)" }}>
             {kindLabel[transaction.kind] ?? transaction.kind}
           </span>
         </div>
@@ -156,7 +156,7 @@ function ResultItem({
           {isDeposit ? "+" : "-"}
           {fmt(amount)}
         </span>
-        <span className="flex items-center gap-1 text-[10px] font-medium">
+        <span className="flex items-center gap-1 text-[13px] font-medium">
           {isPaid ? (
             <>
               <FiCheck className="h-3 w-3" style={{ color: "var(--green)" }} />
@@ -281,9 +281,9 @@ export function GlobalSearch() {
       aria-label="Busca global (Ctrl+K)"
     >
       <FiSearch className="h-3.5 w-3.5 shrink-0" />
-      <span className="flex-1 text-left text-xs">Buscar...</span>
+      <span className="flex-1 text-left text-[13px]">Buscar...</span>
       <span
-        className="hidden lg:flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded"
+        className="hidden lg:flex items-center gap-0.5 text-[13px] px-1.5 py-0.5 rounded"
         style={{
           background: "var(--bg-elevated)",
           color: "var(--text-disabled)",
@@ -388,7 +388,7 @@ export function GlobalSearch() {
                   </button>
                 ) : (
                   <kbd
-                    className="text-[10px] px-1.5 py-0.5 rounded"
+                    className="text-[13px] px-1.5 py-0.5 rounded"
                     style={{
                       background: "var(--bg-overlay)",
                       color: "var(--text-disabled)",
@@ -421,7 +421,7 @@ export function GlobalSearch() {
                       Digite para buscar em todas as transações
                     </p>
                     <p
-                      className="text-xs"
+                      className="text-[13px]"
                       style={{ color: "var(--text-disabled)" }}
                     >
                       Busca em todos os meses, não apenas o atual
@@ -445,7 +445,7 @@ export function GlobalSearch() {
                         setOpen(false);
                         setQuery("");
                       }}
-                      className="flex items-center gap-1.5 text-xs cursor-pointer transition-all"
+                      className="flex items-center gap-1.5 text-[13px] cursor-pointer transition-all"
                       style={{ color: "var(--accent-light)" }}
                     >
                       Ver todas as transações{" "}
@@ -460,7 +460,7 @@ export function GlobalSearch() {
                       style={{ borderBottom: "1px solid var(--border-subtle)" }}
                     >
                       <p
-                        className="text-xs"
+                        className="text-[13px]"
                         style={{ color: "var(--text-muted)" }}
                       >
                         {results.length} resultado
@@ -477,7 +477,7 @@ export function GlobalSearch() {
                           setOpen(false);
                           setQuery("");
                         }}
-                        className="flex items-center gap-1 text-xs cursor-pointer transition-all"
+                        className="flex items-center gap-1 text-[13px] cursor-pointer transition-all"
                         style={{ color: "var(--accent-light)" }}
                         onMouseEnter={(e) =>
                           (e.currentTarget.style.opacity = "0.7")
@@ -511,7 +511,7 @@ export function GlobalSearch() {
                 style={{ borderTop: "1px solid var(--border-subtle)" }}
               >
                 <span
-                  className="text-[10px]"
+                  className="text-[13px]"
                   style={{ color: "var(--text-disabled)" }}
                 >
                   <kbd
@@ -526,7 +526,7 @@ export function GlobalSearch() {
                   para abrir
                 </span>
                 <span
-                  className="text-[10px]"
+                  className="text-[13px]"
                   style={{ color: "var(--text-disabled)" }}
                 >
                   <kbd
@@ -541,7 +541,7 @@ export function GlobalSearch() {
                   para fechar
                 </span>
                 <span
-                  className="ml-auto text-[10px]"
+                  className="ml-auto text-[13px]"
                   style={{ color: "var(--text-disabled)" }}
                 >
                   Busca em todos os meses

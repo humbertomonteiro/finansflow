@@ -75,7 +75,7 @@ function NotifItem({ transaction, onPay, paying }: NotifItemProps) {
         </p>
         <div className="flex items-center gap-2 mt-0.5">
           <span
-            className="money text-xs"
+            className="money text-[13px]"
             style={{
               color:
                 transaction.type === "deposit" ? "var(--green)" : "var(--red)",
@@ -83,11 +83,11 @@ function NotifItem({ transaction, onPay, paying }: NotifItemProps) {
           >
             {fmt(amount)}
           </span>
-          <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+          <span className="text-[13px]" style={{ color: "var(--text-muted)" }}>
             •
           </span>
           <span
-            className="text-xs"
+            className="text-[13px]"
             style={{
               color: isOverdue
                 ? "var(--red)"
@@ -168,18 +168,18 @@ function InvoiceNotifItem({ alert }: { alert: CcInvoiceAlert }) {
           </p>
         </div>
         <div className="flex items-center gap-2 mt-0.5">
-          <span className="money text-xs" style={{ color: "var(--red)" }}>
+          <span className="money text-[13px]" style={{ color: "var(--red)" }}>
             {fmt(alert.amount)}
           </span>
-          <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>•</span>
-          <span className="text-xs" style={{ color: isOverdue ? "var(--red)" : "var(--yellow)" }}>
+          <span className="text-[13px]" style={{ color: "var(--text-muted)" }}>•</span>
+          <span className="text-[13px]" style={{ color: isOverdue ? "var(--red)" : "var(--yellow)" }}>
             {getDueLabel(days)}
           </span>
         </div>
       </div>
       <Link
         href="/credit-cards"
-        className="shrink-0 text-[0.65rem] px-2 py-1 rounded-lg font-medium transition-all"
+        className="shrink-0 text-[13px] px-2 py-1 rounded-lg font-medium transition-all"
         style={{
           background: "var(--accent-dim)",
           color: "var(--accent-light)",
@@ -277,7 +277,7 @@ export function NotificationPanel() {
       <FiBell className="h-4 w-4" />
       {total > 0 && (
         <span
-          className="absolute -top-1 -right-1 min-w-[16px] h-4 rounded-full flex items-center justify-center text-[10px] font-bold text-white px-0.5"
+          className="absolute -top-1 -right-1 min-w-[16px] h-4 rounded-full flex items-center justify-center text-xs font-bold text-white px-0.5"
           style={{
             background: overdue.length > 0 ? "var(--red)" : "var(--yellow)",
             boxShadow: "0 0 6px color-mix(in srgb, var(--red) 50%, transparent)",
@@ -385,7 +385,7 @@ export function NotificationPanel() {
                         }}
                       >
                         <FiAlertCircle className="h-3.5 w-3.5" style={{ color: "var(--red)" }} />
-                        <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--red)" }}>
+                        <span className="type-label" style={{ color: "var(--red)" }}>
                           Em atraso
                         </span>
                         <span className="ml-auto text-xs px-1.5 py-0.5 rounded-full" style={{ background: "var(--red-dim)", color: "var(--red)" }}>
@@ -412,7 +412,7 @@ export function NotificationPanel() {
                         }}
                       >
                         <FiClock className="h-3.5 w-3.5" style={{ color: "var(--yellow)" }} />
-                        <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--yellow)" }}>
+                        <span className="type-label" style={{ color: "var(--yellow)" }}>
                           Vencendo em breve
                         </span>
                         <span className="ml-auto text-xs px-1.5 py-0.5 rounded-full" style={{ background: "var(--yellow-dim)", color: "var(--yellow)" }}>
@@ -437,7 +437,7 @@ export function NotificationPanel() {
                 className="px-4 py-2.5 shrink-0 text-center"
                 style={{ borderTop: "1px solid var(--border-subtle)" }}
               >
-                <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
                   Clique em{" "}
                   <FiCheck
                     className="inline h-3 w-3"

@@ -442,7 +442,7 @@ export default function Settings() {
               <MdOutlineAccountBalance className="h-5 w-5" />
               Contas
             </span>
-            <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+            <span className="text-[13px]" style={{ color: "var(--text-muted)" }}>
               {accounts?.length ?? 0}/3
             </span>
           </button>
@@ -470,7 +470,7 @@ export default function Settings() {
                           {account.name}
                         </p>
                         <p
-                          className="text-xs"
+                          className="text-[13px]"
                           style={{ color: "var(--text-secondary)" }}
                         >
                           Saldo:{" "}
@@ -485,7 +485,7 @@ export default function Settings() {
                         aria-label={`Remover conta ${account.name}`}
                         onClick={() => handleRemoveAccount(account)}
                         disabled={accountLoading}
-                        className="h-10 w-10 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
+                        className="h-11 w-11 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
                       >
                         <MdDelete className="h-4 w-4" aria-hidden />
                       </button>
@@ -514,7 +514,7 @@ export default function Settings() {
                     Nova conta
                   </p>
                   <div>
-                    <label htmlFor="settings-account-name" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Nome da conta</label>
+                    <label htmlFor="settings-account-name" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>Nome da conta</label>
                     <input
                       id="settings-account-name"
                       aria-invalid={!!accountError}
@@ -527,7 +527,7 @@ export default function Settings() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="settings-account-balance" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Saldo inicial (R$)</label>
+                    <label htmlFor="settings-account-balance" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>Saldo inicial (R$)</label>
                     <input
                       id="settings-account-balance"
                       inputMode="decimal"
@@ -541,12 +541,12 @@ export default function Settings() {
                     />
                   </div>
                   {accountError && (
-                    <p id="settings-account-error" role="alert" className="text-xs flex items-center gap-1" style={{ color: "var(--red)" }}>
+                    <p id="settings-account-error" role="alert" className="text-[13px] flex items-center gap-1" style={{ color: "var(--red)" }}>
                       <FiAlertCircle className="h-3 w-3" aria-hidden /> {accountError}
                     </p>
                   )}
                   {accountSuccess && (
-                    <p role="status" className="text-xs flex items-center gap-1" style={{ color: "var(--green)" }}>
+                    <p role="status" className="text-[13px] flex items-center gap-1" style={{ color: "var(--green)" }}>
                       <MdCheck className="h-3 w-3" aria-hidden /> {accountSuccess}
                     </p>
                   )}
@@ -571,7 +571,7 @@ export default function Settings() {
               )}
               {(accounts?.length ?? 0) >= 3 && (
                 <p
-                  className="text-xs text-center"
+                  className="text-[13px] text-center"
                   style={{ color: "var(--yellow)" }}
                 >
                   Limite de 3 contas atingido.
@@ -594,7 +594,7 @@ export default function Settings() {
               <BsCreditCard2Front className="h-5 w-5" />
               Cartões de Crédito
             </span>
-            <span className="text-xs">{creditCards?.length ?? 0}/2</span>
+            <span className="text-[13px]">{creditCards?.length ?? 0}/2</span>
           </button>
 
           {activePanel === "credit-cards" && (
@@ -633,7 +633,7 @@ export default function Settings() {
                             {card.name}
                           </p>
                           <p
-                            className="text-xs"
+                            className="text-[13px]"
                             style={{ color: "var(--text-muted)" }}
                           >
                             Limite:{" "}
@@ -653,7 +653,7 @@ export default function Settings() {
                           handleRemoveCreditCard(card.id, card.name)
                         }
                         disabled={cardLoading}
-                        className="h-10 w-10 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
+                        className="h-11 w-11 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
                       >
                         <MdDelete className="h-4 w-4" aria-hidden />
                       </button>
@@ -679,7 +679,7 @@ export default function Settings() {
                     Novo cartão
                   </p>
                   <div>
-                    <label htmlFor="settings-card-name" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Nome do cartão</label>
+                    <label htmlFor="settings-card-name" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>Nome do cartão</label>
                     <input
                       id="settings-card-name"
                       aria-invalid={!!cardError}
@@ -692,7 +692,7 @@ export default function Settings() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="settings-card-limit" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Limite de crédito (R$)</label>
+                    <label htmlFor="settings-card-limit" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>Limite de crédito (R$)</label>
                     <input
                       id="settings-card-limit"
                       inputMode="decimal"
@@ -707,7 +707,7 @@ export default function Settings() {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label htmlFor="settings-card-closing" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
+                      <label htmlFor="settings-card-closing" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>
                         Dia de fechamento
                       </label>
                       <input
@@ -724,7 +724,7 @@ export default function Settings() {
                       />
                     </div>
                     <div>
-                      <label htmlFor="settings-card-due" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
+                      <label htmlFor="settings-card-due" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>
                         Dia de vencimento
                       </label>
                       <input
@@ -742,7 +742,7 @@ export default function Settings() {
                     </div>
                   </div>
                   <div>
-                    <p id="settings-card-color-label" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Cor do cartão</p>
+                    <p id="settings-card-color-label" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>Cor do cartão</p>
                     <div role="radiogroup" aria-labelledby="settings-card-color-label" className="flex gap-1 flex-wrap">
                       {CARD_COLORS.map((c) => (
                         <button
@@ -772,12 +772,12 @@ export default function Settings() {
                     </div>
                   </div>
                   {cardError && (
-                    <p id="settings-card-error" role="alert" className="text-xs flex items-center gap-1" style={{ color: "var(--red)" }}>
+                    <p id="settings-card-error" role="alert" className="text-[13px] flex items-center gap-1" style={{ color: "var(--red)" }}>
                       <FiAlertCircle className="h-3 w-3" aria-hidden /> {cardError}
                     </p>
                   )}
                   {cardSuccess && (
-                    <p role="status" className="text-xs flex items-center gap-1" style={{ color: "var(--green)" }}>
+                    <p role="status" className="text-[13px] flex items-center gap-1" style={{ color: "var(--green)" }}>
                       <MdCheck className="h-3 w-3" aria-hidden /> {cardSuccess}
                     </p>
                   )}
@@ -800,7 +800,7 @@ export default function Settings() {
                 </div>
               )}
               {(creditCards?.length ?? 0) >= 2 && (
-                <p className="text-yellow-600 text-xs text-center">
+                <p className="text-yellow-600 text-[13px] text-center">
                   Limite de 2 cartões atingido.
                 </p>
               )}
@@ -821,7 +821,7 @@ export default function Settings() {
               <MdOutlineCategory className="h-5 w-5" />
               Categorias
             </span>
-            <span className="text-xs ">
+            <span className="text-[13px] ">
               {userCreatedCategories.length}/25 personalizadas
             </span>
           </button>
@@ -853,7 +853,7 @@ export default function Settings() {
                           aria-label={`Remover categoria ${cat.name}`}
                           onClick={() => handleRemoveCategory(cat)}
                           disabled={categoryLoading}
-                          className="h-10 w-10 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
+                          className="h-11 w-11 rounded-sm bg-red-900/50 hover:bg-red-700 flex items-center justify-center text-white transition-colors cursor-pointer"
                         >
                           <MdDelete className="h-3 w-3" aria-hidden />
                         </button>
@@ -876,7 +876,7 @@ export default function Settings() {
                     Nova categoria
                   </p>
                   <div>
-                    <label htmlFor="settings-category-name" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Nome da categoria</label>
+                    <label htmlFor="settings-category-name" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>Nome da categoria</label>
                     <input
                       id="settings-category-name"
                       aria-invalid={!!categoryError}
@@ -889,12 +889,12 @@ export default function Settings() {
                     />
                   </div>
                   {categoryError && (
-                    <p id="settings-category-error" role="alert" className="text-xs flex items-center gap-1" style={{ color: "var(--red)" }}>
+                    <p id="settings-category-error" role="alert" className="text-[13px] flex items-center gap-1" style={{ color: "var(--red)" }}>
                       <FiAlertCircle className="h-3 w-3" aria-hidden /> {categoryError}
                     </p>
                   )}
                   {categorySuccess && (
-                    <p role="status" className="text-xs flex items-center gap-1" style={{ color: "var(--green)" }}>
+                    <p role="status" className="text-[13px] flex items-center gap-1" style={{ color: "var(--green)" }}>
                       <MdCheck className="h-3 w-3" aria-hidden /> {categorySuccess}
                     </p>
                   )}
@@ -947,7 +947,7 @@ export default function Settings() {
 
               {/* Seletor de conta */}
               <div>
-                <label htmlFor="settings-balance-account" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
+                <label htmlFor="settings-balance-account" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>
                   Conta
                 </label>
                 <select
@@ -978,7 +978,7 @@ export default function Settings() {
               {balanceAccountId && (
                 <>
                   <div>
-                    <label htmlFor="settings-balance-name" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
+                    <label htmlFor="settings-balance-name" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>
                       Nome da conta
                     </label>
                     <input
@@ -993,7 +993,7 @@ export default function Settings() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="settings-balance-value" className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
+                    <label htmlFor="settings-balance-value" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>
                       Saldo atual (R$)
                     </label>
                     <input
@@ -1012,12 +1012,12 @@ export default function Settings() {
               )}
 
               {balanceError && (
-                <p id="settings-balance-error" role="alert" className="text-xs flex items-center gap-1" style={{ color: "var(--red)" }}>
+                <p id="settings-balance-error" role="alert" className="text-[13px] flex items-center gap-1" style={{ color: "var(--red)" }}>
                   <FiAlertCircle className="h-3 w-3" aria-hidden /> {balanceError}
                 </p>
               )}
               {balanceSuccess && (
-                <p role="status" className="text-xs flex items-center gap-1" style={{ color: "var(--green)" }}>
+                <p role="status" className="text-[13px] flex items-center gap-1" style={{ color: "var(--green)" }}>
                   <MdCheck className="h-3 w-3" aria-hidden /> {balanceSuccess}
                 </p>
               )}
@@ -1038,7 +1038,7 @@ export default function Settings() {
                 )}
               </button>
 
-              <p className="text-xs" style={{ color: "var(--yellow)" }}>
+              <p className="text-[13px]" style={{ color: "var(--yellow)" }}>
                 ⚠️ O ajuste de saldo altera diretamente o valor armazenado no
                 banco, independente das transações.
               </p>
@@ -1102,10 +1102,10 @@ export default function Settings() {
                         >
                           {d.accountName}
                         </p>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px]">
                           <div>
                             <p
-                              className="uppercase tracking-wide text-[0.65rem]"
+                              className="uppercase tracking-wide text-[13px]"
                               style={{ color: "var(--text-muted)" }}
                             >
                               Saldo armazenado
@@ -1116,7 +1116,7 @@ export default function Settings() {
                           </div>
                           <div>
                             <p
-                              className="uppercase tracking-wide text-[0.65rem]"
+                              className="uppercase tracking-wide text-[13px]"
                               style={{ color: "var(--text-muted)" }}
                             >
                               Calculado pelas transações
@@ -1127,7 +1127,7 @@ export default function Settings() {
                           </div>
                           <div className="col-span-2">
                             <p
-                              className="uppercase tracking-wide text-[0.65rem]"
+                              className="uppercase tracking-wide text-[13px]"
                               style={{ color: "var(--text-muted)" }}
                             >
                               Diferença

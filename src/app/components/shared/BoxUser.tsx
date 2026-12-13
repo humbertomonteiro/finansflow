@@ -75,7 +75,7 @@ export const BoxUser = () => {
               {user?.name}
             </p>
           )}
-          <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+          <p className="text-[13px] mt-0.5" style={{ color: "var(--text-muted)" }}>
             {user?.email}
           </p>
         </div>

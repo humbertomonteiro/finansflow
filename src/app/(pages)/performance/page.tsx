@@ -61,7 +61,7 @@ export default function Performance() {
         }}
       >
         <p
-          className="text-xs font-semibold uppercase tracking-wider mb-4"
+          className="text-base font-semibold mb-4"
           style={{ color: "var(--text-secondary)" }}
         >
           Visão geral do mês
@@ -70,33 +70,30 @@ export default function Performance() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
           {/* Receitas */}
           <div className="flex flex-col gap-1">
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="type-label">
               Receitas
             </p>
             <p
-              className="money text-xl font-medium"
+              className="money text-2xl font-semibold"
               style={{ color: "var(--green)" }}
             >
               {fmt(metrics?.revenues ?? 0)}
-            </p>
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-              Recebido: {fmt(metrics?.revenuesPaid ?? 0)}
             </p>
           </div>
 
           {/* Despesas */}
           <div className="flex flex-col gap-1">
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="type-label">
               Despesas
             </p>
             <p
-              className="money text-xl font-medium"
+              className="money text-2xl font-semibold"
               style={{ color: "var(--red)" }}
             >
               {fmt(metrics?.expenses ?? 0)}
             </p>
             {highestCategory && highestCategory.percentage > 0 && (
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+              <p className="type-meta">
                 Maior:{" "}
                 <span style={{ color: "var(--text-secondary)" }}>
                   {highestCategory.categoryName}
@@ -108,11 +105,11 @@ export default function Performance() {
 
           {/* Balanço */}
           <div className="flex flex-col gap-1">
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="type-label">
               Balanço
             </p>
             <p
-              className="money text-xl font-medium"
+              className="money text-2xl font-semibold"
               style={{
                 color:
                   (metrics?.futureBalance ?? 0) >= 0
@@ -122,11 +119,6 @@ export default function Performance() {
             >
               {fmt(metrics?.futureBalance ?? 0)}
             </p>
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-              {(metrics?.futureBalance ?? 0) >= 0
-                ? "Sobra para poupar"
-                : "Déficit no mês"}
-            </p>
           </div>
         </div>
 
@@ -134,13 +126,13 @@ export default function Performance() {
         <div>
           <div className="flex items-center justify-between mb-2">
             <p
-              className="text-xs font-medium"
+              className="text-sm font-medium"
               style={{ color: "var(--text-secondary)" }}
             >
               Comprometimento da renda
             </p>
             <p
-              className="text-xs font-semibold"
+              className="text-base font-semibold"
               style={{ color: getRatioColor(expenseRatio) }}
             >
               {expenseRatio !== null ? `${expenseRatio.toFixed(1)}%` : "—"}
@@ -160,7 +152,7 @@ export default function Performance() {
             />
           </div>
           <p
-            className="text-xs mt-1.5"
+            className="text-[13px] font-medium mt-2"
             style={{ color: getRatioColor(expenseRatio) }}
           >
             {getRatioLabel(expenseRatio)}
@@ -182,7 +174,7 @@ export default function Performance() {
           }}
         >
           <p
-            className="text-xs font-semibold uppercase tracking-wider mb-4"
+            className="text-base font-semibold mb-4"
             style={{ color: "var(--text-muted)" }}
           >
             Histórico mensal
@@ -195,7 +187,7 @@ export default function Performance() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <p
-              className="text-xs font-semibold uppercase tracking-wider mb-3"
+              className="text-base font-semibold mb-3"
               style={{
                 color: "var(--text-secondary)",
               }}
@@ -208,7 +200,7 @@ export default function Performance() {
           </div>
           <div>
             <p
-              className="text-xs font-semibold uppercase tracking-wider mb-3"
+              className="text-base font-semibold mb-3"
               style={{
                 color: "var(--text-secondary)",
               }}

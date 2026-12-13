@@ -129,7 +129,7 @@ export default function Register() {
                 <div key={name} className="flex flex-col gap-1.5">
                   <label
                     htmlFor={name}
-                    className="text-xs font-medium"
+                    className="text-[13px] font-medium"
                     style={{ color: "var(--text-secondary)" }}
                   >
                     {label}
@@ -159,7 +159,7 @@ export default function Register() {
                   {hint && (
                     <p
                       id={`${name}-hint`}
-                      className="text-xs"
+                      className="text-[13px]"
                       style={{ color: "var(--text-muted)" }}
                     >
                       {hint}

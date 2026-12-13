@@ -116,7 +116,7 @@ function EditCardModal({
           <div className="col-span-2">
             <label
               htmlFor="edit-card-name"
-              className="text-xs mb-1 block"
+              className="text-[13px] font-medium mb-1.5 block"
               style={{ color: "var(--text-muted)" }}
             >
               Nome
@@ -134,7 +134,7 @@ function EditCardModal({
           <div>
             <label
               htmlFor="edit-card-limit"
-              className="text-xs mb-1 block"
+              className="text-[13px] font-medium mb-1.5 block"
               style={{ color: "var(--text-muted)" }}
             >
               Limite (R$)
@@ -151,7 +151,7 @@ function EditCardModal({
           </div>
           <div>
             <label
-              className="text-xs mb-1 block"
+              className="text-[13px] font-medium mb-1.5 block"
               style={{ color: "var(--text-muted)" }}
             >
               Cor
@@ -183,7 +183,7 @@ function EditCardModal({
           <div>
             <label
               htmlFor="edit-card-closing"
-              className="text-xs mb-1 block"
+              className="text-[13px] font-medium mb-1.5 block"
               style={{ color: "var(--text-muted)" }}
             >
               Dia fechamento
@@ -201,7 +201,7 @@ function EditCardModal({
           <div>
             <label
               htmlFor="edit-card-due"
-              className="text-xs mb-1 block"
+              className="text-[13px] font-medium mb-1.5 block"
               style={{ color: "var(--text-muted)" }}
             >
               Dia vencimento
@@ -219,7 +219,7 @@ function EditCardModal({
         </div>
 
         {error && (
-          <p id="edit-card-error" role="alert" className="text-xs" style={{ color: "var(--red)" }}>
+          <p id="edit-card-error" role="alert" className="text-[13px]" style={{ color: "var(--red)" }}>
             {error}
           </p>
         )}
@@ -235,70 +235,141 @@ function EditCardModal({
   );
 }
 
-// ── Linha de lançamento (compartilhada entre fatura e histórico) ─────────────
+// ── Linha de lançamento expansível (mesma anatomia da transação) ─────────────
+// Fechada: descrição 16px (+ 1/3x discreto) e valor 16px; a própria
+// linha expande (sem botão de seta). Expandida: descrição completa,
+// tipo, cartão, data, categoria, parcela e ações de 44px.
 function BillEntryRow({
   entry,
+  categoryName,
+  cardName,
+  expanded,
+  onToggle,
   onEditTx,
   onDeleteTx,
 }: {
   entry: BillEntry;
+  categoryName: string;
+  cardName: string;
+  expanded: boolean;
+  onToggle: () => void;
   onEditTx: (txId: string) => void;
   onDeleteTx: (txId: string) => void;
 }) {
+  const detailRows: { label: string; value: string }[] = [
+    { label: "Tipo", value: "Compra de cartão" },
+    { label: "Cartão", value: cardName },
+    { label: "Data da compra", value: fmtCivilDate(entry.date) },
+    { label: "Categoria", value: categoryName },
+    ...(entry.installment
+      ? [
+          {
+            label: "Parcela",
+            value: `${entry.installment.current} de ${entry.installment.total} · total ${fmt(
+              entry.amount * entry.installment.total
+            )}`,
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <div
-      className="flex items-center justify-between py-2.5 border-b last:border-b-0"
-      style={{ borderColor: "var(--border-subtle)" }}
-    >
-      <div>
-        <div className="flex items-center gap-1.5">
+    <div style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
+        aria-label={`${expanded ? "Recolher" : "Expandir"} detalhes de ${entry.description}`}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onToggle();
+          }
+        }}
+        className="flex items-center gap-3 py-3.5 min-h-[56px] cursor-pointer rounded-md"
+        onClick={onToggle}
+      >
+        <div className="flex-1 min-w-0">
           <p
-            className="text-sm font-medium"
+            className="text-base font-semibold truncate leading-snug"
             style={{ color: "var(--text-primary)" }}
           >
             {entry.description}
           </p>
           {entry.installment && (
-            <span
-              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-              style={{
-                background: "var(--bg-overlay)",
-                color: "var(--text-muted)",
-              }}
-            >
+            <p className="type-meta leading-snug">
               {entry.installment.current}/{entry.installment.total}x
-            </span>
+            </p>
           )}
         </div>
-        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-          {fmtCivilDate(entry.date)}
-        </p>
-      </div>
-      <div className="flex items-center gap-1.5">
-        <p className="text-sm font-semibold" style={{ color: "var(--red)" }}>
+        <p
+          className="shrink-0 text-base font-semibold tabular-nums"
+          style={{ color: "var(--red)" }}
+        >
           -{fmt(entry.amount)}
         </p>
-        <button
-          type="button"
-          aria-label={`Editar lançamento ${entry.description}`}
-          onClick={() => onEditTx(entry.txId)}
-          className="w-10 h-10 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
-          style={{ background: "var(--bg-overlay)" }}
-          title="Editar"
-        >
-          <FiEdit2 className="h-3 w-3" style={{ color: "var(--text-muted)" }} />
-        </button>
-        <button
-          type="button"
-          aria-label={`Apagar lançamento ${entry.description}`}
-          onClick={() => onDeleteTx(entry.txId)}
-          className="w-10 h-10 rounded-md flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
-          style={{ background: "var(--red-dim)" }}
-          title="Apagar"
-        >
-          <FiTrash2 className="h-3 w-3" style={{ color: "var(--red)" }} />
-        </button>
       </div>
+
+      {expanded && (
+        <div className="pb-5 pt-2 animate-[fadeIn_0.15s_ease-out]">
+          <div className="max-w-xl flex flex-col gap-4">
+            {/* Descrição completa, sem truncar */}
+            <div className="flex flex-col gap-1">
+              <p
+                className="text-[13px] font-medium"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                Descrição
+              </p>
+              <p
+                className="text-base leading-relaxed break-words"
+                style={{ color: "var(--text-primary)" }}
+              >
+                {entry.description}
+              </p>
+            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+              {detailRows.map((row) => (
+                <div key={row.label} className="flex flex-col gap-1">
+                  <dt
+                    className="text-[13px] font-medium"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    {row.label}
+                  </dt>
+                  <dd
+                    className="text-[15px] font-medium break-words"
+                    style={{ color: "var(--text-primary)" }}
+                  >
+                    {row.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => onEditTx(entry.txId)}
+                className="button button-ghost min-h-[44px]"
+              >
+                Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => onDeleteTx(entry.txId)}
+                className="button min-h-[44px]"
+                style={{
+                  background: "var(--red-dim)",
+                  color: "var(--red)",
+                  border: "1px solid var(--red-border)",
+                }}
+              >
+                Apagar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -308,7 +379,7 @@ function CycleStatusChip({ cycle }: { cycle: InvoiceCycleSummary }) {
   if (cycle.status === "paid") {
     return (
       <span
-        className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full"
+        className="flex items-center gap-1 text-[13px] font-semibold px-3 py-1.5 rounded-full"
         style={{ background: "var(--green-dim)", color: "var(--green)" }}
       >
         <FiCheck className="h-3 w-3" />
@@ -319,7 +390,7 @@ function CycleStatusChip({ cycle }: { cycle: InvoiceCycleSummary }) {
   if (cycle.partiallyPaid) {
     return (
       <span
-        className="text-xs px-2.5 py-1 rounded-full"
+        className="text-[13px] px-3 py-1.5 rounded-full"
         style={{ background: "var(--red-dim)", color: "var(--red)" }}
       >
         Parcial
@@ -329,7 +400,7 @@ function CycleStatusChip({ cycle }: { cycle: InvoiceCycleSummary }) {
   if (cycle.status === "overdue") {
     return (
       <span
-        className="text-xs px-2.5 py-1 rounded-full"
+        className="text-[13px] px-3 py-1.5 rounded-full"
         style={{ background: "var(--red-dim)", color: "var(--red)" }}
       >
         Vencida
@@ -339,7 +410,7 @@ function CycleStatusChip({ cycle }: { cycle: InvoiceCycleSummary }) {
   if (cycle.status === "open") {
     return (
       <span
-        className="text-xs px-2.5 py-1 rounded-full"
+        className="text-[13px] px-3 py-1.5 rounded-full"
         style={{
           background: "var(--bg-overlay)",
           color: "var(--text-secondary)",
@@ -351,7 +422,7 @@ function CycleStatusChip({ cycle }: { cycle: InvoiceCycleSummary }) {
   }
   return (
     <span
-      className="text-xs px-2.5 py-1 rounded-full"
+      className="text-[13px] px-3 py-1.5 rounded-full"
       style={{ background: "var(--red-dim)", color: "var(--red)" }}
     >
       Fechada
@@ -402,12 +473,12 @@ function CycleCategoryChart({
       className="px-5 py-4 flex flex-col gap-3"
       style={{ borderTop: "1px solid var(--border-subtle)" }}
     >
-      <p
-        className="text-[10px] font-semibold uppercase tracking-wider"
-        style={{ color: "var(--text-secondary)" }}
+      <h3
+        className="text-base font-semibold"
+        style={{ color: "var(--text-primary)" }}
       >
         Gastos por categoria
-      </p>
+      </h3>
       <CategoryExpensesChart dataCategoryExpenses={cardExpenses} />
     </div>
   );
@@ -504,7 +575,7 @@ function InstallmentsSection({
       <button
         onClick={() => setOpen((p) => !p)}
         aria-expanded={open}
-        className="w-full flex items-center justify-between px-5 py-3 text-sm transition-all"
+        className="w-full flex items-center justify-between px-5 py-3 text-base transition-all min-h-[44px]"
         style={{ color: "var(--text-secondary)" }}
       >
         <span>
@@ -529,19 +600,19 @@ function InstallmentsSection({
               <div key={item.id} className="flex flex-col gap-1.5">
                 <div className="flex items-start justify-between gap-2">
                   <p
-                    className="text-sm font-medium leading-tight"
+                    className="text-base font-semibold leading-snug"
                     style={{ color: "var(--text-primary)" }}
                   >
                     {item.description}
                   </p>
                   <div className="flex items-center gap-2 shrink-0">
                     <p
-                      className="text-sm font-bold"
+                      className="text-base font-semibold tabular-nums"
                       style={{ color: "var(--red)" }}
                     >
                       {fmt(item.amountPerInstallment)}
                       <span
-                        className="text-xs font-normal ml-0.5"
+                        className="text-[13px] font-normal ml-1"
                         style={{ color: "var(--text-muted)" }}
                       >
                         /mês
@@ -561,7 +632,7 @@ function InstallmentsSection({
                     />
                   </div>
                   <span
-                    className="text-xs whitespace-nowrap tabular-nums"
+                    className="text-[13px] whitespace-nowrap tabular-nums"
                     style={{ color: "var(--text-muted)" }}
                   >
                     parcela {item.currentInstallment} de {item.total} ·{" "}
@@ -576,23 +647,18 @@ function InstallmentsSection({
 
           {cycleRows.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p
-                className="text-[10px] font-semibold uppercase tracking-wider"
-                style={{ color: "var(--text-disabled)" }}
-              >
-                Previsão de parcelas por fatura
-              </p>
+              <p className="type-label">Previsão de parcelas por fatura</p>
               {cycleRows.map((row) => (
                 <div key={row.cycle.key}>
                   <div className="flex items-center justify-between mb-1">
                     <p
-                      className="text-xs font-semibold"
+                      className="text-[13px] font-semibold"
                       style={{ color: "var(--text-primary)" }}
                     >
                       {cyclePeriodLabel(row.cycle)}
                     </p>
                     <p
-                      className="text-xs font-bold"
+                      className="text-[13px] font-semibold tabular-nums"
                       style={{ color: "var(--red)" }}
                     >
                       -{fmt(row.total)}
@@ -604,10 +670,7 @@ function InstallmentsSection({
                         key={`${item.txId}-${i}`}
                         className="flex items-center justify-between gap-2"
                       >
-                        <p
-                          className="text-xs"
-                          style={{ color: "var(--text-muted)" }}
-                        >
+                        <p className="type-meta">
                           {item.description}{" "}
                           <span style={{ color: "var(--text-disabled)" }}>
                             {item.installment?.current}/
@@ -615,10 +678,7 @@ function InstallmentsSection({
                           </span>
                         </p>
                         <span className="flex items-center gap-2">
-                          <p
-                            className="text-xs"
-                            style={{ color: "var(--text-secondary)" }}
-                          >
+                          <p className="type-detail-value">
                             -{fmt(item.amount)}
                           </p>
                           {actionButtons(item.txId)}
@@ -673,6 +733,8 @@ function CreditCardSection({
   }, [cardInvoices, card.id, openSummary]);
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  // Accordion dos lançamentos: um expandido por vez
+  const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
   const selectedIndex = useMemo(() => {
     const bySelected = cycles.findIndex((c) => c.key === selectedKey);
     if (bySelected >= 0) return bySelected;
@@ -741,12 +803,12 @@ function CreditCardSection({
             </div>
             <div>
               <p
-                className="font-semibold text-sm"
+                className="font-semibold text-base"
                 style={{ color: "var(--text-primary)" }}
               >
                 {card.name}
               </p>
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+              <p className="type-meta">
                 Fecha dia {card.closingDay} · Vence dia {card.dueDay}
               </p>
             </div>
@@ -754,7 +816,7 @@ function CreditCardSection({
           <div className="flex items-center gap-2">
             <button
               onClick={onEdit}
-              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
+              className="w-11 h-11 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
               style={{
                 background: "var(--bg-overlay)",
                 border: "1px solid transparent",
@@ -769,7 +831,7 @@ function CreditCardSection({
             </button>
             <button
               onClick={onDelete}
-              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
+              className="w-11 h-11 rounded-lg flex items-center justify-center transition-all opacity-60 hover:opacity-100"
               style={{
                 background: "var(--red-dim)",
                 border: "1px solid transparent",
@@ -801,7 +863,7 @@ function CreditCardSection({
               style={{ width: `${usagePercent}%`, background: statusColor }}
             />
           </div>
-          <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
+          <p className="type-meta mt-1.5">
             {usagePercent.toFixed(0)}% comprometido · {fmt(available)}{" "}
             disponível de {fmt(card.creditLimit)}
           </p>
@@ -819,7 +881,7 @@ function CreditCardSection({
         >
           <div className="min-w-0">
             <p
-              className="text-xs font-medium"
+              className="text-[13px] font-medium"
               style={{ color: "var(--text-primary)" }}
             >
               Fatura {cyclePeriodLabel(payable)} ·{" "}
@@ -828,13 +890,13 @@ function CreditCardSection({
                 : `vence ${fmtCivilDate(payable.dueDate)}`}
             </p>
             <p
-              className="text-base font-bold mt-0.5"
+              className="money text-xl font-semibold mt-1"
               style={{ color: "var(--text-primary)" }}
             >
               {fmt(payable.remaining)}
               {payable.partiallyPaid && (
                 <span
-                  className="text-xs font-normal ml-2"
+                  className="text-[13px] font-normal ml-2"
                   style={{ color: "var(--text-muted)" }}
                 >
                   pago {fmt(payable.paid)} de {fmt(payable.total)}
@@ -845,7 +907,7 @@ function CreditCardSection({
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setSelectedKey(payable.key)}
-              className="text-xs px-2.5 py-1.5 rounded-xl font-medium transition-all cursor-pointer"
+              className="text-sm px-3 min-h-[44px] rounded-xl font-medium transition-all cursor-pointer"
               style={{
                 background: "var(--bg-overlay)",
                 color: "var(--text-secondary)",
@@ -856,7 +918,7 @@ function CreditCardSection({
             </button>
             <button
               onClick={() => onPay(payable)}
-              className="text-xs px-3 py-1.5 rounded-xl font-medium transition-all cursor-pointer"
+              className="text-sm px-4 min-h-[44px] rounded-xl font-semibold transition-all cursor-pointer"
               style={{
                 background: "var(--accent-dim)",
                 color: "var(--accent-light)",
@@ -870,7 +932,7 @@ function CreditCardSection({
       ) : (
         openSummary && (
           <p
-            className="px-5 py-2.5 text-xs"
+            className="px-5 py-3 text-[13px]"
             style={{
               color: "var(--text-muted)",
               borderBottom: "1px solid var(--border-subtle)",
@@ -894,7 +956,7 @@ function CreditCardSection({
                 canPrev && setSelectedKey(cycles[selectedIndex - 1].key)
               }
               disabled={!canPrev}
-              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all"
+              className="w-11 h-11 rounded-lg flex items-center justify-center transition-all"
               style={navButtonStyle(canPrev)}
               title="Fatura anterior"
               aria-label="Fatura anterior"
@@ -904,7 +966,7 @@ function CreditCardSection({
             <span className="flex items-center gap-2">
               <span
                 aria-live="polite"
-                className="text-sm font-medium text-center"
+                className="text-base font-semibold text-center"
                 style={{ color: "var(--text-primary)" }}
               >
                 {cyclePeriodLabel(cycle)}
@@ -916,7 +978,7 @@ function CreditCardSection({
                 canNext && setSelectedKey(cycles[selectedIndex + 1].key)
               }
               disabled={!canNext}
-              className="w-10 h-10 rounded-lg flex items-center justify-center transition-all"
+              className="w-11 h-11 rounded-lg flex items-center justify-center transition-all"
               style={navButtonStyle(canNext)}
               title="Próxima fatura"
               aria-label="Próxima fatura"
@@ -931,25 +993,22 @@ function CreditCardSection({
             style={{ borderBottom: "1px solid var(--border-subtle)" }}
           >
             <div>
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                Total do ciclo
-              </p>
+              <p className="type-label">Total do ciclo</p>
               <p
-                className="text-xl font-bold mt-0.5"
+                className="money text-[28px] font-semibold leading-none mt-1.5"
                 style={{ color: "var(--text-primary)" }}
               >
                 {fmt(cycle.total)}
               </p>
               {cycle.paid > 0 && cycle.remaining > 0 && (
                 <p
-                  className="text-xs mt-0.5"
-                  style={{ color: "var(--text-muted)" }}
+                  className="type-meta mt-1.5"
                 >
                   Pago {fmt(cycle.paid)} · restam {fmt(cycle.remaining)}
                 </p>
               )}
             </div>
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="type-meta">
               {cycle.status === "open"
                 ? `fecha ${fmtCivilDate(cycle.end)}`
                 : `vence ${fmtCivilDate(cycle.dueDate)}`}
@@ -971,14 +1030,28 @@ function CreditCardSection({
                 description="Compras feitas neste período aparecem aqui."
               />
             ) : (
-              entries.map((entry, i) => (
-                <BillEntryRow
-                  key={`${entry.txId}-${i}`}
-                  entry={entry}
-                  onEditTx={onEditTx}
-                  onDeleteTx={onDeleteTx}
-                />
-              ))
+              entries.map((entry, i) => {
+                const entryKey = `${entry.txId}-${i}`;
+                return (
+                  <BillEntryRow
+                    key={entryKey}
+                    entry={entry}
+                    categoryName={
+                      categories.find((c) => c.id === entry.categoryId)
+                        ?.name ?? "Sem categoria"
+                    }
+                    cardName={card.name}
+                    expanded={expandedEntry === entryKey}
+                    onToggle={() =>
+                      setExpandedEntry((prev) =>
+                        prev === entryKey ? null : entryKey
+                      )
+                    }
+                    onEditTx={onEditTx}
+                    onDeleteTx={onDeleteTx}
+                  />
+                );
+              })
             )}
           </div>
 
@@ -1062,7 +1135,7 @@ function EditTransactionModal({
     <Modal title="Editar transação" onClose={onClose} maxWidthClass="max-w-sm">
         {isInstallment && (
           <p
-            className="text-xs px-3 py-2 rounded-lg"
+            className="text-[13px] px-3 py-2.5 rounded-lg"
             style={{ background: "var(--bg-overlay)", color: "var(--text-muted)" }}
           >
             Parcelamento {installmentsCount}x · Alterar o valor atualiza todas as parcelas não pagas.
@@ -1071,7 +1144,7 @@ function EditTransactionModal({
 
         <div className="flex flex-col gap-3">
           <div>
-            <label htmlFor="edit-tx-description" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+            <label htmlFor="edit-tx-description" className="text-[13px] font-medium mb-1.5 block" style={{ color: "var(--text-muted)" }}>
               Descrição
             </label>
             <input
@@ -1085,7 +1158,7 @@ function EditTransactionModal({
           </div>
 
           <div>
-            <label htmlFor="edit-tx-amount" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+            <label htmlFor="edit-tx-amount" className="text-[13px] font-medium mb-1.5 block" style={{ color: "var(--text-muted)" }}>
               {isInstallment ? `Valor por parcela (R$)` : "Valor (R$)"}
             </label>
             <input
@@ -1101,7 +1174,7 @@ function EditTransactionModal({
           </div>
 
           <div>
-            <label htmlFor="edit-tx-category" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+            <label htmlFor="edit-tx-category" className="text-[13px] font-medium mb-1.5 block" style={{ color: "var(--text-muted)" }}>
               Categoria
             </label>
             <select
@@ -1121,7 +1194,7 @@ function EditTransactionModal({
         </div>
 
         {error && (
-          <p id="edit-tx-error" role="alert" className="text-xs" style={{ color: "var(--red)" }}>
+          <p id="edit-tx-error" role="alert" className="text-[13px]" style={{ color: "var(--red)" }}>
             {error}
           </p>
         )}
@@ -1205,7 +1278,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
       }}
     >
       <p
-        className="text-sm font-semibold"
+        className="text-base font-semibold"
         style={{ color: "var(--text-primary)" }}
       >
         Novo cartão
@@ -1215,7 +1288,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
         <div className="col-span-2">
           <label
             htmlFor="new-card-name"
-            className="text-xs mb-1 block"
+            className="text-[13px] font-medium mb-1.5 block"
             style={{ color: "var(--text-muted)" }}
           >
             Nome
@@ -1233,7 +1306,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
         <div>
           <label
             htmlFor="new-card-limit"
-            className="text-xs mb-1 block"
+            className="text-[13px] font-medium mb-1.5 block"
             style={{ color: "var(--text-muted)" }}
           >
             Limite (R$)
@@ -1250,7 +1323,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
         </div>
         <div>
           <label
-            className="text-xs mb-1 block"
+            className="text-[13px] font-medium mb-1.5 block"
             style={{ color: "var(--text-muted)" }}
           >
             Cor
@@ -1282,7 +1355,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
         <div>
           <label
             htmlFor="new-card-closing"
-            className="text-xs mb-1 block"
+            className="text-[13px] font-medium mb-1.5 block"
             style={{ color: "var(--text-muted)" }}
           >
             Dia fechamento
@@ -1300,7 +1373,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
         <div>
           <label
             htmlFor="new-card-due"
-            className="text-xs mb-1 block"
+            className="text-[13px] font-medium mb-1.5 block"
             style={{ color: "var(--text-muted)" }}
           >
             Dia vencimento
@@ -1318,7 +1391,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
       </div>
 
       {error && (
-        <p id="new-card-error" role="alert" className="text-xs" style={{ color: "var(--red)" }}>
+        <p id="new-card-error" role="alert" className="text-[13px]" style={{ color: "var(--red)" }}>
           {error}
         </p>
       )}
@@ -1406,7 +1479,7 @@ export default function CreditCardsPage() {
         {canAdd && !showForm && (
           <button
             onClick={() => setShowForm(true)}
-            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-all button button-primary"
+            className="flex items-center gap-1.5 text-sm px-4 min-h-[44px] rounded-lg transition-all button button-primary"
           >
             <FiPlus className="h-3.5 w-3.5" />
             Novo cartão

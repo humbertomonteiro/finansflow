@@ -75,10 +75,6 @@ export default function Dashboard() {
     ? `${goalsWarn} em atenção`
     : `${goalsEntries.length}/${goalsEntries.length} ok`;
 
-  const goalsInfoText = hasGoals
-    ? `${goalsTotalPct.toFixed(0)}% do orçamento usado`
-    : "Defina limites por categoria";
-
   // Qual modal está aberto (null = nenhum)
   const [activeModal, setActiveModal] = useState<DashboardModalType | null>(
     null
@@ -134,7 +130,6 @@ export default function Dashboard() {
               icon={<RiMoneyDollarCircleLine className="h-5 w-5 text-white" />}
               color="var(--chip-balance)"
               highligth
-              info="Soma de todas as contas"
               onClick={() => setActiveModal("balance")}
             />
           </div>
@@ -145,7 +140,6 @@ export default function Dashboard() {
             title="Receitas"
             icon={<RiArrowUpCircleLine className="h-5 w-5 text-white" />}
             color="var(--chip-income)"
-            info={`Recebido: ${fmt(metrics.revenuesPaid ?? 0)}`}
             onClick={() => setActiveModal("revenues")}
           />
 
@@ -155,7 +149,6 @@ export default function Dashboard() {
             title="Despesas"
             icon={<RiArrowDownCircleLine className="h-5 w-5 text-white" />}
             color="var(--chip-expense)"
-            info={`Pago: ${fmt(metrics.expensesPaid ?? 0)}`}
             onClick={() => setActiveModal("expenses")}
           />
 
@@ -165,7 +158,6 @@ export default function Dashboard() {
             title="Balanço do mês"
             icon={<TbScale className="h-5 w-5 text-white" />}
             color="var(--chip-net)"
-            info="Receitas − Despesas"
             onClick={() => setActiveModal("monthly")}
           />
 
@@ -175,7 +167,6 @@ export default function Dashboard() {
             title="Saldo projetado"
             icon={<TbTrendingUp className="h-5 w-5 text-white" />}
             color="var(--chip-projection)"
-            info="Saldo atual + tudo pendente"
             onClick={() => setActiveModal("projection")}
           />
 
@@ -191,7 +182,7 @@ export default function Dashboard() {
                 setActiveModal("goals");
               }
             }}
-            className="relative flex flex-col gap-3 rounded-sm p-4 overflow-hidden transition-all duration-200 group cursor-pointer col-span-2 lg:col-span-1"
+            className="relative flex flex-col justify-between gap-4 rounded-xl p-5 overflow-hidden transition-all duration-200 group cursor-pointer col-span-2 lg:col-span-1"
             style={{
               background: "var(--bg-surface)",
               border: "1px solid var(--border-default)",
@@ -206,40 +197,23 @@ export default function Dashboard() {
 
             {/* Header */}
             <div className="flex items-center justify-between">
-              <p className="text-gray-500 text-sm md:text-xs font-medium uppercase tracking-wider">
-                Metas
-              </p>
-              <div className="flex items-center gap-2">
-                <span
-                  className="text-[10px] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  ver detalhes
-                </span>
-                <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center bg-orange-600"
-                  style={{ opacity: 0.9 }}
-                >
-                  <FiTarget className="h-5 w-5 text-white" />
-                </div>
+              <p className="type-label">Metas</p>
+              <div
+                className="w-9 h-9 rounded-lg flex items-center justify-center bg-orange-600 shrink-0"
+                style={{ opacity: 0.9 }}
+                aria-hidden
+              >
+                <FiTarget className="h-5 w-5 text-white" />
               </div>
             </div>
 
             {/* Valor */}
-            <div>
-              <p
-                className="text-lg md:text-2xl font-medium leading-none"
-                style={{ color: goalsStatusColor }}
-              >
-                {goalsValueText}
-              </p>
-              <p
-                className="text-xs mt-1.5"
-                style={{ color: "var(--text-muted)" }}
-              >
-                {goalsInfoText}
-              </p>
-            </div>
+            <p
+              className="text-xl md:text-2xl font-semibold leading-none"
+              style={{ color: goalsStatusColor }}
+            >
+              {goalsValueText}
+            </p>
 
             {/* Mini barra de progresso */}
             {hasGoals && (
@@ -298,13 +272,13 @@ export default function Dashboard() {
                   style={{ color: "var(--red)" }}
                 />
                 <p
-                  className="text-sm font-semibold"
+                  className="text-base font-semibold"
                   style={{ color: "var(--text-primary)" }}
                 >
                   Em atraso
                 </p>
                 <span
-                  className="ml-auto text-xs px-2 py-0.5 rounded-full"
+                  className="ml-auto text-[13px] font-semibold px-2.5 py-1 rounded-full"
                   style={{ background: "var(--red-dim)", color: "var(--red)" }}
                 >
                   {overdueTransactions.length}
@@ -334,13 +308,13 @@ export default function Dashboard() {
                   style={{ color: "var(--yellow)" }}
                 />
                 <p
-                  className="text-sm font-semibold"
+                  className="text-base font-semibold"
                   style={{ color: "var(--text-primary)" }}
                 >
                   Vencendo em breve
                 </p>
                 <span
-                  className="ml-auto text-xs px-2 py-0.5 rounded-full"
+                  className="ml-auto text-[13px] font-semibold px-2.5 py-1 rounded-full"
                   style={{
                     background: "var(--yellow-dim)",
                     color: "var(--yellow)",
@@ -360,14 +334,12 @@ export default function Dashboard() {
       {/* ── Gastos por categoria ─────────────────────── */}
       {dataCategoryExpenses && dataCategoryExpenses.expenses.length > 0 && (
         <div>
-          <p
-            className="text-sm font-semibold mb-3"
-            style={{
-              color: "var(--text-muted)",
-            }}
+          <h2
+            className="text-base font-semibold mb-3"
+            style={{ color: "var(--text-primary)" }}
           >
             Gastos por categoria
-          </p>
+          </h2>
           <CategoryExpensesSummary
             dataCategoryExpenses={dataCategoryExpenses}
           />

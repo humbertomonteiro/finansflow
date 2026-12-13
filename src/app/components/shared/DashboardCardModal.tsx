@@ -242,7 +242,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
       >
         <div>
           <p
-            className="text-xs mb-1"
+            className="text-[13px] mb-1"
             style={{ color: "var(--text-secondary)" }}
           >
             Total consolidado
@@ -254,7 +254,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
             {fmt(currentBalance)}
           </p>
         </div>
-        <p className="text-xs" style={{ color: "rgba(199,210,254,0.5)" }}>
+        <p className="text-[13px]" style={{ color: "rgba(199,210,254,0.5)" }}>
           {accounts?.length ?? 0} conta
           {(accounts?.length ?? 0) !== 1 ? "s" : ""}
         </p>
@@ -275,7 +275,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
             >
               <label
                 htmlFor={`edit-account-name-${acc.id}`}
-                className="text-xs"
+                className="text-[13px]"
                 style={{ color: "var(--text-secondary)" }}
               >
                 Nome da conta
@@ -290,7 +290,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
               />
               <label
                 htmlFor={`edit-account-balance-${acc.id}`}
-                className="text-xs"
+                className="text-[13px]"
                 style={{ color: "var(--text-secondary)" }}
               >
                 Saldo
@@ -315,7 +315,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
                 />
               </div>
               {error && (
-                <p role="alert" className="text-xs" style={{ color: "var(--red)" }}>
+                <p role="alert" className="text-[13px]" style={{ color: "var(--red)" }}>
                   {error}
                 </p>
               )}
@@ -323,14 +323,14 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
                 <button
                   onClick={() => saveEdit(acc)}
                   disabled={saving}
-                  className="button button-primary h-8 px-3 text-xs flex-1"
+                  className="button button-primary h-8 px-3 text-[13px] flex-1"
                 >
                   <FiCheck className="h-3 w-3" />
                   {saving ? "Salvando..." : "Salvar"}
                 </button>
                 <button
                   onClick={cancelEdit}
-                  className="button button-ghost h-8 px-3 text-xs"
+                  className="button button-ghost h-8 px-3 text-[13px]"
                 >
                   Cancelar
                 </button>
@@ -354,7 +354,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
                   {acc.name}
                 </p>
                 <p
-                  className="money text-xs mt-0.5"
+                  className="money text-[13px] mt-0.5"
                   style={{ color: "var(--text-secondary)" }}
                 >
                   {fmt(acc.balance)}
@@ -403,7 +403,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
       </div>
 
       <p
-        className="text-xs text-center pb-1"
+        className="text-[13px] text-center pb-1"
         style={{ color: "var(--text-muted)" }}
       >
         Para criar ou remover contas, acesse{" "}
@@ -456,7 +456,7 @@ function RevenuesModal({ onClose }: { onClose: () => void }) {
           />
         </div>
         <div
-          className="flex justify-between text-xs"
+          className="flex justify-between text-[13px]"
           style={{ color: "var(--text-muted)" }}
         >
           <span>{pct.toFixed(0)}% recebido</span>
@@ -469,7 +469,7 @@ function RevenuesModal({ onClose }: { onClose: () => void }) {
       {/* Total em destaque */}
       <div className="flex items-center justify-between">
         <p
-          className="text-xs uppercase tracking-wider"
+          className="type-label"
           style={{ color: "var(--text-muted)" }}
         >
           Total previsto
@@ -564,7 +564,7 @@ function ExpensesModal() {
           />
         </div>
         <div
-          className="flex justify-between text-xs"
+          className="flex justify-between text-[13px]"
           style={{ color: "var(--text-muted)" }}
         >
           <span>{pct.toFixed(0)}% pago</span>
@@ -578,7 +578,7 @@ function ExpensesModal() {
       {top5.length > 0 && (
         <div className="flex flex-col gap-1">
           <p
-            className="text-xs uppercase tracking-wider mb-2"
+            className="type-label mb-2"
             style={{ color: "var(--text-muted)" }}
           >
             Top categorias
@@ -603,7 +603,7 @@ function ExpensesModal() {
                 </span>
                 <div className="flex items-center gap-3">
                   <span
-                    className="text-xs"
+                    className="text-[13px]"
                     style={{ color: "var(--text-muted)" }}
                   >
                     {cat.percentage.toFixed(1)}%
@@ -682,7 +682,7 @@ function MonthlyModal() {
           }`,
         }}
       >
-        <p className="text-xs mb-1" style={{ color: "var(--text-muted)" }}>
+        <p className="text-[13px] mb-1" style={{ color: "var(--text-muted)" }}>
           Balanço deste mês
         </p>
         <p
@@ -704,7 +704,7 @@ function MonthlyModal() {
               border: "1px solid var(--border-subtle)",
             }}
           >
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
               Mês anterior
             </p>
             <p
@@ -725,7 +725,7 @@ function MonthlyModal() {
               border: "1px solid var(--border-subtle)",
             }}
           >
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
               Variação
             </p>
             <div className="flex items-center gap-1.5">
@@ -761,7 +761,7 @@ function MonthlyModal() {
         }}
       >
         <p
-          className="text-xs uppercase tracking-wider mb-3"
+          className="type-label mb-3"
           style={{ color: "var(--text-muted)" }}
         >
           Composição
@@ -784,7 +784,7 @@ function MonthlyModal() {
 
       {prevBalance === null && (
         <p
-          className="text-xs text-center"
+          className="text-[13px] text-center"
           style={{ color: "var(--text-muted)" }}
         >
           Sem dados suficientes para comparativo. Registre transações em meses
@@ -979,7 +979,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
       >
         <div>
           <p
-            className="text-xs mb-1"
+            className="text-[13px] mb-1"
             style={{ color: "rgba(186,230,253,0.6)" }}
           >
             Saldo projetado
@@ -991,7 +991,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
             {fmt(projectedBalance)}
           </p>
           <p
-            className="text-[0.65rem] mt-1"
+            className="text-[13px] mt-1"
             style={{ color: "rgba(148,163,184,0.6)" }}
           >
             Saldo atual + tudo pendente
@@ -1006,7 +1006,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
       {/* Gráfico Jan–Dez com rótulos de valor */}
       <div>
         <p
-          className="text-xs uppercase tracking-wider mb-2"
+          className="type-label mb-2"
           style={{ color: "var(--text-muted)" }}
         >
           Balanço projetado {year}
@@ -1146,7 +1146,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
 
         {/* Legenda das linhas */}
         <div
-          className="flex items-center gap-4 mt-1 text-[10px]"
+          className="flex items-center gap-4 mt-1 text-[13px]"
           style={{ color: "var(--text-muted)" }}
         >
           <div className="flex items-center gap-1.5">
@@ -1213,7 +1213,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
         }}
       >
         <p
-          className="text-xs font-semibold uppercase tracking-wider"
+          className="type-label"
           style={{ color: "var(--text-muted)" }}
         >
           Simulador de rendimento
@@ -1222,7 +1222,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <p
-              className="text-[11px] mb-1"
+              className="text-[13px] mb-1"
               style={{ color: "var(--text-muted)" }}
             >
               % do saldo positivo
@@ -1241,7 +1241,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
                 className="input text-sm w-full pr-7"
               />
               <span
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs pointer-events-none"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[13px] pointer-events-none"
                 style={{ color: "var(--text-muted)" }}
               >
                 %
@@ -1250,7 +1250,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
           </div>
           <div>
             <p
-              className="text-[11px] mb-1"
+              className="text-[13px] mb-1"
               style={{ color: "var(--text-muted)" }}
             >
               Taxa anual
@@ -1270,7 +1270,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
                 className="input text-sm w-full pr-14"
               />
               <span
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs pointer-events-none"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[13px] pointer-events-none"
                 style={{ color: "var(--text-muted)" }}
               >
                 % a.a.
@@ -1290,13 +1290,13 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
               }}
             >
               <p
-                className="text-[10px]"
+                className="text-[13px]"
                 style={{ color: "var(--text-disabled)" }}
               >
                 Sem investir
               </p>
               <p
-                className="money text-xs font-semibold"
+                className="money text-[13px] font-semibold"
                 style={{
                   color: decBal >= 0 ? "var(--text-primary)" : "var(--red)",
                 }}
@@ -1312,13 +1312,13 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
               }}
             >
               <p
-                className="text-[10px]"
+                className="text-[13px]"
                 style={{ color: "var(--text-disabled)" }}
               >
                 Investindo {investPct}%
               </p>
               <p
-                className="money text-xs font-semibold"
+                className="money text-[13px] font-semibold"
                 style={{ color: "var(--green)" }}
               >
                 {fmt(decInvested)}
@@ -1332,13 +1332,13 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
               }}
             >
               <p
-                className="text-[10px]"
+                className="text-[13px]"
                 style={{ color: "var(--text-disabled)" }}
               >
                 Rendimento
               </p>
               <p
-                className="money text-xs font-semibold"
+                className="money text-[13px] font-semibold"
                 style={{ color: gain >= 0 ? "var(--green)" : "var(--red)" }}
               >
                 {gain >= 0 ? "+" : ""}
@@ -1450,7 +1450,7 @@ function GoalsModal({ onClose }: { onClose: () => void }) {
               Nenhuma meta definida
             </p>
             <p
-              className="text-xs mt-1"
+              className="text-[13px] mt-1"
               style={{ color: "var(--text-disabled)" }}
             >
               Defina limites de gastos por categoria para acompanhar seu
@@ -1480,7 +1480,7 @@ function GoalsModal({ onClose }: { onClose: () => void }) {
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
                   Gasto total
                 </p>
                 <p
@@ -1491,7 +1491,7 @@ function GoalsModal({ onClose }: { onClose: () => void }) {
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
                   Orçamento
                 </p>
                 <p
@@ -1513,7 +1513,7 @@ function GoalsModal({ onClose }: { onClose: () => void }) {
                 />
               </div>
               <div
-                className="flex items-center justify-between mt-1 text-xs"
+                className="flex items-center justify-between mt-1 text-[13px]"
                 style={{ color: "var(--text-disabled)" }}
               >
                 <span>{totalPercent.toFixed(1)}% do orçamento usado</span>
@@ -1537,7 +1537,7 @@ function GoalsModal({ onClose }: { onClose: () => void }) {
           {/* ── Lista de metas ── */}
           <div className="flex flex-col gap-1">
             <p
-              className="text-xs uppercase tracking-wider mb-1"
+              className="type-label mb-1"
               style={{ color: "var(--text-muted)" }}
             >
               Por categoria
@@ -1559,7 +1559,7 @@ function GoalsModal({ onClose }: { onClose: () => void }) {
                       </span>
                       {isOver && (
                         <span
-                          className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0"
+                          className="text-xs px-1.5 py-0.5 rounded-full shrink-0"
                           style={{
                             background: "var(--red-dim)",
                             color: "var(--red)",
@@ -1570,7 +1570,7 @@ function GoalsModal({ onClose }: { onClose: () => void }) {
                       )}
                       {isWarning && (
                         <span
-                          className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0"
+                          className="text-xs px-1.5 py-0.5 rounded-full shrink-0"
                           style={{
                             background: "var(--yellow-dim)",
                             color: "var(--yellow)",
@@ -1582,7 +1582,7 @@ function GoalsModal({ onClose }: { onClose: () => void }) {
                     </div>
                     <div className="flex items-center gap-2 shrink-0 ml-2">
                       <span
-                        className="money text-xs"
+                        className="money text-[13px]"
                         style={{
                           color: isOver ? "var(--red)" : "var(--text-muted)",
                         }}
@@ -1590,13 +1590,13 @@ function GoalsModal({ onClose }: { onClose: () => void }) {
                         {fmt(spent)}
                       </span>
                       <span
-                        className="text-xs"
+                        className="text-[13px]"
                         style={{ color: "var(--text-disabled)" }}
                       >
                         /
                       </span>
                       <span
-                        className="money text-xs"
+                        className="money text-[13px]"
                         style={{ color: "var(--text-muted)" }}
                       >
                         {fmt(limit)}

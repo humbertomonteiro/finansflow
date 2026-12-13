@@ -116,7 +116,7 @@ export const Aside = () => {
                   boxShadow: "0 0 12px var(--accent-glow)",
                 }}
               >
-                <span className="text-white font-bold text-xs">FF</span>
+                <span className="text-white font-bold text-[13px]">FF</span>
               </div>
               <span
                 className="font-semibold text-base tracking-tight"
@@ -130,7 +130,7 @@ export const Aside = () => {
           {/* Nav */}
           <nav className="px-3 mt-4">
             <p
-              className="text-[0.6rem] font-semibold uppercase tracking-widest px-3 mb-2"
+              className="text-[13px] font-semibold uppercase tracking-widest px-3 mb-2"
               style={{ color: "var(--text-disabled)" }}
             >
               Menu
@@ -144,7 +144,7 @@ export const Aside = () => {
                     <Link
                       href={href}
                       aria-current={active ? "page" : undefined}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-sm text-sm font-medium transition-all duration-150 group"
+                      className="flex items-center gap-3 px-3 py-3 min-h-[44px] rounded-lg text-[15px] font-medium transition-all duration-150 group"
                       style={{
                         background: active
                           ? "var(--accent-dim)"
@@ -168,7 +168,7 @@ export const Aside = () => {
                       <span className="flex-1">{label}</span>
                       {badge > 0 && (
                         <span
-                          className="text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center"
+                          className="text-xs font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center"
                           style={{
                             background:
                               overdueCount > 0
@@ -210,7 +210,7 @@ export const Aside = () => {
           style={{ borderTop: "1px solid var(--border-subtle)" }}
         >
           <p
-            className="text-[0.65rem]"
+            className="text-[13px]"
             style={{ color: "var(--text-disabled)" }}
           >
             {mounted ? `© ${new Date().getFullYear()} FinansFlow` : "FinansFlow"}
@@ -275,13 +275,13 @@ export const Aside = () => {
               </div>
               <div className="min-w-0">
                 <p
-                  className="text-xs font-medium truncate"
+                  className="text-[13px] font-medium truncate"
                   style={{ color: "var(--text-primary)" }}
                 >
                   {user.name}
                 </p>
                 <p
-                  className="text-[0.65rem] truncate"
+                  className="text-[13px] truncate"
                   style={{ color: "var(--text-muted)" }}
                 >
                   {user.email}
@@ -306,10 +306,10 @@ export const Aside = () => {
             className="w-6 h-6 rounded-md flex items-center justify-center"
             style={{ background: "var(--accent)" }}
           >
-            <span className="text-white font-bold text-[0.6rem]">FF</span>
+            <span className="text-white font-bold text-[13px]">FF</span>
           </div>
           <span
-            className="font-semibold text-sm"
+            className="font-semibold text-base"
             style={{ color: "var(--text-primary)" }}
           >
             FinansFlow
@@ -358,7 +358,7 @@ export const Aside = () => {
                 {user.name?.[1]?.toUpperCase()}
               </span>
               <span
-                className="text-[0.65rem] font-medium"
+                className="text-[13px] font-medium"
                 style={{ color: "var(--text-secondary)" }}
               >
                 Config.
@@ -375,9 +375,11 @@ export const Aside = () => {
         aria-label="Navegação principal"
         className="lg:hidden fixed bottom-0 left-0 right-0 flex items-stretch z-20"
         style={{
-          background: "var(--bg-surface)",
-          borderTop: "1px solid var(--border-subtle)",
-          backdropFilter: "blur(12px)",
+          // Separação visual da barra: um degrau de elevação acima do
+          // fundo da página, borda superior visível e sombra para cima
+          background: "var(--bg-elevated)",
+          borderTop: "1px solid var(--border-default)",
+          boxShadow: "0 -8px 24px rgba(0, 0, 0, 0.28)",
           height: "calc(4rem + env(safe-area-inset-bottom))",
           paddingBottom: "env(safe-area-inset-bottom)",
         }}
@@ -406,7 +408,7 @@ export const Aside = () => {
                 <Icon className="h-5 w-5" />
                 {badge > 0 && (
                   <span
-                    className="absolute -top-1.5 -right-2 min-w-[14px] h-3.5 rounded-full flex items-center justify-center text-[9px] font-bold text-white px-0.5"
+                    className="absolute -top-1.5 -right-2 min-w-[14px] h-3.5 rounded-full flex items-center justify-center text-xs font-bold text-white px-0.5"
                     style={{
                       background:
                         overdueCount > 0 ? "var(--red)" : "var(--yellow)",
@@ -419,7 +421,7 @@ export const Aside = () => {
                 )}
               </span>
               <span
-                className={`text-[0.65rem] leading-none ${
+                className={`text-[13px] leading-none ${
                   active ? "font-bold" : "font-medium"
                 }`}
               >

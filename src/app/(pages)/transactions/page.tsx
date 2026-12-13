@@ -235,7 +235,7 @@ export default function Transactions() {
   }, [categories, baseTransactions]);
 
   const chipBase =
-    "flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full cursor-pointer transition-all whitespace-nowrap select-none";
+    "flex items-center gap-1.5 text-[13px] font-medium px-3 min-h-[44px] rounded-full cursor-pointer transition-all whitespace-nowrap select-none";
 
   function Chip({
     active,
@@ -329,13 +329,11 @@ export default function Transactions() {
             }}
           >
             <div className="flex items-center justify-between">
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                {item.label}
-              </p>
+              <p className="type-label">{item.label}</p>
               <span style={{ color: item.color }}>{item.icon}</span>
             </div>
             <p
-              className="money text-base font-medium"
+              className="money text-base md:text-xl font-semibold"
               style={{ color: item.color }}
             >
               {item.value}
@@ -364,7 +362,7 @@ export default function Transactions() {
                 style={{ color: "var(--accent-light)" }}
               />
               <p
-                className="text-sm font-semibold"
+                className="text-base font-semibold"
                 style={{ color: "var(--text-primary)" }}
               >
                 Faturas de cartão
@@ -372,7 +370,7 @@ export default function Transactions() {
             </div>
             <Link
               href="/credit-cards"
-              className="flex items-center gap-1 text-xs transition-all"
+              className="flex items-center gap-1 text-[13px] font-medium min-h-[44px] px-2 -mr-2 transition-all"
               style={{ color: "var(--accent-light)" }}
             >
               Ver cartões
@@ -390,7 +388,7 @@ export default function Transactions() {
                 return (
                   <div
                     key={card.id}
-                    className="flex items-center justify-between px-4 py-2.5 gap-3"
+                    className="flex items-center justify-between px-4 py-3.5 gap-3"
                     style={{ borderLeft: `3px solid ${card.color}` }}
                   >
                     {/* Identidade do cartão */}
@@ -400,21 +398,21 @@ export default function Transactions() {
                         style={{ color: card.color }}
                       />
                       <div className="min-w-0">
-                        <p className="text-xs font-medium truncate" style={{ color: "var(--text-primary)" }}>
+                        <p className="text-base font-semibold truncate" style={{ color: "var(--text-primary)" }}>
                           {card.name}
                         </p>
                         {isPaid ? (
                           /* Pago: linha secundária mostra o que foi pago (discreta) */
-                          <p className="text-[10px]" style={{ color: "var(--text-disabled)" }}>
+                          <p className="type-meta">
                             <FiCheck className="inline h-2.5 w-2.5 mr-0.5" style={{ color: "var(--green)" }} aria-hidden />
                             {fmt(bill)} pago
                           </p>
                         ) : cycle.partiallyPaid ? (
-                          <p className="text-[10px]" style={{ color: "var(--yellow)" }}>
+                          <p className="text-[13px] font-medium" style={{ color: "var(--yellow)" }}>
                             Parcial · restam {fmt(cycle.remaining)}
                           </p>
                         ) : (
-                          <p className="text-[10px]" style={{ color: isOverdue ? "var(--red)" : "var(--yellow)" }}>
+                          <p className="text-[13px] font-medium" style={{ color: isOverdue ? "var(--red)" : "var(--yellow)" }}>
                             {isOverdue ? "Venceu" : "Vence"}{" "}
                             {formatCivilDate(dueDate, { day: "2-digit", month: "short" })}
                           </p>
@@ -428,15 +426,15 @@ export default function Transactions() {
                         /* Pago: destaque na próxima fatura */
                         nextBill > 0 ? (
                           <div className="text-right">
-                            <p className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
+                            <p className="money text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
                               {fmt(nextBill)}
                             </p>
-                            <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>
+                            <p className="type-meta">
                               próxima
                             </p>
                           </div>
                         ) : (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
+                          <span className="text-[13px] px-2.5 py-1 rounded-full font-semibold"
                             style={{ background: "var(--green-dim)", color: "var(--green)" }}>
                             Em dia
                           </span>
@@ -444,14 +442,14 @@ export default function Transactions() {
                       ) : (
                         /* Não pago: valor em destaque + botão pagar */
                         <>
-                          <p className="text-sm font-bold" style={{ color: isOverdue ? "var(--red)" : "var(--yellow)" }}>
+                          <p className="money text-lg font-semibold" style={{ color: isOverdue ? "var(--red)" : "var(--yellow)" }}>
                             {fmt(cycle.remaining)}
                           </p>
                           <button
                             type="button"
                             aria-label={`Pagar fatura do cartão ${card.name}`}
                             onClick={() => setPayingCard(card)}
-                            className="text-[11px] px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer"
+                            className="text-sm px-4 min-h-[44px] rounded-xl font-semibold transition-all cursor-pointer"
                             style={{
                               background: "var(--accent-dim)",
                               color: "var(--accent-light)",
@@ -485,7 +483,7 @@ export default function Transactions() {
       {/* Barra de busca + filtros */}
       <div className="flex gap-2">
         <div
-          className="flex items-center gap-2 flex-1 px-3 rounded-xl h-10"
+          className="flex items-center gap-2 flex-1 px-3 rounded-xl h-12"
           style={{
             background: "var(--bg-surface)",
             border: "1px solid var(--border-default)",
@@ -512,7 +510,7 @@ export default function Transactions() {
               type="button"
               aria-label="Limpar busca"
               onClick={() => setSearch("")}
-              className="h-10 w-10 flex items-center justify-center"
+              className="h-11 w-11 flex items-center justify-center"
               style={{ color: "var(--text-muted)" }}
             >
               <FiX className="h-3.5 w-3.5" aria-hidden />
@@ -525,7 +523,7 @@ export default function Transactions() {
           aria-expanded={showFilters}
           aria-controls="transactions-filters-panel"
           onClick={() => setShowFilters((p) => !p)}
-          className="flex items-center gap-1.5 px-3 h-10 rounded-xl text-sm font-medium transition-all cursor-pointer"
+          className="flex items-center gap-1.5 px-3 h-12 rounded-xl text-sm font-medium transition-all cursor-pointer"
           style={{
             background:
               showFilters || activeFilterCount > 0
@@ -545,7 +543,7 @@ export default function Transactions() {
           Filtros
           {activeFilterCount > 0 && (
             <span
-              className="text-[0.6rem] font-bold w-4 h-4 rounded-full flex items-center justify-center"
+              className="text-xs font-bold min-w-5 h-5 px-1 rounded-full flex items-center justify-center"
               style={{ background: "var(--accent)", color: "#fff" }}
             >
               {activeFilterCount}
@@ -574,7 +572,7 @@ export default function Transactions() {
           <div>
             <p
               id="filter-status-label"
-              className="text-[0.65rem] font-semibold uppercase tracking-wider mb-2"
+              className="type-label mb-2"
               style={{ color: "var(--text-muted)" }}
             >
               Status
@@ -598,7 +596,7 @@ export default function Transactions() {
           <div>
             <p
               id="filter-type-label"
-              className="text-[0.65rem] font-semibold uppercase tracking-wider mb-2"
+              className="type-label mb-2"
               style={{ color: "var(--text-muted)" }}
             >
               Tipo
@@ -622,7 +620,7 @@ export default function Transactions() {
           <div>
             <p
               id="filter-kind-label"
-              className="text-[0.65rem] font-semibold uppercase tracking-wider mb-2"
+              className="type-label mb-2"
               style={{ color: "var(--text-muted)" }}
             >
               Recorrência
@@ -650,7 +648,7 @@ export default function Transactions() {
           {availableCategories.length > 0 && (
             <div>
               <p
-                className="text-[0.65rem] font-semibold uppercase tracking-wider mb-2"
+                className="type-label mb-2"
                 style={{ color: "var(--text-muted)" }}
               >
                 Categoria
@@ -678,7 +676,7 @@ export default function Transactions() {
           <div>
             <p
               id="filter-date-label"
-              className="text-[0.65rem] font-semibold uppercase tracking-wider mb-2"
+              className="type-label mb-2"
               style={{ color: "var(--text-muted)" }}
             >
               Data
@@ -687,7 +685,7 @@ export default function Transactions() {
               <div className="flex items-center gap-1.5">
                 <label
                   htmlFor="filter-date-from"
-                  className="text-xs"
+                  className="text-[13px]"
                   style={{ color: "var(--text-muted)" }}
                 >
                   De
@@ -697,7 +695,7 @@ export default function Transactions() {
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="text-xs px-2 py-1 rounded-lg cursor-pointer"
+                  className="text-[13px] px-3 min-h-[44px] rounded-lg cursor-pointer"
                   style={{
                     background: "var(--bg-elevated)",
                     border: "1px solid var(--border-subtle)",
@@ -711,7 +709,7 @@ export default function Transactions() {
               <div className="flex items-center gap-1.5">
                 <label
                   htmlFor="filter-date-to"
-                  className="text-xs"
+                  className="text-[13px]"
                   style={{ color: "var(--text-muted)" }}
                 >
                   Até
@@ -722,7 +720,7 @@ export default function Transactions() {
                   value={dateTo}
                   min={dateFrom || undefined}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="text-xs px-2 py-1 rounded-lg cursor-pointer"
+                  className="text-[13px] px-3 min-h-[44px] rounded-lg cursor-pointer"
                   style={{
                     background: "var(--bg-elevated)",
                     border: "1px solid var(--border-subtle)",
@@ -737,7 +735,7 @@ export default function Transactions() {
                     setDateFrom("");
                     setDateTo("");
                   }}
-                  className="flex items-center gap-1 text-xs cursor-pointer"
+                  className="flex items-center gap-1.5 text-[13px] cursor-pointer min-h-[44px]"
                   style={{ color: "var(--text-muted)" }}
                 >
                   <FiX className="h-3 w-3" /> limpar data
@@ -773,7 +771,7 @@ export default function Transactions() {
                     setDateFrom(active ? "" : preset.from);
                     setDateTo(active ? "" : preset.to);
                   }}
-                  className="text-[0.65rem] font-medium px-2 py-0.5 rounded-full cursor-pointer transition-all"
+                  className="text-[13px] font-medium px-3 min-h-[44px] rounded-full cursor-pointer transition-all"
                   style={{
                     background:
                       dateFrom === preset.from && dateTo === preset.to
@@ -798,7 +796,7 @@ export default function Transactions() {
           {activeFilterCount > 0 && (
             <button
               onClick={clearAllFilters}
-              className="self-start text-xs underline underline-offset-2 cursor-pointer"
+              className="self-start text-[13px] underline underline-offset-2 cursor-pointer min-h-[44px] px-1"
               style={{ color: "var(--text-muted)" }}
             >
               Limpar todos os filtros
@@ -850,7 +848,7 @@ export default function Transactions() {
             : "Dia";
           return (
             <div
-              className="relative flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full select-none"
+              className="relative flex items-center gap-1.5 text-[13px] font-medium px-3 min-h-[44px] rounded-full select-none"
               style={{
                 background: active ? "var(--accent-dim)" : "var(--bg-elevated)",
                 color: active ? "var(--accent-light)" : "var(--text-secondary)",
@@ -904,22 +902,12 @@ export default function Transactions() {
         })()}
       </div>
 
-      {/* Lista */}
-      <div
-        className="rounded-sm overflow-hidden"
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-default)",
-          boxShadow: "var(--shadow-card)",
-        }}
-      >
-        <div
-          className="flex items-center justify-between px-4 py-3"
-          style={{ borderBottom: "1px solid var(--border-subtle)" }}
-        >
+      {/* Lista plana sobre o fundo da página (sem caixa externa) */}
+      <section aria-label="Lista de transações">
+        <div className="flex items-center justify-between pb-3">
           <div className="flex items-center gap-3">
             <p
-              className="text-sm font-medium"
+              className="text-base font-semibold"
               style={{ color: "var(--text-primary)" }}
             >
               {filtered.length === 0
@@ -929,7 +917,7 @@ export default function Transactions() {
                   }`}
             </p>
             {(activeFilterCount > 0 || search) && (
-              <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+              <span className="type-meta">
                 filtrada{filtered.length !== 1 ? "s" : ""}
               </span>
             )}
@@ -937,14 +925,14 @@ export default function Transactions() {
           {filtered.length > 0 && (
             <div className="hidden md:flex flex-col items-end gap-0.5">
               <div className="flex items-center gap-4">
-              <span className="money text-xs" style={{ color: "var(--green)" }}>
+              <span className="money text-[13px]" style={{ color: "var(--green)" }}>
                 +{fmt(filteredMetrics.revenues)}
               </span>
-              <span className="money text-xs" style={{ color: "var(--red)" }}>
+              <span className="money text-[13px]" style={{ color: "var(--red)" }}>
                 -{fmt(filteredMetrics.expenses)}
               </span>
               <span
-                className="money text-xs font-semibold"
+                className="money text-[13px] font-semibold"
                 style={{
                   color:
                     filteredMetrics.balance >= 0
@@ -955,7 +943,7 @@ export default function Transactions() {
                 = {fmt(filteredMetrics.balance)}
               </span>
               <span
-                className="text-[0.65rem] px-2 py-0.5 rounded-full"
+                className="text-xs font-semibold px-2.5 py-1 rounded-full"
                 style={{
                   background: "var(--yellow-dim)",
                   color: "var(--yellow)",
@@ -965,14 +953,14 @@ export default function Transactions() {
                 {filteredMetrics.pendingCount !== 1 ? "s" : ""}
               </span>
               </div>
-              <span className="text-[0.65rem]" style={{ color: "var(--text-muted)" }}>
+              <span className="type-meta">
                 totais da lista, sem compras de cartão
               </span>
             </div>
           )}
         </div>
 
-        <div className="p-4">
+        <div>
           {isInitialLoading ? (
             <LoadingState label="Carregando transações…" />
           ) : filtered.length > 0 ? (
@@ -1005,7 +993,7 @@ export default function Transactions() {
             />
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

@@ -63,7 +63,7 @@ export const NavigateMonth = () => {
           type="button"
           onClick={handleLabelClick}
           aria-label={`Selecionar mês (atual: ${label})`}
-          className="px-3 min-h-[40px] text-sm font-medium capitalize cursor-pointer select-none"
+          className="px-3 min-h-[44px] text-base font-medium capitalize cursor-pointer select-none"
           style={{
             color: "var(--text-primary)",
             fontFamily: "var(--font-sans)",

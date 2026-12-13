@@ -180,10 +180,11 @@ html {
 }
 
 /* ── Foco visível (UX16) ───────────────────────────────────── */
+/* Sem border-radius forçado: o anel acompanha o raio do elemento
+   (botões circulares ganham anel circular). */
 :focus-visible {
   outline: 2px solid var(--accent-light);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 .input:focus-visible {
@@ -194,8 +195,8 @@ body {
   background: var(--bg-base);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -231,6 +232,31 @@ body::before {
   letter-spacing: -0.02em;
 }
 
+/* ── Escala tipográfica minimalista ────────────────────────────
+   Papéis (piso de 12px; dois níveis de texto por tela):
+   destaque 28–32px · número de card 20–24px · primário 16–17px ·
+   secundário 13–14px · rótulo 12px caixa-alta. */
+.type-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.type-meta {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.type-detail-value {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── Componentes globais ────────────────────────────────────── */
 .surface {
   background: var(--bg-surface);
@@ -250,13 +276,14 @@ body::before {
 .input {
   width: 100%;
   font-family: var(--font-sans);
-  font-size: 0.9rem;
+  /* 16px: texto primário da escala e sem zoom automático no iOS */
+  font-size: 1rem;
   font-weight: 400;
   background: var(--bg-overlay);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   padding: 0 0.875rem;
-  height: 44px;
+  height: 48px;
   color: var(--text-primary);
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -349,9 +376,10 @@ select.input option {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.65rem;
+  /* Piso tipográfico da passada minimalista: nada abaixo de 12px */
+  font-size: 0.75rem;
   font-weight: 600;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: var(--radius-full);
   letter-spacing: 0.02em;
 }

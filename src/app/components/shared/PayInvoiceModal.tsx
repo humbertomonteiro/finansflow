@@ -92,14 +92,14 @@ export function PayInvoiceModal({
           className="rounded-xl p-4 text-center"
           style={{ background: "var(--bg-overlay)" }}
         >
-          <p className="text-xs mb-1" style={{ color: "var(--text-muted)" }}>
+          <p className="text-[13px] mb-1" style={{ color: "var(--text-muted)" }}>
             Fatura {cyclePeriodLabel(cycle)} · vence {fmtCivilDate(cycle.dueDate)}
           </p>
           <p className="text-2xl font-bold" style={{ color: "var(--red)" }}>
             {fmt(cycle.remaining)}
           </p>
           {cycle.paid > 0 && (
-            <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
+            <p className="text-[13px] mt-1" style={{ color: "var(--text-muted)" }}>
               Já pago {fmt(cycle.paid)} de {fmt(cycle.total)}
             </p>
           )}
@@ -107,7 +107,7 @@ export function PayInvoiceModal({
         <div>
           <label
             htmlFor="pay-invoice-amount"
-            className="text-xs mb-1 block"
+            className="text-[13px] mb-1 block"
             style={{ color: "var(--text-muted)" }}
           >
             Valor do pagamento (R$)
@@ -121,7 +121,7 @@ export function PayInvoiceModal({
             onChange={(e) => setAmount(e.target.value)}
           />
           {isPartial && (
-            <p id="pay-invoice-partial-hint" className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
+            <p id="pay-invoice-partial-hint" className="text-[13px] mt-1" style={{ color: "var(--text-muted)" }}>
               Pagamento parcial: restarão {fmt(cycle.remaining - parsedAmount)}{" "}
               nesta fatura.
             </p>
@@ -130,7 +130,7 @@ export function PayInvoiceModal({
         <div>
           <label
             htmlFor="pay-invoice-account"
-            className="text-xs mb-1 block"
+            className="text-[13px] mb-1 block"
             style={{ color: "var(--text-muted)" }}
           >
             Debitar da conta
@@ -149,7 +149,7 @@ export function PayInvoiceModal({
           </select>
         </div>
         {error && (
-          <p role="alert" className="text-xs" style={{ color: "var(--red)" }}>
+          <p role="alert" className="text-[13px]" style={{ color: "var(--red)" }}>
             {error}
           </p>
         )}

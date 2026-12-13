@@ -12,7 +12,7 @@ export const CategoryExpensesSummary = ({
 }: CategoryExpensesSummaryProps) => {
   if (!dataCategoryExpenses || dataCategoryExpenses.expenses.length === 0) {
     return (
-      <p className="text-sm" style={{ color: "var(--text-muted)" }}>
+      <p className="text-base" style={{ color: "var(--text-secondary)" }}>
         Nenhuma despesa registrada
       </p>
     );
@@ -39,7 +39,7 @@ export const CategoryExpensesSummary = ({
                     style={{ background: color }}
                   />
                   <p
-                    className="text-sm font-medium"
+                    className="text-base font-semibold"
                     style={{ color: "var(--text-primary)" }}
                   >
                     {expense.categoryName}
@@ -47,7 +47,7 @@ export const CategoryExpensesSummary = ({
                 </div>
                 <div className="flex items-center gap-3">
                   <span
-                    className="money text-sm"
+                    className="money text-base font-medium"
                     style={{ color: "var(--text-secondary)" }}
                   >
                     {expense.amount.toLocaleString("pt-BR", {
@@ -56,7 +56,7 @@ export const CategoryExpensesSummary = ({
                     })}
                   </span>
                   <span
-                    className="text-xs font-semibold w-10 text-right"
+                    className="text-[13px] font-semibold w-10 text-right"
                     style={{ color }}
                   >
                     {expense.percentage.toFixed(1)}%
@@ -84,13 +84,13 @@ export const CategoryExpensesSummary = ({
         {/* Total */}
         <div className="px-4 py-3 flex items-center justify-between">
           <p
-            className="text-xs font-semibold uppercase tracking-wider"
+            className="type-label"
             style={{ color: "var(--text-muted)" }}
           >
             Total
           </p>
           <p
-            className="money text-sm font-semibold"
+            className="money text-lg font-semibold"
             style={{ color: "var(--text-primary)" }}
           >
             {dataCategoryExpenses.totalExpenses.toLocaleString("pt-BR", {

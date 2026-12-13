@@ -64,7 +64,7 @@ function AddGoalModal({
           <div>
             <label
               htmlFor="goal-category"
-              className="text-xs font-medium mb-1.5 block"
+              className="text-[13px] font-medium mb-1.5 block"
               style={{ color: "var(--text-muted)" }}
             >
               Categoria
@@ -90,7 +90,7 @@ function AddGoalModal({
           <div>
             <label
               htmlFor="goal-limit"
-              className="text-xs font-medium mb-1.5 block"
+              className="text-[13px] font-medium mb-1.5 block"
               style={{ color: "var(--text-muted)" }}
             >
               Limite mensal (R$)
@@ -112,7 +112,7 @@ function AddGoalModal({
             <p
               id="goal-form-error"
               role="alert"
-              className="text-xs flex items-center gap-1.5"
+              className="text-[13px] flex items-center gap-1.5"
               style={{ color: "var(--red)" }}
             >
               <FiAlertTriangle className="h-3 w-3 shrink-0" /> {error}
@@ -191,14 +191,14 @@ function GoalDetailModal({
         <div className="px-5 py-4 shrink-0" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
           <div className="flex justify-between items-baseline mb-2">
             <div>
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>Gasto no mês</p>
-              <p className="text-xl font-bold money" style={{ color: isOver ? "var(--red)" : "var(--text-primary)" }}>
+              <p className="type-label mb-1.5">Gasto no mês</p>
+              <p className="money text-2xl font-semibold" style={{ color: isOver ? "var(--red)" : "var(--text-primary)" }}>
                 {fmt(spent)}
               </p>
             </div>
             <div className="text-right">
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>Limite</p>
-              <p className="text-xl font-bold money" style={{ color: "var(--text-secondary)" }}>
+              <p className="type-label mb-1.5">Limite</p>
+              <p className="money text-2xl font-semibold" style={{ color: "var(--text-secondary)" }}>
                 {fmt(limit)}
               </p>
             </div>
@@ -209,7 +209,7 @@ function GoalDetailModal({
               style={{ width: `${percent}%`, background: barColor }}
             />
           </div>
-          <p className="text-xs mt-1" style={{ color: isOver ? "var(--red)" : "var(--text-disabled)" }}>
+          <p className="type-meta mt-2" style={{ color: isOver ? "var(--red)" : undefined }}>
             {isOver
               ? `Excedeu em ${fmt(spent - limit)} (${percent.toFixed(1)}%)`
               : `${percent.toFixed(1)}% utilizado · ${fmt(limit - spent)} restante`}
@@ -220,7 +220,7 @@ function GoalDetailModal({
         <div className="overflow-y-auto flex-1">
           {categoryTxs.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10">
-              <p className="text-sm" style={{ color: "var(--text-disabled)" }}>
+              <p className="text-base" style={{ color: "var(--text-secondary)" }}>
                 Nenhum gasto registrado nesta categoria
               </p>
             </div>
@@ -233,7 +233,7 @@ function GoalDetailModal({
                   borderBottom: "1px solid var(--border-subtle)",
                 }}
               >
-                <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+                <p className="type-label">
                   {categoryTxs.length} transaç{categoryTxs.length === 1 ? "ão" : "ões"}
                 </p>
               </div>
@@ -249,20 +249,20 @@ function GoalDetailModal({
                       style={{ borderBottom: "1px solid var(--border-subtle)" }}
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-medium truncate" style={{ color: "var(--text-primary)" }}>
+                        <p className="text-base font-semibold truncate" style={{ color: "var(--text-primary)" }}>
                           {tx.description || "Sem descrição"}
                         </p>
-                        <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+                        <p className="type-meta mt-0.5">
                           {formatCivilDate(dueDate, { day: "2-digit", month: "short", year: "numeric" })}
                           {isPaid && (
-                            <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full"
+                            <span className="ml-2 text-xs font-semibold px-2.5 py-1 rounded-full"
                               style={{ background: "var(--green-dim)", color: "var(--green)" }}>
                               Pago
                             </span>
                           )}
                         </p>
                       </div>
-                      <p className="text-sm font-semibold money shrink-0 ml-4" style={{ color: "var(--red)" }}>
+                      <p className="money text-base font-semibold shrink-0 ml-4" style={{ color: "var(--red)" }}>
                         -{fmt(amount)}
                       </p>
                     </div>
@@ -365,11 +365,6 @@ export default function Goals() {
     <div className="flex flex-col gap-6 animate-fade-in pb-48">
       <Title navigateMonth={true}>Metas</Title>
 
-      <p className="text-sm -mt-2" style={{ color: "var(--text-muted)" }}>
-        Defina limites mensais de gastos por categoria e acompanhe se está
-        dentro do orçamento.
-      </p>
-
       {/* Card resumo geral */}
       {hasGoals && (
         <div
@@ -383,13 +378,13 @@ export default function Goals() {
           <div className="flex justify-between items-start">
             <div>
               <p
-                className="text-xs uppercase tracking-wider mb-1"
+                className="type-label mb-1.5"
                 style={{ color: "var(--text-muted)" }}
               >
                 Orçamento total
               </p>
               <p
-                className="money text-2xl font-bold"
+                className="money text-[28px] font-semibold leading-none"
                 style={{ color: "var(--text-primary)" }}
               >
                 {fmt(totalLimit)}
@@ -397,13 +392,13 @@ export default function Goals() {
             </div>
             <div className="text-right">
               <p
-                className="text-xs uppercase tracking-wider mb-1"
+                className="type-label mb-1.5"
                 style={{ color: "var(--text-muted)" }}
               >
                 Gasto até agora
               </p>
               <p
-                className="money text-2xl font-bold"
+                className="money text-[28px] font-semibold leading-none"
                 style={{
                   color:
                     totalSpent > totalLimit ? "var(--red)" : "var(--green)",
@@ -415,12 +410,9 @@ export default function Goals() {
           </div>
 
           <div>
-            <div
-              className="flex justify-between text-xs mb-1"
-              style={{ color: "var(--text-disabled)" }}
-            >
+            <div className="flex justify-between type-meta mb-1.5">
               <span>Progresso</span>
-              <span>{totalPercent.toFixed(1)}%</span>
+              <span className="font-semibold">{totalPercent.toFixed(1)}%</span>
             </div>
             <div
               className="h-2 rounded-full overflow-hidden"
@@ -443,7 +435,7 @@ export default function Goals() {
 
           {overBudgetCount > 0 && (
             <div
-              className="flex items-center gap-2 text-xs"
+              className="flex items-center gap-2 text-[13px] font-medium"
               style={{ color: "var(--red)" }}
             >
               <FiAlertTriangle className="h-3 w-3 shrink-0" />
@@ -480,19 +472,16 @@ export default function Goals() {
         <div className="flex flex-col gap-3 ">
           {/* Cabeçalho da seção */}
           <div className="flex items-center justify-between">
-            <p
-              className="text-xs font-semibold uppercase tracking-wider"
-              style={{ color: "var(--text-muted)" }}
-            >
+            <h2 className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
               {Object.keys(goalsMap).length} meta
               {Object.keys(goalsMap).length !== 1 ? "s" : ""} definida
               {Object.keys(goalsMap).length !== 1 ? "s" : ""}
-            </p>
+            </h2>
             {categoriesAvailable.length > 0 && (
               <button
                 onClick={() => setShowModal(true)}
                 className="button button-primary flex items-center gap-1.5"
-                style={{ padding: "0.3rem 0.75rem", fontSize: "0.75rem" }}
+                style={{ padding: "0 1rem" }}
               >
                 <MdAdd className="h-3.5 w-3.5" />
                 Nova meta
@@ -510,7 +499,7 @@ export default function Goals() {
               return (
                 <div
                   key={categoryId}
-                  className="rounded-sm p-4 transition-colors"
+                  className="rounded-xl p-5 transition-colors"
                   style={{
                     background: "var(--bg-surface)",
                     border: `1px solid ${
@@ -527,14 +516,14 @@ export default function Goals() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <p
-                          className="font-medium truncate"
+                          className="text-[17px] font-semibold truncate"
                           style={{ color: "var(--text-primary)" }}
                         >
                           {getCategoryName(categoryId)}
                         </p>
                         {isOver && (
                           <span
-                            className="text-xs px-2 py-0.5 rounded-full shrink-0"
+                            className="text-xs font-semibold px-2.5 py-1 rounded-full shrink-0"
                             style={{
                               background: "var(--red-dim)",
                               color: "var(--red)",
@@ -545,7 +534,7 @@ export default function Goals() {
                         )}
                         {isWarning && (
                           <span
-                            className="text-xs px-2 py-0.5 rounded-full shrink-0"
+                            className="text-xs font-semibold px-2.5 py-1 rounded-full shrink-0"
                             style={{
                               background: "var(--yellow-dim)",
                               color: "var(--yellow)",
@@ -557,8 +546,8 @@ export default function Goals() {
                       </div>
 
                       <p
-                        className="text-xs mt-0.5"
-                        style={{ color: "var(--text-muted)" }}
+                        className="text-sm mt-1"
+                        style={{ color: "var(--text-secondary)" }}
                       >
                         {fmt(spent)} de{" "}
                         {editingId === categoryId ? (
@@ -569,7 +558,7 @@ export default function Goals() {
                               aria-label={`Novo limite de ${getCategoryName(categoryId)}`}
                               value={editValue}
                               onChange={(e) => setEditValue(e.target.value)}
-                              className="w-24 rounded px-2 py-0.5 text-xs"
+                              className="w-28 rounded-lg px-2.5 py-1.5 text-sm"
                               style={{
                                 background: "var(--bg-elevated)",
                                 border: "1px solid var(--border-subtle)",
@@ -586,7 +575,7 @@ export default function Goals() {
                               type="button"
                               aria-label="Salvar limite"
                               onClick={() => handleSaveEdit(categoryId)}
-                              className="cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
+                              className="cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
                               style={{ color: "var(--green)" }}
                               disabled={saving}
                             >
@@ -596,7 +585,7 @@ export default function Goals() {
                               type="button"
                               aria-label="Cancelar edição"
                               onClick={() => setEditingId(null)}
-                              className="cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
+                              className="cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
                               style={{ color: "var(--text-muted)" }}
                             >
                               <MdClose className="h-4 w-4" />
@@ -625,7 +614,7 @@ export default function Goals() {
                           setEditingId(categoryId);
                           setEditValue(String(limit));
                         }}
-                        className="h-10 w-10 rounded-full flex items-center justify-center cursor-pointer transition-colors"
+                        className="h-11 w-11 rounded-full flex items-center justify-center cursor-pointer transition-colors"
                         style={{ color: "var(--accent-light)" }}
                       >
                         <MdEdit className="h-4 w-4" />
@@ -640,7 +629,7 @@ export default function Goals() {
                             limit,
                           })
                         }
-                        className="h-10 w-10 rounded-full flex items-center justify-center cursor-pointer transition-colors"
+                        className="h-11 w-11 rounded-full flex items-center justify-center cursor-pointer transition-colors"
                         style={{ color: "var(--red)" }}
                       >
                         <MdDelete className="h-4 w-4" />
@@ -671,30 +660,24 @@ export default function Goals() {
                         }}
                       />
                     </div>
-                    <div
-                      className="flex justify-between text-xs mt-1"
-                      style={{ color: "var(--text-disabled)" }}
+                    <p
+                      className="text-[13px] font-medium mt-1.5 text-right"
+                      style={{
+                        color: isOver
+                          ? "var(--red)"
+                          : isWarning
+                          ? "var(--yellow)"
+                          : "var(--text-muted)",
+                      }}
                     >
-                      <span>0%</span>
-                      <span
-                        style={{
-                          color: isOver
-                            ? "var(--red)"
-                            : isWarning
-                            ? "var(--yellow)"
-                            : "var(--text-muted)",
-                        }}
-                      >
-                        {percent.toFixed(1)}% usado
-                      </span>
-                      <span>100%</span>
-                    </div>
+                      {percent.toFixed(1)}% usado
+                    </p>
                   </div>
 
                   {/* Ver gastos */}
                   <button
                     onClick={() => setSelectedCategoryId(categoryId)}
-                    className="flex items-center gap-1 mt-3 pt-3 w-full text-xs cursor-pointer transition-opacity hover:opacity-70"
+                    className="flex items-center gap-1.5 mt-3 pt-3 w-full min-h-[44px] text-sm font-medium cursor-pointer transition-opacity hover:opacity-70"
                     style={{
                       borderTop: "1px solid var(--border-subtle)",
                       color: "var(--accent-light)",
@@ -712,7 +695,7 @@ export default function Goals() {
           {categoriesAvailable.length > 0 && (
             <button
               onClick={() => setShowModal(true)}
-              className="flex items-center justify-center gap-2 w-full py-3 rounded-xl text-sm font-medium transition-all cursor-pointer"
+              className="flex items-center justify-center gap-2 w-full min-h-[52px] rounded-xl text-base font-medium transition-all cursor-pointer"
               style={{
                 background: "transparent",
                 border: "1px dashed var(--border-subtle)",

@@ -106,7 +106,7 @@ function ScopeOption({
           >
             {title}
           </p>
-          <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+          <p className="text-[13px] mt-0.5" style={{ color: "var(--text-muted)" }}>
             {description}
           </p>
         </div>
@@ -157,7 +157,7 @@ function DeleteOption({
       {label}
       {sublabel && (
         <span
-          className="text-xs font-normal"
+          className="text-[13px] font-normal"
           style={{ color: "var(--text-muted)", display: "block" }}
         >
           {sublabel}
@@ -191,7 +191,7 @@ function ScopeChoiceScreen({
     <div className="px-5 py-4 flex flex-col gap-3">
       <p
         id="tx-edit-scope-label"
-        className="text-xs font-semibold uppercase tracking-wider"
+        className="type-label"
         style={{ color: "var(--text-muted)" }}
       >
         O que você quer alterar?
@@ -306,7 +306,7 @@ function EditFormScreen({
   return (
     <div className="px-5 py-4 flex flex-col gap-4">
       <div
-        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs"
+        className="flex items-center gap-2 px-3 py-2 rounded-lg text-[13px]"
         style={{
           background: "var(--accent-dim)",
           color: "var(--accent-light)",
@@ -331,7 +331,7 @@ function EditFormScreen({
       <div className="flex flex-col gap-1.5">
         <label
           htmlFor="tx-edit-description"
-          className="text-[0.65rem] font-semibold uppercase tracking-wider"
+          className="type-label"
           style={{ color: "var(--text-muted)" }}
         >
           Descrição
@@ -348,7 +348,7 @@ function EditFormScreen({
       <div className="flex flex-col gap-1.5">
         <label
           htmlFor="tx-edit-category"
-          className="text-[0.65rem] font-semibold uppercase tracking-wider"
+          className="type-label"
           style={{ color: "var(--text-muted)" }}
         >
           Categoria
@@ -371,7 +371,7 @@ function EditFormScreen({
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="tx-edit-date"
-            className="text-[0.65rem] font-semibold uppercase tracking-wider"
+            className="type-label"
             style={{ color: "var(--text-muted)" }}
           >
             Data de vencimento
@@ -384,7 +384,7 @@ function EditFormScreen({
             className="input"
           />
           {isFixed && (
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
               Altera o dia de vencimento de todas as ocorrências futuras
             </p>
           )}
@@ -395,7 +395,7 @@ function EditFormScreen({
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="tx-edit-amount"
-            className="text-[0.65rem] font-semibold uppercase tracking-wider"
+            className="type-label"
             style={{ color: "var(--text-muted)" }}
           >
             {editScope === EditScope.CURRENT_MONTH
@@ -427,7 +427,7 @@ function EditFormScreen({
           {isInstallment &&
             editScope === EditScope.ALL &&
             installmentsCount && (
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+              <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
                 Parcela:{" "}
                 <span style={{ color: "var(--text-secondary)" }}>
                   {fmt(
@@ -501,7 +501,7 @@ function SettleModal({
         }}
       >
         <div>
-          <p className="text-xs mb-0.5" style={{ color: "var(--text-muted)" }}>
+          <p className="text-[13px] mb-0.5" style={{ color: "var(--text-muted)" }}>
             Parcelas restantes
           </p>
           <p
@@ -512,7 +512,7 @@ function SettleModal({
           </p>
         </div>
         <div className="text-right">
-          <p className="text-xs mb-0.5" style={{ color: "var(--text-muted)" }}>
+          <p className="text-[13px] mb-0.5" style={{ color: "var(--text-muted)" }}>
             Total pendente
           </p>
           <p
@@ -527,7 +527,7 @@ function SettleModal({
       <div>
         <label
           htmlFor="tx-settle-amount"
-          className="text-xs mb-1 block"
+          className="text-[13px] mb-1 block"
           style={{ color: "var(--text-muted)" }}
         >
           Valor de quitação
@@ -551,7 +551,7 @@ function SettleModal({
           />
         </div>
         {discount > 0.005 && (
-          <p className="text-xs mt-1" style={{ color: "var(--green)" }}>
+          <p className="text-[13px] mt-1" style={{ color: "var(--green)" }}>
             {fmt(discount)} de desconto
           </p>
         )}
@@ -560,7 +560,7 @@ function SettleModal({
       <div>
         <label
           htmlFor="tx-settle-account"
-          className="text-xs mb-1 block"
+          className="text-[13px] mb-1 block"
           style={{ color: "var(--text-muted)" }}
         >
           Debitar da conta
@@ -580,13 +580,13 @@ function SettleModal({
       </div>
 
       {error && (
-        <p role="alert" className="text-xs" style={{ color: "var(--red)" }}>
+        <p role="alert" className="text-[13px]" style={{ color: "var(--red)" }}>
           {error}
         </p>
       )}
 
       <div
-        className="text-xs p-3 rounded-sm"
+        className="text-[13px] p-3 rounded-sm"
         style={{
           background: "var(--accent-dim)",
           color: "var(--accent-light)",
@@ -869,7 +869,7 @@ export const TransactionDetails = ({
             >
               <div>
                 <p
-                  className="text-xs mb-1"
+                  className="text-[13px] mb-1"
                   style={{ color: "var(--text-muted)" }}
                 >
                   {isDeposit ? "Receita" : "Despesa"}
@@ -892,7 +892,7 @@ export const TransactionDetails = ({
                 </p>
                 {isInstallment && transaction.paymentHistory[0] && (
                   <p
-                    className="text-xs mt-1"
+                    className="text-[13px] mt-1"
                     style={{ color: "var(--text-muted)" }}
                   >
                     Total: {fmt(transaction.amount)}
@@ -940,7 +940,7 @@ export const TransactionDetails = ({
               ].map(({ label, value, full }) => (
                 <div key={label} className={full ? "col-span-2" : ""}>
                   <p
-                    className="text-[0.65rem] font-semibold uppercase tracking-wider mb-1"
+                    className="type-label mb-1"
                     style={{ color: "var(--text-muted)" }}
                   >
                     {label}
@@ -957,7 +957,7 @@ export const TransactionDetails = ({
 
             {isRecurring && (
               <div
-                className="flex items-center gap-1.5 px-3 py-2 rounded-sm text-xs"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-sm text-[13px]"
                 style={{
                   background: "var(--accent-dim)",
                   color: "var(--accent-light)",
@@ -1024,7 +1024,7 @@ export const TransactionDetails = ({
                 >
                   Excluir transação
                 </p>
-                <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
                   {transaction.description || "Sem descrição"}
                 </p>
               </div>
@@ -1062,14 +1062,14 @@ export const TransactionDetails = ({
               variant="danger"
             />
             <p
-              className="text-xs text-center"
+              className="text-[13px] text-center"
               style={{ color: "var(--text-muted)" }}
             >
               Depois de excluir, você poderá desfazer por alguns segundos.
             </p>
             <button
               onClick={() => setStep("view")}
-              className="w-full mt-1 text-xs underline underline-offset-2 cursor-pointer"
+              className="w-full mt-1 text-[13px] underline underline-offset-2 cursor-pointer"
               style={{ color: "var(--text-muted)" }}
             >
               Cancelar
@@ -1128,7 +1128,7 @@ export const TransactionDetails = ({
                 {canSettle && (
                   <button
                     onClick={() => setStep("settle")}
-                    className="flex items-center gap-1.5 text-xs px-3 h-9 rounded-xl transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 text-[13px] px-3 h-9 rounded-xl transition-all cursor-pointer"
                     style={{
                       background: "var(--accent-dim)",
                       color: "var(--accent-light)",
