@@ -21,7 +21,7 @@ export function LoadingState({ label = "Carregando…" }: { label?: string }) {
         style={{ color: "var(--accent-light)" }}
         aria-hidden
       />
-      <p className="text-sm" style={{ color: "var(--text-muted)" }}>
+      <p className="text-base" style={{ color: "var(--text-secondary)" }}>
         {label}
       </p>
     </div>
@@ -92,14 +92,14 @@ export function EmptyState({
         {icon}
       </div>
       <p
-        className="text-sm font-medium"
+        className="text-base font-semibold"
         style={{ color: "var(--text-primary)" }}
       >
         {title}
       </p>
       {description && (
         <p
-          className="max-w-xs text-xs"
+          className="max-w-sm text-sm"
           style={{ color: "var(--text-muted)" }}
         >
           {description}
@@ -135,12 +135,12 @@ export function ErrorState({
         <FiAlertCircle className="h-6 w-6" style={{ color: "var(--red)" }} />
       </div>
       <p
-        className="text-sm font-medium"
+        className="text-base font-semibold"
         style={{ color: "var(--text-primary)" }}
       >
         Algo não carregou
       </p>
-      <p className="max-w-xs text-xs" style={{ color: "var(--text-muted)" }}>
+      <p className="max-w-sm text-sm" style={{ color: "var(--text-muted)" }}>
         {message}
       </p>
       {onRetry && (

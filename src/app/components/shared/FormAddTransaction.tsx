@@ -297,28 +297,34 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-transaction-title"
-      className="flex flex-col gap-2 py-6 px-2 overflow-y-auto max-w-[500px] mx-auto rounded-xl fixed top-[48px] bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 md:left-auto md:top-0 md:bottom-0 md:border md:w-[500px] md:h-auto md:rounded-none md:shadow-none"
+      className="fixed inset-0 z-40 flex flex-col overflow-hidden md:left-auto md:w-[500px] md:border-l"
       style={{ background: "var(--bg-surface)", borderColor: "var(--border-default)" }}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between px-2 mb-4">
-        <h2 id="add-transaction-title" className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>Adicionar Transação</h2>
+      {/* Cabeçalho próprio (mobile em tela cheia; desktop painel lateral) */}
+      <div
+        className="shrink-0 flex items-center justify-between px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-4"
+        style={{ borderBottom: "1px solid var(--border-subtle)" }}
+      >
+        <h2 id="add-transaction-title" className="text-[22px] font-bold" style={{ color: "var(--text-primary)" }}>Adicionar Transação</h2>
         <button
           type="button"
           aria-label="Fechar"
-          className="h-10 w-10 flex items-center justify-center rounded-lg cursor-pointer transition-all btn-neutral"
+          className="h-11 w-11 flex items-center justify-center rounded-full cursor-pointer transition-all btn-neutral"
           onClick={onClose}
           disabled={isLoading}
         >
-          <FiX className="h-7 w-7" aria-hidden />
+          <FiX className="h-6 w-6" aria-hidden />
         </button>
       </div>
+
+      <form className="flex-1 min-h-0 flex flex-col" onSubmit={handleSubmit} noValidate>
+      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 flex flex-col gap-5">
 
       {/* Feedback */}
       {successMessage && (
         <div
           role="status"
-          className="mx-2 flex items-center gap-2 p-3 rounded-lg text-sm"
+          className="flex items-center gap-2 p-3.5 rounded-xl text-sm"
           style={{ background: "var(--green-dim)", border: "1px solid var(--green-border)", color: "var(--green)" }}
         >
           <FiCheck className="h-4 w-4 shrink-0" aria-hidden /> {successMessage}
@@ -327,7 +333,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
       {errorMessage && (
         <div
           role="alert"
-          className="mx-2 flex items-center gap-2 p-3 rounded-lg text-sm"
+          className="flex items-center gap-2 p-3.5 rounded-xl text-sm"
           style={{ background: "var(--red-dim)", border: "1px solid var(--red-border)", color: "var(--red)" }}
         >
           <FiAlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {errorMessage}
@@ -335,7 +341,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
       )}
 
       {/* Seletor de tipo — 3 botões */}
-      <div role="radiogroup" aria-label="Tipo de transação" className="flex items-center gap-2 mb-2 px-2">
+      <div role="radiogroup" aria-label="Tipo de transação" className="flex items-center gap-2">
         {[
           {
             t: TransactionTypes.DEPOSIT,
@@ -359,7 +365,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             role="radio"
             aria-checked={type === t}
             disabled={isLoading}
-            className="button flex-1 font-semibold transition-all text-sm"
+            className="button flex-1 font-semibold transition-all text-sm min-h-[48px]"
             style={
               type === t
                 ? active
@@ -372,11 +378,10 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
         ))}
       </div>
 
-      <form className="flex flex-col gap-4 overflow-x-hidden px-2 w-full" onSubmit={handleSubmit} noValidate>
 
         {/* ── Campos comuns: Valor e Data ── */}
         <div>
-          <label htmlFor="tx-amount" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+          <label htmlFor="tx-amount" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
             Valor <span style={{ color: "var(--red)" }}>*</span>
           </label>
           <input
@@ -393,7 +398,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             disabled={isLoading}
           />
           {errors.amount && (
-            <p id="tx-amount-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+            <p id="tx-amount-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
               <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.amount}
             </p>
           )}
@@ -403,7 +408,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
         {!isTransfer && (
           <>
             <div>
-              <label htmlFor="tx-description" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+              <label htmlFor="tx-description" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
                 Descrição <span aria-hidden style={{ color: "var(--red)" }}>*</span>
               </label>
               <input
@@ -418,14 +423,14 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 disabled={isLoading}
               />
               {errors.description && (
-                <p id="tx-description-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                <p id="tx-description-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
                   <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.description}
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor="tx-date" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+              <label htmlFor="tx-date" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
                 {isCreditCardSelected ? "Data da compra" : "Data de vencimento"}{" "}
                 <span aria-hidden style={{ color: "var(--red)" }}>*</span>
               </label>
@@ -441,19 +446,19 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 disabled={isLoading}
               />
               {isCreditCardSelected && (
-                <p id="tx-date-hint" className="text-xs mt-1 ml-1" style={{ color: "var(--text-muted)" }}>
+                <p id="tx-date-hint" className="text-[13px] mt-1.5 ml-1" style={{ color: "var(--text-muted)" }}>
                   É a data da compra que define em qual fatura ela entra.
                 </p>
               )}
               {errors.dueDate && (
-                <p id="tx-date-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                <p id="tx-date-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
                   <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.dueDate}
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor="tx-category" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+              <label htmlFor="tx-category" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
                 Categoria <span aria-hidden style={{ color: "var(--red)" }}>*</span>
               </label>
               <select
@@ -471,14 +476,14 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 ))}
               </select>
               {errors.categoryId && (
-                <p id="tx-category-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                <p id="tx-category-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
                   <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.categoryId}
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor="tx-source" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+              <label htmlFor="tx-source" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
                 {isDeposit ? "Conta" : "Conta / Cartão"} <span aria-hidden style={{ color: "var(--red)" }}>*</span>
               </label>
               <select
@@ -504,7 +509,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 )}
               </select>
               {errors.accountId && (
-                <p id="tx-source-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                <p id="tx-source-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
                   <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.accountId}
                 </p>
               )}
@@ -512,7 +517,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
 
             {showInstallment && (
               <div>
-                <label htmlFor="tx-installments" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>Número de parcelas</label>
+                <label htmlFor="tx-installments" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>Número de parcelas</label>
                 <select id="tx-installments" className="input" name="installments" disabled={isLoading}>
                   {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>{n === 1 ? "À vista" : `${n}x`}</option>
@@ -522,7 +527,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             )}
 
             <div>
-              <p className="text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>Transação recorrente/fixa?</p>
+              <p className="text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>Transação recorrente/fixa?</p>
               <div className="flex items-center gap-2 ml-2">
                 <input
                   type="checkbox"
@@ -531,7 +536,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                   disabled={isLoading}
                   onChange={() => setShowInstallment((p) => !p)}
                 />
-                <label htmlFor="fixed" className="text-sm cursor-pointer" style={{ color: "var(--text-secondary)" }}>
+                <label htmlFor="fixed" className="text-base cursor-pointer" style={{ color: "var(--text-secondary)" }}>
                   Sim, é uma transação fixa mensal
                 </label>
               </div>
@@ -543,7 +548,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
         {isTransfer && (
           <>
             <div>
-              <label htmlFor="tx-from-account" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+              <label htmlFor="tx-from-account" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
                 De (conta de origem) <span aria-hidden style={{ color: "var(--red)" }}>*</span>
               </label>
               <select
@@ -561,7 +566,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 ))}
               </select>
               {errors.fromAccountId && (
-                <p id="tx-from-account-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                <p id="tx-from-account-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
                   <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.fromAccountId}
                 </p>
               )}
@@ -580,7 +585,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             </div>
 
             <div>
-              <label htmlFor="tx-to-account" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+              <label htmlFor="tx-to-account" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
                 Para (conta de destino) <span aria-hidden style={{ color: "var(--red)" }}>*</span>
               </label>
               <select
@@ -598,14 +603,14 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 ))}
               </select>
               {errors.toAccountId && (
-                <p id="tx-to-account-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                <p id="tx-to-account-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
                   <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.toAccountId}
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor="tx-transfer-date" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+              <label htmlFor="tx-transfer-date" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
                 Data <span aria-hidden style={{ color: "var(--red)" }}>*</span>
               </label>
               <input
@@ -620,14 +625,14 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
                 disabled={isLoading}
               />
               {errors.dueDate && (
-                <p id="tx-transfer-date-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+                <p id="tx-transfer-date-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
                   <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.dueDate}
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor="tx-transfer-description" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>Descrição (opcional)</label>
+              <label htmlFor="tx-transfer-description" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>Descrição (opcional)</label>
               <input
                 id="tx-transfer-description"
                 className="input"
@@ -642,7 +647,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
 
         {/* Toggle já pago/recebido/transferido — hidden for credit card purchases */}
         {isCreditCardSelected && (
-          <p className="text-xs px-3 py-2 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", color: "var(--text-muted)" }}>
+          <p className="text-[13px] px-3.5 py-3 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", color: "var(--text-muted)" }}>
             Compras no cartão são registradas na fatura. Pague a fatura em Cartões.
           </p>
         )}
@@ -671,10 +676,10 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
           onClick={() => setMarkAsPaid((p) => !p)}
         >
           <span className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium" style={{ color: "var(--text-primary, #f0f4ff)" }}>
+            <span className="text-base font-medium" style={{ color: "var(--text-primary, #f0f4ff)" }}>
               {isDeposit ? "Já recebi este valor" : isTransfer ? "Já foi transferido" : "Já paguei esta conta"}
             </span>
-            <span className="text-xs" style={{ color: "var(--text-muted, #475569)" }}>
+            <span className="text-[13px]" style={{ color: "var(--text-muted, #475569)" }}>
               {markAsPaid
                 ? isTransfer
                   ? "Saldos das contas serão atualizados agora"
@@ -704,8 +709,18 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
           </span>
         </button>
 
+      </div>
+
+      {/* Ação primária fixa no rodapé, acima da área segura */}
+      <div
+        className="shrink-0 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        style={{
+          borderTop: "1px solid var(--border-subtle)",
+          background: "var(--bg-surface)",
+        }}
+      >
         <button
-          className="button min-h-[45px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+          className="button w-full min-h-[52px] text-base font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
           style={activeStyle}
           type="submit"
           disabled={isLoading}
@@ -721,6 +736,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             : isTransfer ? "Registrar Transferência"
             : "Adicionar Despesa"}
         </button>
+      </div>
       </form>
 
       {futureCyclePrompt && (

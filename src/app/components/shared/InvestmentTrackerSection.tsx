@@ -86,7 +86,7 @@ export function InvestmentTrackerSection() {
       }}
     >
       <p
-        className="text-xs font-semibold uppercase tracking-wider"
+        className="type-label"
         style={{ color: "var(--text-secondary)" }}
       >
         Meus investimentos
@@ -95,7 +95,7 @@ export function InvestmentTrackerSection() {
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="flex flex-col gap-1">
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
             Total investido
           </p>
           <p className="money text-lg font-medium" style={{ color: "var(--text-primary)" }}>
@@ -103,7 +103,7 @@ export function InvestmentTrackerSection() {
           </p>
         </div>
         <div className="flex flex-col gap-1">
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
             Valor estimado hoje
           </p>
           <p className="money text-lg font-medium" style={{ color: "var(--green)" }}>
@@ -111,7 +111,7 @@ export function InvestmentTrackerSection() {
           </p>
         </div>
         <div className="flex flex-col gap-1">
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
             Ganho estimado
           </p>
           <p
@@ -122,7 +122,7 @@ export function InvestmentTrackerSection() {
           </p>
         </div>
         <div className="flex flex-col gap-1">
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
             Ativos rastreados
           </p>
           <p className="money text-lg font-medium" style={{ color: "var(--text-primary)" }}>
@@ -140,16 +140,16 @@ export function InvestmentTrackerSection() {
             border: "1px solid var(--yellow)",
           }}
         >
-          <p className="text-xs font-semibold" style={{ color: "var(--yellow)" }}>
+          <p className="text-[13px] font-semibold" style={{ color: "var(--yellow)" }}>
             Contribuições sem categoria de ativo
           </p>
           {summary.untagged.map((u) => (
             <div key={u.transactionId} className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm truncate" style={{ color: "var(--text-primary)" }}>
+                <p className="text-base font-medium truncate" style={{ color: "var(--text-primary)" }}>
                   {u.description}
                 </p>
-                <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
                   {u.categoryName} · {fmt(u.totalContributed)}
                 </p>
               </div>
@@ -161,7 +161,7 @@ export function InvestmentTrackerSection() {
                     existing: null,
                   })
                 }
-                className="shrink-0 flex items-center gap-1 text-xs px-3 py-1.5 rounded-xl font-medium transition-all"
+                className="shrink-0 flex items-center gap-1 text-sm px-3 min-h-[44px] rounded-xl font-medium transition-all"
                 style={{
                   background: "var(--accent-dim)",
                   color: "var(--accent-light)",
@@ -198,20 +198,20 @@ export function InvestmentTrackerSection() {
                   className="w-full flex items-center justify-between px-4 py-3"
                 >
                   <div className="text-left">
-                    <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                    <p className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
                       {asset.assetName}
                     </p>
-                    <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                    <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
                       {fmt(asset.totalInvested)} investido · {asset.weightedRate.toFixed(1)}% a.a.
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="text-right">
-                      <p className="text-sm font-semibold" style={{ color: "var(--green)" }}>
+                      <p className="text-base font-semibold" style={{ color: "var(--green)" }}>
                         {fmt(asset.currentValue)}
                       </p>
                       <p
-                        className="text-xs"
+                        className="text-[13px]"
                         style={{ color: asset.gain >= 0 ? "var(--green)" : "var(--red)" }}
                       >
                         {asset.gain >= 0 ? "+" : ""}
@@ -238,10 +238,10 @@ export function InvestmentTrackerSection() {
                         style={{ borderColor: "var(--border-subtle)" }}
                       >
                         <div className="min-w-0">
-                          <p className="text-sm truncate" style={{ color: "var(--text-primary)" }}>
+                          <p className="text-base font-medium truncate" style={{ color: "var(--text-primary)" }}>
                             {c.description}
                           </p>
-                          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                          <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
                             {formatCivilDate(c.eventDate)} · {fmt(c.amount)}
                           </p>
                         </div>
@@ -295,7 +295,7 @@ export function InvestmentTrackerSection() {
       {summary.evolution.length > 0 && (
         <div className="h-[280px]">
           <p
-            className="text-xs font-semibold uppercase tracking-wider mb-3"
+            className="type-label mb-3"
             style={{ color: "var(--text-muted)" }}
           >
             Evolução

@@ -74,13 +74,13 @@ export function TagInvestmentModal({
       onClose={onClose}
       maxWidthClass="max-w-sm"
     >
-        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+        <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
           {transactionDescription}
         </p>
 
         <div className="flex flex-col gap-3">
           <div>
-            <label htmlFor="tag-investment-asset" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+            <label htmlFor="tag-investment-asset" className="text-[13px] mb-1 block" style={{ color: "var(--text-muted)" }}>
               Onde está investido
             </label>
             <input
@@ -95,7 +95,7 @@ export function TagInvestmentModal({
           </div>
 
           <div>
-            <label htmlFor="tag-investment-rate" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>
+            <label htmlFor="tag-investment-rate" className="text-[13px] mb-1 block" style={{ color: "var(--text-muted)" }}>
               Taxa de juros (% a.a.)
             </label>
             <input
@@ -112,7 +112,7 @@ export function TagInvestmentModal({
         </div>
 
         {error && (
-          <p id="tag-investment-error" role="alert" className="text-xs" style={{ color: "var(--red)" }}>
+          <p id="tag-investment-error" role="alert" className="text-[13px]" style={{ color: "var(--red)" }}>
             {error}
           </p>
         )}
@@ -129,7 +129,7 @@ export function TagInvestmentModal({
           <button
             onClick={() => setConfirmingRemove(true)}
             disabled={loading}
-            className="text-xs text-center min-h-[40px]"
+            className="text-[13px] text-center min-h-[44px]"
             style={{ color: "var(--red)" }}
           >
             Remover classificação

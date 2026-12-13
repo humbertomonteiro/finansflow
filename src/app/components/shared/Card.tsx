@@ -7,22 +7,15 @@ interface CardProps {
   /** Fundo do chip do ícone: valor CSS (token --chip-*). */
   color: string;
   highligth?: boolean;
-  info?: string;
-  trend?: { value: number; label: string };
-  onClick?: () => void; // ← novo: torna o card clicável
+  onClick?: () => void; // torna o card clicável (detalhes no modal)
 }
 
-const Card = ({
-  value,
-  title,
-  icon,
-  color,
-  highligth,
-  info,
-  trend,
-  onClick,
-}: CardProps) => {
-  const isPositive = trend && trend.value >= 0;
+/**
+ * Card de métrica minimalista: só rótulo + número grande.
+ * Explicações e decomposições vivem no modal de detalhes do card
+ * (passada minimalista — nada de microtexto sob o número).
+ */
+const Card = ({ value, title, icon, color, highligth, onClick }: CardProps) => {
   const isClickable = !!onClick;
 
   return (
@@ -41,7 +34,7 @@ const Card = ({
             }
           : undefined
       }
-      className="relative flex flex-col gap-3 rounded-sm p-4 w-full overflow-hidden transition-all duration-200 group"
+      className="relative flex flex-col justify-between gap-4 rounded-xl p-5 w-full overflow-hidden transition-all duration-200 group"
       style={{
         background: highligth ? "var(--accent-gradient)" : "var(--bg-surface)",
         border: highligth
@@ -64,81 +57,38 @@ const Card = ({
       {/* Hover overlay — só aparece quando clicável */}
       {isClickable && (
         <div
-          className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none rounded-sm"
+          className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none rounded-xl"
           style={{ background: "rgba(255,255,255,0.03)" }}
         />
       )}
 
-      {/* Header */}
-      <div className="flex items-center justify-between">
+      {/* Rótulo + ícone */}
+      <div className="flex items-center justify-between gap-2">
         <p
-          className={`font-medium uppercase tracking-wider ${
-            highligth ? "text-xs" : "text-sm md:text-xs"
-          }`}
+          className="type-label"
           style={{
             color: highligth ? "var(--accent-light)" : "var(--text-muted)",
           }}
         >
           {title}
         </p>
-        <div className="flex items-center gap-2">
-          {/* Ícone de "clique para ver mais" */}
-          {isClickable && (
-            <span
-              className="text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
-              style={{
-                color: highligth ? "var(--accent-light)" : "var(--text-muted)",
-              }}
-            >
-              ver detalhes
-            </span>
-          )}
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center"
-            style={{ background: color, opacity: 0.9 }}
-          >
-            {icon}
-          </div>
-        </div>
-      </div>
-
-      {/* Valor */}
-      <div>
-        <p
-          className={`money leading-none font-medium  ${
-            highligth ? "text-2xl md:text-2xl" : "text-lg md:text-xl"
-          }`}
-          // style={{
-          //   color: highligth ? "#fff" : "var(--text-primary)",
-          //   fontSize: highligth ? "1.7rem" : "1.25rem",
-          // }}
-        >
-          {value}
-        </p>
-        {info && (
-          <p
-            className="text-xs mt-1.5"
-            style={{
-              color: highligth ? "var(--text-secondary)" : "var(--text-muted)",
-            }}
-          >
-            {info}
-          </p>
-        )}
-      </div>
-
-      {/* Trend opcional */}
-      {trend && (
         <div
-          className="flex items-center gap-1.5 text-xs font-medium mt-auto"
-          style={{ color: isPositive ? "var(--green)" : "var(--red)" }}
+          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+          style={{ background: color, opacity: 0.9 }}
+          aria-hidden
         >
-          <span>{isPositive ? "↑" : "↓"}</span>
-          <span>
-            {Math.abs(trend.value).toFixed(1)}% {trend.label}
-          </span>
+          {icon}
         </div>
-      )}
+      </div>
+
+      {/* Número */}
+      <p
+        className={`money leading-none font-semibold ${
+          highligth ? "text-[28px] md:text-[32px]" : "text-xl md:text-2xl"
+        }`}
+      >
+        {value}
+      </p>
     </div>
   );
 };

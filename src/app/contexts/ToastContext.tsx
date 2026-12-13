@@ -138,7 +138,7 @@ function ToastCard({
         type="button"
         onClick={() => onDismiss(toast.id)}
         aria-label="Fechar aviso"
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg"
         style={{ color: "var(--text-secondary)" }}
       >
         <FiX className="h-4 w-4" aria-hidden />

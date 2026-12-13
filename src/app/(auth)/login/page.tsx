@@ -132,7 +132,7 @@ export default function Login() {
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="reset-email"
-                  className="text-xs font-medium"
+                  className="text-[13px] font-medium"
                   style={{ color: "var(--text-secondary)" }}
                 >
                   Email
@@ -219,7 +219,7 @@ export default function Login() {
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="email"
-                  className="text-xs font-medium"
+                  className="text-[13px] font-medium"
                   style={{ color: "var(--text-secondary)" }}
                 >
                   Email
@@ -251,7 +251,7 @@ export default function Login() {
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="password"
-                    className="text-xs font-medium"
+                    className="text-[13px] font-medium"
                     style={{ color: "var(--text-secondary)" }}
                   >
                     Senha
@@ -259,7 +259,7 @@ export default function Login() {
                   <button
                     type="button"
                     onClick={openReset}
-                    className="text-xs font-medium transition-colors"
+                    className="text-[13px] font-medium transition-colors"
                     style={{ color: "var(--accent-light)" }}
                   >
                     Esqueci minha senha

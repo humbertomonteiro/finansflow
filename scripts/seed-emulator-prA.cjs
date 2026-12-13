@@ -127,10 +127,24 @@ async function main() {
     paymentHistory: arr([ph(2026, 12, 5, 6500, true)]),
   });
   await tx("tx-aluguel", {
-    type: str("withdraw"), kind: str("simple"), description: str("Aluguel"),
-    amount: num(1800), dueDate: ts(2026, 12, 20),
+    type: str("withdraw"), kind: str("fixed"), description: str("Aluguel"),
+    amount: num(1800), dueDate: ts(2026, 11, 20),
     categoryId: str("cat-moradia"), accountId: str("acc-principal"),
-    paymentHistory: arr([ph(2026, 12, 20, 1800, false)]),
+    paymentHistory: arr([ph(2026, 11, 20, 1800, true)]),
+  });
+  // Parcelada de conta em 4/5 na ocorrência de dezembro/2026
+  await tx("tx-celular", {
+    type: str("withdraw"), kind: str("installment"), description: str("Celular"),
+    amount: num(2500), dueDate: ts(2026, 9, 10),
+    categoryId: str("cat-lazer"), accountId: str("acc-principal"),
+    recurrence: map({ installmentsCount: num(5) }),
+    paymentHistory: arr([
+      ph(2026, 9, 10, 500, true),
+      ph(2026, 10, 10, 500, true),
+      ph(2026, 11, 10, 500, true),
+      ph(2026, 12, 10, 500, false),
+      ph(2027, 1, 10, 500, false),
+    ]),
   });
   await tx("tx-mercado", {
     type: str("withdraw"), kind: str("simple"), description: str("Mercado"),

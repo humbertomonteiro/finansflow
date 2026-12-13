@@ -151,7 +151,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
         <button
           type="button"
           aria-label="Fechar"
-          className="h-10 w-10 flex items-center justify-center rounded-lg cursor-pointer transition-all btn-neutral"
+          className="h-11 w-11 flex items-center justify-center rounded-lg cursor-pointer transition-all btn-neutral"
           onClick={onClose}
           disabled={isLoading}
         >
@@ -186,7 +186,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
       >
         {/* Valor */}
         <div>
-          <label htmlFor="transfer-amount" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+          <label htmlFor="transfer-amount" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
             Valor <span aria-hidden style={{ color: "var(--red)" }}>*</span>
           </label>
           <input
@@ -203,7 +203,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
             disabled={isLoading}
           />
           {errors.amount && (
-            <p id="transfer-amount-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+            <p id="transfer-amount-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
               <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.amount}
             </p>
           )}
@@ -211,7 +211,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
 
         {/* Conta de origem */}
         <div>
-          <label htmlFor="transfer-from-account" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+          <label htmlFor="transfer-from-account" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
             De (conta de origem) <span aria-hidden style={{ color: "var(--red)" }}>*</span>
           </label>
           <select
@@ -231,7 +231,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
             ))}
           </select>
           {errors.fromAccountId && (
-            <p id="transfer-from-account-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+            <p id="transfer-from-account-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
               <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.fromAccountId}
             </p>
           )}
@@ -251,7 +251,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
 
         {/* Conta de destino */}
         <div>
-          <label htmlFor="transfer-to-account" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+          <label htmlFor="transfer-to-account" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
             Para (conta de destino) <span aria-hidden style={{ color: "var(--red)" }}>*</span>
           </label>
           <select
@@ -271,7 +271,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
             ))}
           </select>
           {errors.toAccountId && (
-            <p id="transfer-to-account-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+            <p id="transfer-to-account-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
               <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.toAccountId}
             </p>
           )}
@@ -279,7 +279,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
 
         {/* Data */}
         <div>
-          <label htmlFor="transfer-date" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>
+          <label htmlFor="transfer-date" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
             Data <span aria-hidden style={{ color: "var(--red)" }}>*</span>
           </label>
           <input
@@ -293,7 +293,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
             disabled={isLoading}
           />
           {errors.dueDate && (
-            <p id="transfer-date-error" className="text-xs mt-1 ml-1 flex items-center gap-1" style={{ color: "var(--red)" }}>
+            <p id="transfer-date-error" className="text-[13px] mt-1.5 ml-1 flex items-center gap-1.5" style={{ color: "var(--red)" }}>
               <FiAlertCircle className="h-3 w-3" aria-hidden /> {errors.dueDate}
             </p>
           )}
@@ -301,7 +301,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
 
         {/* Descrição (opcional) */}
         <div>
-          <label htmlFor="transfer-description" className="block text-xs ml-1 mb-1" style={{ color: "var(--text-secondary)" }}>Descrição (opcional)</label>
+          <label htmlFor="transfer-description" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>Descrição (opcional)</label>
           <input
             id="transfer-description"
             className="input"
@@ -333,7 +333,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
             <span className="text-sm font-medium" style={{ color: "var(--text-primary, #f0f4ff)" }}>
               Já foi transferido
             </span>
-            <span className="text-xs" style={{ color: "var(--text-muted, #475569)" }}>
+            <span className="text-[13px]" style={{ color: "var(--text-muted, #475569)" }}>
               {markAsPaid
                 ? "Saldos das contas serão atualizados agora"
                 : "Marcar como pendente por ora"}

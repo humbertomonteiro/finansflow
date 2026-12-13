@@ -9,8 +9,6 @@ import {
 } from "@/utils/civilDate";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
-import { FiArrowRight } from "react-icons/fi";
-import { BsCreditCard2Front } from "react-icons/bs";
 import { useUser } from "@/app/hooks/useUser";
 import Link from "next/link";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
@@ -18,12 +16,15 @@ import { TransactionDetails } from "./TransactionDetails";
 import { Modal } from "./Modal";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
+import {
+  installmentProgress,
+  recurrenceMarker,
+  transactionMetaParts,
+} from "@/utils/transactionMeta";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
-import { IoMdArrowDown, IoMdArrowUp } from "react-icons/io";
-import { FiCheck, FiX, FiTrash, FiClock, FiChevronDown } from "react-icons/fi";
-import { MdRepeat } from "react-icons/md";
+import { FiCheck, FiTrash } from "react-icons/fi";
 
 interface TransactionItemListProps {
   transaction: (ITransaction & { installmentsNumber?: number }) | null;
@@ -34,6 +35,9 @@ interface TransactionItemListProps {
   isSelected?: boolean;
   /** Callback ao clicar no checkbox/card durante seleção */
   onSelect?: (id: string) => void;
+  /** Accordion controlado pela lista (um aberto por vez) */
+  expanded?: boolean;
+  onToggleExpand?: (id: string) => void;
 }
 
 export const TransactionItemList = ({
@@ -42,10 +46,13 @@ export const TransactionItemList = ({
   isSelecting = false,
   isSelected = false,
   onSelect,
+  expanded,
+  onToggleExpand,
 }: TransactionItemListProps) => {
-  const { categories, accounts, payTransaction, removeTransaction } = useUser();
+  const { categories, accounts, creditCards, payTransaction, removeTransaction } =
+    useUser();
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [localExpanded, setLocalExpanded] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
   const [showAccountPicker, setShowAccountPicker] = useState(false);
   const [pickerAccountId, setPickerAccountId] = useState<string>("");
@@ -60,13 +67,22 @@ export const TransactionItemList = ({
 
   if (!transaction) return null;
 
+  const isExpanded = expanded ?? localExpanded;
+  const toggleExpand = () => {
+    if (onToggleExpand) onToggleExpand(transaction.id);
+    else setLocalExpanded((p) => !p);
+  };
+
   const payment =
     transaction.paymentHistory[index] ?? transaction.paymentHistory[0];
   const isDeposit = transaction.type === TransactionTypes.DEPOSIT;
   const isTransfer = transaction.type === TransactionTypes.TRANSFER;
   const isFixed = transaction.kind === TransactionKind.FIXED;
   const isInstallment = transaction.kind === TransactionKind.INSTALLMENT;
+  const isCardPurchase = !!transaction.creditCardId;
   const displayAmount = payment?.amount ?? transaction.amount;
+  const progress = installmentProgress(transaction);
+  const marker = recurrenceMarker(transaction);
 
   // Extrai o ano/mês da dueDate da transação (já é a data da ocorrência específica
   // após processamento pelo FilteredTransactionsListUsecase ou getTransactionsUpToToday).
@@ -83,15 +99,52 @@ export const TransactionItemList = ({
     categories?.find((c) => c.id === id)?.name ?? "Sem categoria";
   const getAccountName = (id: string) =>
     accounts?.find((a) => a.id === id)?.name ?? "Sem conta";
+  const getCardName = (id: string) =>
+    creditCards?.find((c) => c.id === id)?.name ?? "Cartão";
   const formatCurrency = (v: number) =>
     v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+  // ── Linha de metadados (categoria + marcador, sem conta) ──
+  // Derivação única em @/utils/transactionMeta: cobre kind, legado sem
+  // installmentsCount e ocorrência sem installmentsNumber. A conta
+  // continua no detalhe expandido.
+  const metaParts = transactionMetaParts(
+    transaction,
+    getCategoryName(transaction.categoryId)
+  );
+
+  // ── Status (ponto + rótulo textual: nunca só cor) ──────────
+  const status = payment?.isPaid
+    ? {
+        color: "var(--green)",
+        label: isDeposit ? "Recebido" : isTransfer ? "Transferido" : "Pago",
+      }
+    : isCardPurchase
+    ? { color: "var(--accent-light)", label: "Compra de cartão" }
+    : isOverdue
+    ? { color: "var(--red)", label: "Atrasado" }
+    : isNearby
+    ? { color: "var(--yellow)", label: "Vence em breve" }
+    : { color: "var(--text-disabled)", label: "Pendente" };
+
+  const dueNotice = isCardPurchase || payment?.isPaid
+    ? null
+    : isOverdue
+    ? `Atrasado há ${Math.abs(daysToDue)} dia${Math.abs(daysToDue) !== 1 ? "s" : ""}`
+    : daysToDue === 0
+    ? "Vence hoje"
+    : daysToDue === 1
+    ? "Vence amanhã"
+    : isNearby
+    ? `Vence em ${daysToDue} dias`
+    : null;
+
   // ── Handlers ──────────────────────────────────────────────
-  const handleCardClick = () => {
+  const handleRowClick = () => {
     if (isSelecting) {
       onSelect?.(transaction.id);
     } else {
-      setIsExpanded((p) => !p);
+      toggleExpand();
     }
   };
 
@@ -198,24 +251,64 @@ export const TransactionItemList = ({
     }
   };
 
-  // ── Estilos dinâmicos ─────────────────────────────────────
-  const cardBorderColor = isSelected
-    ? "var(--accent)"
-    : isOverdue
-    ? "color-mix(in srgb, var(--red) 45%, transparent)"
-    : payment?.isPaid
-    ? "var(--green-dim)"
-    : isNearby
-    ? "rgba(245,158,11,0.3)"
-    : "var(--border-default)";
-
-  const cardBg = isSelected ? "var(--accent-dim)" : "var(--bg-surface)";
+  const detailRows: { label: string; value: string }[] = [
+    {
+      label: "Tipo",
+      value: isCardPurchase
+        ? "Compra de cartão"
+        : isTransfer
+        ? "Transferência"
+        : isDeposit
+        ? "Receita"
+        : "Despesa",
+    },
+    isCardPurchase
+      ? {
+          label: "Cartão",
+          value: getCardName(transaction.creditCardId ?? ""),
+        }
+      : isTransfer
+      ? {
+          label: "Contas",
+          value: `${getAccountName(transaction.accountId ?? "")} → ${getAccountName(
+            transaction.targetAccountId ?? ""
+          )}`,
+        }
+      : {
+          label: "Conta",
+          value: getAccountName(transaction.accountId ?? ""),
+        },
+    { label: "Vencimento", value: formatCivilDate(transaction.dueDate) },
+    ...(payment?.paidAt
+      ? [
+          {
+            label: "Pago em",
+            value: format(new Date(payment.paidAt), "dd/MM/yyyy", {
+              locale: ptBR,
+            }),
+          },
+        ]
+      : []),
+    ...(progress
+      ? [
+          {
+            label: "Parcela",
+            value: `${progress.current} de ${progress.total} · total ${formatCurrency(
+              displayAmount * progress.total
+            )}`,
+          },
+        ]
+      : []),
+    ...(marker === "fixa"
+      ? [{ label: "Recorrência", value: "Fixa mensal" }]
+      : []),
+  ];
 
   return (
     <>
       <li
-        className="relative overflow-hidden rounded-sm select-none"
-        style={{ boxShadow: "var(--shadow-card)" }}
+        className="relative overflow-hidden select-none"
+        style={{ borderBottom: "1px solid var(--border-subtle)" }}
       >
         {/* Fundo swipe */}
         {!isSelecting && (
@@ -249,12 +342,11 @@ export const TransactionItemList = ({
           </div>
         )}
 
-        {/* Card principal */}
+        {/* Linha plana (sem caixa): divisor sutil separa as linhas */}
         <div
-          className="relative flex flex-col border rounded-sm transition-all duration-150 ease-out"
+          className="relative transition-all duration-150 ease-out"
           style={{
-            borderColor: cardBorderColor,
-            background: cardBg,
+            background: isSelected ? "var(--accent-dim)" : "transparent",
             ...(!isSelecting
               ? { transform: `translateX(${swipeOffset}px)` }
               : {}),
@@ -263,12 +355,29 @@ export const TransactionItemList = ({
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
         >
-          {/* Linha principal */}
+          {/* Linha fechada — a própria linha é o alvo de expandir
+              (sem botão de seta): role=button com aria-expanded,
+              foco visível e Enter/Espaço. O resolver fica separado
+              e resolve sem expandir. */}
           <div
-            className="flex items-center gap-3 p-3 cursor-pointer"
-            onClick={handleCardClick}
+            {...(!isSelecting
+              ? {
+                  role: "button" as const,
+                  tabIndex: 0,
+                  "aria-expanded": isExpanded,
+                  "aria-label": `${isExpanded ? "Recolher" : "Expandir"} detalhes de ${transaction.description || "transação"}`,
+                  onKeyDown: (e: React.KeyboardEvent) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleRowClick();
+                    }
+                  },
+                }
+              : {})}
+            className="flex items-center gap-3 px-1 py-3.5 min-h-[56px] cursor-pointer rounded-md"
+            onClick={handleRowClick}
           >
-            {/* Checkbox de seleção OU ícone de tipo */}
+            {/* Checkbox de seleção OU ponto de status */}
             {isSelecting ? (
               <button
                 type="button"
@@ -277,370 +386,195 @@ export const TransactionItemList = ({
                 aria-label={`Selecionar ${transaction.description || "transação"}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleCardClick();
+                  handleRowClick();
                 }}
-                className="shrink-0 h-10 w-10 -m-2 rounded border-2 flex items-center justify-center transition-all duration-150"
-                style={{
-                  background: isSelected ? "var(--accent)" : "transparent",
-                  borderColor: isSelected
-                    ? "var(--accent-light)"
-                    : "var(--border-strong)",
-                }}
+                className="shrink-0 h-11 w-11 -m-2 rounded-full flex items-center justify-center transition-all duration-150"
               >
-                {isSelected && <FiCheck className="h-3 w-3 text-white" aria-hidden />}
+                <span
+                  className="h-6 w-6 rounded-md border-2 flex items-center justify-center"
+                  style={{
+                    background: isSelected ? "var(--accent)" : "transparent",
+                    borderColor: isSelected
+                      ? "var(--accent-light)"
+                      : "var(--border-strong)",
+                  }}
+                >
+                  {isSelected && (
+                    <FiCheck className="h-4 w-4 text-white" aria-hidden />
+                  )}
+                </span>
               </button>
             ) : (
-              <div
-                className="shrink-0 rounded-full p-2"
-                style={{
-                  background: isTransfer
-                    ? "var(--accent-dim)"
-                    : isDeposit
-                    ? "var(--green-dim)"
-                    : "var(--red-dim)",
-                }}
-              >
-                {isTransfer ? (
-                  <FiArrowRight
-                    className="h-4 w-4"
-                    style={{ color: "var(--accent-light)" }}
-                  />
-                ) : isDeposit ? (
-                  <IoMdArrowUp
-                    className="h-4 w-4"
-                    style={{ color: "var(--green)" }}
-                  />
-                ) : (
-                  <IoMdArrowDown
-                    className="h-4 w-4"
-                    style={{ color: "var(--red)" }}
-                  />
-                )}
-              </div>
+              <span
+                role="img"
+                aria-label={status.label}
+                title={status.label}
+                className="shrink-0 h-2 w-2 rounded-full"
+                style={{ background: status.color }}
+              />
             )}
 
-            {/* Descrição + badges */}
+            {/* Descrição + metadados discretos */}
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <p
-                  className="text-sm font-medium truncate"
-                  style={{ color: "var(--text-primary)" }}
-                >
-                  {transaction.description || "Sem descrição"}
-                </p>
-              </div>
+              <p
+                className="text-base font-semibold truncate leading-snug"
+                style={{ color: "var(--text-primary)" }}
+              >
+                {transaction.description || "Sem descrição"}
+              </p>
+              <p className="type-meta flex flex-wrap items-baseline gap-x-1.5 leading-snug">
+                {metaParts.map((part, i) => (
+                  <span key={i} className="flex items-baseline gap-x-1.5">
+                    {i > 0 && (
+                      <span aria-hidden style={{ color: "var(--text-muted)" }}>
+                        |
+                      </span>
+                    )}
+                    <span className="whitespace-nowrap">{part}</span>
+                  </span>
+                ))}
+              </p>
             </div>
 
             {/* Valor */}
-            <div className="shrink-0 text-right">
-              <p
-                className="text-sm font-semibold"
-                style={{
-                  color: isTransfer
-                    ? "var(--accent-light)"
-                    : isDeposit
-                    ? "var(--green)"
-                    : "var(--red)",
-                }}
-              >
-                {isTransfer ? "" : isDeposit ? "+" : "-"}
-                {formatCurrency(displayAmount)}
-              </p>
-              {isInstallment && transaction.recurrence.installmentsCount && (
-                <p
-                  className="text-[0.65rem]"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  total{" "}
-                  {formatCurrency(
-                    displayAmount *
-                      (transaction.recurrence.installmentsCount ?? 1)
-                  )}
-                </p>
-              )}
-            </div>
+            <p
+              className="shrink-0 text-[17px] font-semibold tabular-nums"
+              style={{
+                color: isTransfer
+                  ? "var(--accent-light)"
+                  : isDeposit
+                  ? "var(--green)"
+                  : "var(--red)",
+              }}
+            >
+              {isTransfer ? "" : isDeposit ? "+" : "-"}
+              {formatCurrency(displayAmount)}
+            </p>
 
-            {/* Expandir por teclado (UX6): a linha inteira continua
-                clicável com o mouse, mas o teclado usa este botão. */}
-            {!isSelecting && (
+            {/* Resolver — compras de cartão não têm (paga-se a fatura) */}
+            {!isSelecting && !isCardPurchase && (
               <button
                 type="button"
-                aria-expanded={isExpanded}
-                aria-label={`${isExpanded ? "Recolher" : "Expandir"} detalhes de ${transaction.description || "transação"}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleCardClick();
-                }}
-                className="shrink-0 h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 btn-neutral"
+                onClick={handlePay}
+                disabled={(index === -1 && !isFixed) || isPaying}
+                aria-pressed={!!payment?.isPaid}
+                aria-label={
+                  payment?.isPaid
+                    ? "Desfazer pagamento"
+                    : isDeposit
+                    ? "Marcar como recebida"
+                    : isTransfer
+                    ? "Marcar como transferida"
+                    : "Marcar como paga"
+                }
+                className={`shrink-0 h-11 w-11 rounded-full flex items-center justify-center
+                  transition-all duration-200 cursor-pointer border-2
+                  disabled:opacity-30 disabled:cursor-not-allowed
+                  ${isPaying ? "animate-pulse" : ""}`}
+                style={
+                  payment?.isPaid
+                    ? {
+                        background: "var(--green)",
+                        borderColor: "var(--green)",
+                        color: "var(--on-green)",
+                      }
+                    : {
+                        background: "transparent",
+                        borderColor: "var(--border-strong)",
+                        color: "var(--text-muted)",
+                      }
+                }
               >
-                <FiChevronDown
-                  className="h-4 w-4"
-                  aria-hidden
-                  style={{
-                    transform: isExpanded ? "rotate(180deg)" : undefined,
-                    transition: "transform 0.15s ease",
-                  }}
-                />
+                <FiCheck className="h-5 w-5" aria-hidden />
               </button>
             )}
-
-            {/* Botão pagar / link cartão — oculto em modo seleção */}
-            {!isSelecting &&
-              (transaction.creditCardId ? (
-                <Link
-                  href="/credit-cards"
-                  onClick={(e) => e.stopPropagation()}
-                  aria-label="Ver cartão de crédito"
-                  className="shrink-0 h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 btn-neutral"
-                >
-                  <BsCreditCard2Front className="h-4 w-4" aria-hidden />
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handlePay}
-                  disabled={(index === -1 && !isFixed) || isPaying}
-                  aria-pressed={!!payment?.isPaid}
-                  aria-label={
-                    payment?.isPaid ? "Desfazer pagamento" : "Marcar como pago"
-                  }
-                  className={`shrink-0 h-10 w-10 rounded-full flex items-center justify-center
-                    transition-all duration-200 cursor-pointer
-                    disabled:opacity-30 disabled:cursor-not-allowed
-                    ${payment?.isPaid ? "btn-paid" : "btn-neutral"}
-                    ${isPaying ? "animate-pulse" : ""}`}
-                >
-                  {payment?.isPaid ? (
-                    <FiCheck className="h-4 w-4" />
-                  ) : (
-                    <FiX className="h-4 w-4" />
-                  )}
-                </button>
-              ))}
           </div>
 
-          {/* Badges e chips em linha própria de largura total,
-              alinhada ao título: nunca disputam espaço com o valor */}
-          <div
-            className="px-3 pb-3 -mt-1 cursor-pointer"
-            onClick={handleCardClick}
-          >
-            <div className="pl-11 flex flex-col gap-1.5">
-              {/* Badges de status na linha dos chips: nunca disputam
-                  espaço com o valor à direita */}
-              {((isOverdue && !transaction.creditCardId) ||
-                (isNearby && !transaction.creditCardId) ||
-                transaction.creditCardId ||
-                payment?.isPaid) && (
-              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                {isOverdue && !transaction.creditCardId && (
-                  <span
-                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full font-semibold flex items-center gap-1"
+          {/* Área expandida — espaço de verdade: descrição completa,
+              tipo, conta e os demais detalhes em linhas rótulo/valor */}
+          {isExpanded && !isSelecting && (
+            <div className="px-1 pb-5 pt-2 animate-[fadeIn_0.15s_ease-out]">
+              <div className="max-w-xl flex flex-col gap-4 pl-5">
+                {dueNotice && (
+                  <p
+                    className="text-[13px] font-medium"
+                    style={{
+                      color: isOverdue ? "var(--red)" : "var(--yellow)",
+                    }}
+                  >
+                    {dueNotice}
+                  </p>
+                )}
+                {/* Descrição completa, sem truncar */}
+                <div className="flex flex-col gap-1">
+                  <p
+                    className="text-[13px] font-medium"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
+                    Descrição
+                  </p>
+                  <p
+                    className="text-base leading-relaxed break-words"
+                    style={{ color: "var(--text-primary)" }}
+                  >
+                    {transaction.description || "Sem descrição"}
+                  </p>
+                </div>
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+                  {detailRows.map((row) => (
+                    <div key={row.label} className="flex flex-col gap-1">
+                      <dt
+                        className="text-[13px] font-medium"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
+                        {row.label}
+                      </dt>
+                      <dd
+                        className="text-[15px] font-medium break-words"
+                        style={{ color: "var(--text-primary)" }}
+                      >
+                        {row.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsModalOpen(true);
+                    }}
+                    className="button button-ghost min-h-[44px]"
+                  >
+                    Editar
+                  </button>
+                  {isCardPurchase && (
+                    <Link
+                      href="/credit-cards"
+                      onClick={(e) => e.stopPropagation()}
+                      className="button button-ghost min-h-[44px]"
+                    >
+                      Ver cartão
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmingDelete(true);
+                    }}
+                    className="button min-h-[44px]"
                     style={{
                       background: "var(--red-dim)",
                       color: "var(--red)",
+                      border: "1px solid var(--red-border)",
                     }}
                   >
-                    <FiClock className="h-2.5 w-2.5" /> Atrasado
-                  </span>
-                )}
-                {isNearby && !transaction.creditCardId && (
-                  <span
-                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full font-semibold"
-                    style={{
-                      background: "var(--yellow-dim)",
-                      color: "var(--yellow)",
-                    }}
-                  >
-                    Vence em breve
-                  </span>
-                )}
-                {transaction.creditCardId && (
-                  <span
-                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full flex items-center gap-1"
-                    style={{
-                      background: "var(--bg-elevated)",
-                      color: "var(--text-muted)",
-                    }}
-                  >
-                    <BsCreditCard2Front className="h-2.5 w-2.5" /> Cartão
-                  </span>
-                )}
-                {payment?.isPaid && (
-                  <span
-                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full font-semibold"
-                    style={{
-                      background: "var(--green-dim)",
-                      color: "var(--green)",
-                    }}
-                  >
-                    Pago
-                  </span>
-                )}
-              </div>
-              )}
-              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                {isTransfer ? (
-                  <span
-                    className="text-[0.7rem] px-2 py-0.5 rounded-full flex items-center gap-1"
-                    style={{
-                      background: "var(--accent-dim)",
-                      color: "var(--accent-light)",
-                    }}
-                  >
-                    <FiArrowRight className="h-2.5 w-2.5" />
-                    {getAccountName(transaction.accountId ?? "")} →{" "}
-                    {getAccountName(transaction.targetAccountId ?? "")}
-                  </span>
-                ) : (
-                  <span
-                    className="text-[0.7rem] px-2 py-0.5 rounded-full"
-                    style={{
-                      background: "var(--bg-elevated)",
-                      color: "var(--text-secondary)",
-                    }}
-                  >
-                    {getCategoryName(transaction.categoryId)}
-                  </span>
-                )}
-                {isFixed && (
-                  <span
-                    className="text-[0.7rem] px-2 py-0.5 rounded-full flex items-center gap-1"
-                    style={{
-                      background: "var(--accent-dim)",
-                      color: "var(--accent-light)",
-                    }}
-                  >
-                    <MdRepeat className="h-2.5 w-2.5" /> Fixo
-                  </span>
-                )}
-                {isInstallment && (
-                  <span
-                    className="text-[0.7rem] px-2 py-0.5 rounded-full"
-                    style={{
-                      background: "var(--accent-dim)",
-                      color: "var(--accent-light)",
-                    }}
-                  >
-                    {transaction.installmentsNumber}/
-                    {transaction.recurrence.installmentsCount}x
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Expand inline — desativado em modo seleção */}
-          {isExpanded && !isSelecting && (
-            <div
-              className="px-4 py-3 flex flex-col gap-2 animate-[fadeIn_0.15s_ease-out]"
-              style={{ borderTop: "1px solid var(--border-subtle)" }}
-            >
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-                <div>
-                  <p
-                    className="uppercase tracking-wide text-[0.65rem]"
-                    style={{ color: "var(--text-muted)" }}
-                  >
-                    Vencimento
-                  </p>
-                  <p style={{ color: "var(--text-secondary)" }}>
-                    {formatCivilDate(transaction.dueDate)}
-                  </p>
+                    Apagar
+                  </button>
                 </div>
-                {payment?.paidAt && (
-                  <div>
-                    <p
-                      className="uppercase tracking-wide text-[0.65rem]"
-                      style={{ color: "var(--text-muted)" }}
-                    >
-                      Pago em
-                    </p>
-                    <p style={{ color: "var(--text-secondary)" }}>
-                      {format(new Date(payment.paidAt), "dd/MM/yyyy", {
-                        locale: ptBR,
-                      })}
-                    </p>
-                  </div>
-                )}
-                {isTransfer ? (
-                  <div className="col-span-2">
-                    <p
-                      className="uppercase tracking-wide text-[0.65rem]"
-                      style={{ color: "var(--text-muted)" }}
-                    >
-                      Transferência
-                    </p>
-                    <p
-                      className="flex items-center gap-1"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      {getAccountName(transaction.accountId ?? "")}
-                      <FiArrowRight
-                        className="h-3 w-3 shrink-0"
-                        style={{ color: "var(--accent-light)" }}
-                      />
-                      {getAccountName(transaction.targetAccountId ?? "")}
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div>
-                      <p
-                        className="uppercase tracking-wide text-[0.65rem]"
-                        style={{ color: "var(--text-muted)" }}
-                      >
-                        Conta
-                      </p>
-                      <p style={{ color: "var(--text-secondary)" }}>
-                        {transaction.creditCardId
-                          ? "💳 Cartão"
-                          : getAccountName(transaction.accountId ?? "")}
-                      </p>
-                    </div>
-                    <div>
-                      <p
-                        className="uppercase tracking-wide text-[0.65rem]"
-                        style={{ color: "var(--text-muted)" }}
-                      >
-                        Tipo
-                      </p>
-                      <p style={{ color: "var(--text-secondary)" }}>
-                        {isFixed
-                          ? "Recorrente"
-                          : isInstallment
-                          ? "Parcelado"
-                          : "Simples"}
-                      </p>
-                    </div>
-                  </>
-                )}
-                {isInstallment && transaction.recurrence.installmentsCount && (
-                  <div>
-                    <p
-                      className="uppercase tracking-wide text-[0.65rem]"
-                      style={{ color: "var(--text-muted)" }}
-                    >
-                      Parcela
-                    </p>
-                    <p style={{ color: "var(--text-secondary)" }}>
-                      {transaction.installmentsNumber} de{" "}
-                      {transaction.recurrence.installmentsCount} (
-                      {formatCurrency(displayAmount)} / parcela)
-                    </p>
-                  </div>
-                )}
               </div>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsModalOpen(true);
-                }}
-                className="mt-1 text-[0.7rem] underline underline-offset-2 text-left transition-opacity hover:opacity-80 cursor-pointer w-fit"
-                style={{ color: "var(--accent-light)" }}
-              >
-                Ver detalhes completos / Editar
-              </button>
             </div>
           )}
         </div>
@@ -693,11 +627,11 @@ export const TransactionItemList = ({
                       : "var(--text-secondary)",
                 }}
               >
-                <span className="text-sm font-medium">{acc.name}</span>
+                <span className="text-base font-medium">{acc.name}</span>
                 <span className="flex items-center gap-2">
                   {acc.id === transaction.accountId && (
                     <span
-                      className="text-[0.65rem] px-2 py-0.5 rounded-full"
+                      className="text-xs px-2 py-0.5 rounded-full"
                       style={{
                         background: "var(--bg-elevated)",
                         color: "var(--text-muted)",

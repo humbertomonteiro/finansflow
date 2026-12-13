@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useUser } from "@/app/hooks/useUser";
 import { ICreditCard } from "@/domain/interfaces/creditcard/ICreditCard";
 import { InvoiceCycleSummary } from "@/utils/cardInvoices";
-import { committedForCard, fmtCivilDate } from "@/utils/cardBillEntries";
+import { fmtCivilDate } from "@/utils/cardBillEntries";
 import { PayInvoiceModal } from "@/app/components/shared/PayInvoiceModal";
 import { BsCreditCard2Front } from "react-icons/bs";
 import { FiArrowRight, FiCheck } from "react-icons/fi";
@@ -13,7 +13,10 @@ import Link from "next/link";
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-// ── Card mini (por cartão) ─────────────────────────────────────────────────────
+// ── Cartão no Dashboard (minimalista) ─────────────────────────────────────────
+// Só o essencial: nome, fatura atual em destaque com vencimento e
+// Pagar quando há algo pagável. Limite, comprometido e demais
+// números vivem na página de Cartões (detalhe ao clicar).
 function CardMini({
   card,
   onPay,
@@ -23,177 +26,119 @@ function CardMini({
 }) {
   const { cardInvoices } = useUser();
 
-  // Fonte única: totais, pago/parcial e comprometido vêm do resolver.
+  // Fonte única: totais e pago/parcial vêm do resolver.
   const closedSummary = cardInvoices.getLastClosedCycleSummary(card.id);
   const openSummary = cardInvoices.getOpenCycleSummary(card.id);
   const payable = cardInvoices.getPayableCycle(card.id);
-  const totalCommitted = committedForCard(cardInvoices, card.id);
-
-  const available = Math.max(0, card.creditLimit - totalCommitted);
-  const usedPct =
-    card.creditLimit > 0
-      ? Math.min((totalCommitted / card.creditLimit) * 100, 100)
-      : 0;
-  const barColor =
-    usedPct >= 90
-      ? "var(--red)"
-      : usedPct >= 70
-      ? "var(--yellow)"
-      : "var(--green)";
 
   const hasPayable = !!payable && payable.remaining > 0;
   const lastClosedPaid =
     !!closedSummary && closedSummary.total > 0 && closedSummary.remaining <= 0;
 
+  const isOverdue = hasPayable && payable?.status === "overdue";
+  const dueSoon =
+    hasPayable &&
+    !isOverdue &&
+    payable !== null &&
+    Math.round(
+      (payable.dueDate.getTime() - new Date().setHours(0, 0, 0, 0)) / 86_400_000
+    ) <= 5;
+
   return (
     <div
-      className="rounded-xl overflow-hidden"
+      className="rounded-xl p-5 flex flex-col gap-4"
       style={{
         background: "var(--bg-surface)",
-        border: `1px solid ${card.color}22`,
+        border: "1px solid var(--border-default)",
         borderLeft: `3px solid ${card.color}`,
         boxShadow: "var(--shadow-card)",
       }}
     >
-      {/* ── Cabeçalho ── */}
-      <div
-        className="flex items-center justify-between px-3 py-2.5"
-        style={{
-          background: `linear-gradient(90deg, ${card.color}18 0%, transparent 100%)`,
-          borderBottom: `1px solid ${card.color}22`,
-        }}
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <BsCreditCard2Front className="h-3.5 w-3.5 shrink-0" style={{ color: card.color }} />
-          <p className="text-sm font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+      {/* Nome + alerta discreto */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <BsCreditCard2Front
+            className="h-5 w-5 shrink-0"
+            style={{ color: card.color }}
+            aria-hidden
+          />
+          <p
+            className="text-base font-semibold truncate"
+            style={{ color: "var(--text-primary)" }}
+          >
             {card.name}
           </p>
-          <span className="text-[10px] shrink-0" style={{ color: "var(--text-disabled)" }}>
-            fecha {card.closingDay} · vence {card.dueDay}
-          </span>
         </div>
-        <Link
-          href="/credit-cards"
-          className="flex items-center gap-0.5 text-[10px] shrink-0 ml-2 transition-opacity hover:opacity-70"
-          style={{ color: "var(--accent-light)" }}
-        >
-          Ver <FiArrowRight className="h-3 w-3" />
-        </Link>
+        {(isOverdue || dueSoon) && (
+          <span
+            className="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full"
+            style={{
+              background: isOverdue ? "var(--red-dim)" : "var(--yellow-dim)",
+              color: isOverdue ? "var(--red)" : "var(--yellow)",
+            }}
+          >
+            {isOverdue ? "Fatura vencida" : "Vence em breve"}
+          </span>
+        )}
       </div>
 
-      <div className="px-3 py-2.5 flex flex-col gap-2.5">
-        {/* ── Limite disponível + barra ── */}
-        <div>
-          <div className="flex items-baseline justify-between mb-1">
-            <div className="flex items-baseline gap-1.5">
-              <span
-                className="text-base font-bold"
-                style={{ color: barColor }}
-              >
-                {fmt(available)}
-              </span>
-              <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
-                disponível
-              </span>
-            </div>
-            <span className="text-[10px]" style={{ color: "var(--text-disabled)" }}>
-              de {fmt(card.creditLimit)}
-            </span>
-          </div>
-          <div
-            role="progressbar"
-            aria-label={`Limite comprometido do cartão ${card.name}`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(usedPct)}
-            className="h-1.5 rounded-full overflow-hidden"
-            style={{ background: "var(--bg-overlay)" }}
+      {/* Fatura em destaque + ação */}
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <div className="flex flex-col gap-1 min-w-0">
+          <p className="type-label">
+            {hasPayable ? "Fatura a pagar" : "Fatura atual"}
+          </p>
+          <p
+            className="money text-[28px] leading-none font-semibold"
+            style={{
+              color: hasPayable ? "var(--text-primary)" : "var(--text-secondary)",
+            }}
           >
-            <div
-              className="h-full rounded-full transition-all duration-500"
-              style={{ width: `${usedPct}%`, background: barColor }}
-            />
-          </div>
-          {totalCommitted > 0 && (
-            <p className="text-[10px] mt-0.5" style={{ color: "var(--text-disabled)" }}>
-              {usedPct.toFixed(0)}% comprometido · {fmt(totalCommitted)} em aberto
-            </p>
-          )}
+            {fmt(hasPayable && payable ? payable.remaining : openSummary?.total ?? 0)}
+          </p>
+          <p className="type-meta">
+            {hasPayable && payable ? (
+              <>
+                {isOverdue ? "venceu" : "vence"} {fmtCivilDate(payable.dueDate)}
+                {payable.partiallyPaid
+                  ? ` · pago ${fmt(payable.paid)} de ${fmt(payable.total)}`
+                  : ""}
+              </>
+            ) : lastClosedPaid ? (
+              <span className="inline-flex items-center gap-1.5">
+                <FiCheck
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: "var(--green)" }}
+                  aria-hidden
+                />
+                última fatura paga
+                {openSummary ? ` · vence ${fmtCivilDate(openSummary.dueDate)}` : ""}
+              </span>
+            ) : openSummary ? (
+              <>vence {fmtCivilDate(openSummary.dueDate)}</>
+            ) : null}
+          </p>
         </div>
 
-        {/* ── Faturas ── */}
-        <div
-          className="flex flex-col gap-1.5 pt-2"
-          style={{ borderTop: `1px solid ${card.color}1a` }}
-        >
-          {/* Fatura a pagar / última paga */}
-          {hasPayable && payable ? (
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <div
-                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                  style={{ background: "var(--red)" }}
-                />
-                <div className="min-w-0">
-                  <span className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                    {fmt(payable.remaining)}
-                  </span>
-                  <span className="text-[10px] ml-1.5" style={{ color: "var(--text-disabled)" }}>
-                    {payable.status === "overdue"
-                      ? `vencida ${fmtCivilDate(payable.dueDate)}`
-                      : `vence ${fmtCivilDate(payable.dueDate)}`}
-                    {payable.partiallyPaid
-                      ? ` · pago ${fmt(payable.paid)} de ${fmt(payable.total)}`
-                      : ""}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label={`Pagar fatura do cartão ${card.name}`}
-                onClick={() => onPay(payable)}
-                className="shrink-0 text-[10px] px-2 py-1 rounded-lg font-semibold transition-all cursor-pointer"
-                style={{
-                  background: "var(--accent-dim)",
-                  color: "var(--accent-light)",
-                  border: "1px solid var(--border-accent)",
-                }}
-              >
-                Pagar
-              </button>
-            </div>
-          ) : (
-            lastClosedPaid &&
-            closedSummary && (
-              <div className="flex items-center gap-1.5 min-w-0">
-                <FiCheck className="h-3 w-3 shrink-0" style={{ color: "var(--green)" }} />
-                <div className="min-w-0">
-                  <span className="text-xs font-medium" style={{ color: "var(--green)" }}>
-                    {fmt(closedSummary.total)}
-                  </span>
-                  <span className="text-[10px] ml-1.5" style={{ color: "var(--text-disabled)" }}>
-                    fatura paga
-                  </span>
-                </div>
-              </div>
-            )
+        <div className="flex items-center gap-2 shrink-0">
+          {hasPayable && payable && (
+            <button
+              type="button"
+              aria-label={`Pagar fatura do cartão ${card.name}`}
+              onClick={() => onPay(payable)}
+              className="button button-primary min-h-[44px]"
+            >
+              Pagar
+            </button>
           )}
-
-          {/* Próxima fatura */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <div
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ background: "var(--text-disabled)" }}
-              />
-              <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                {fmt(openSummary?.total ?? 0)}
-              </span>
-              <span className="text-[10px]" style={{ color: "var(--text-disabled)" }}>
-                próxima · vence {openSummary ? fmtCivilDate(openSummary.dueDate) : ""}
-              </span>
-            </div>
-          </div>
+          <Link
+            href="/credit-cards"
+            aria-label={`Ver detalhes do cartão ${card.name}`}
+            className="button button-ghost min-h-[44px]"
+          >
+            Detalhes
+            <FiArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
         </div>
       </div>
     </div>
@@ -204,7 +149,7 @@ function CardMini({
 function CardMiniSkeleton() {
   return (
     <div
-      className="rounded-xl overflow-hidden"
+      className="rounded-xl p-5 flex flex-col gap-4"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-subtle)",
@@ -212,28 +157,11 @@ function CardMiniSkeleton() {
         boxShadow: "var(--shadow-card)",
       }}
     >
-      <div
-        className="flex items-center justify-between px-3 py-2.5"
-        style={{ borderBottom: "1px solid var(--border-subtle)" }}
-      >
-        <div className="skeleton h-3.5 w-28 rounded-md" />
-        <div className="skeleton h-3 w-16 rounded-md" />
-      </div>
-      <div className="px-3 py-2.5 flex flex-col gap-2.5">
-        <div>
-          <div className="flex items-baseline justify-between mb-1.5">
-            <div className="skeleton h-4 w-24 rounded-md" />
-            <div className="skeleton h-3 w-16 rounded-md" />
-          </div>
-          <div className="skeleton h-1.5 w-full rounded-full" />
-        </div>
-        <div
-          className="flex flex-col gap-1.5 pt-2"
-          style={{ borderTop: "1px solid var(--border-subtle)" }}
-        >
-          <div className="skeleton h-3 w-3/4 rounded-md" />
-          <div className="skeleton h-3 w-1/2 rounded-md" />
-        </div>
+      <div className="skeleton h-5 w-32 rounded-md" />
+      <div className="flex flex-col gap-2">
+        <div className="skeleton h-3 w-24 rounded-md" />
+        <div className="skeleton h-8 w-40 rounded-md" />
+        <div className="skeleton h-4 w-28 rounded-md" />
       </div>
     </div>
   );
@@ -250,17 +178,13 @@ export function CreditCardsWidget() {
   if (creditCards === null) {
     return (
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <p
-            className="text-xs font-semibold uppercase tracking-wider"
-            style={{ color: "var(--text-muted)" }}
-          >
-            Cartões de crédito
-          </p>
-        </div>
-        <div className="flex flex-col gap-2">
-          <CardMiniSkeleton />
-        </div>
+        <h2
+          className="text-base font-semibold"
+          style={{ color: "var(--text-primary)" }}
+        >
+          Cartões de crédito
+        </h2>
+        <CardMiniSkeleton />
       </div>
     );
   }
@@ -271,23 +195,23 @@ export function CreditCardsWidget() {
     <>
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <p
-            className="text-xs font-semibold uppercase tracking-wider"
-            style={{ color: "var(--text-muted)" }}
+          <h2
+            className="text-base font-semibold"
+            style={{ color: "var(--text-primary)" }}
           >
             Cartões de crédito
-          </p>
+          </h2>
           <Link
             href="/credit-cards"
-            className="flex items-center gap-1 text-xs transition-all"
+            className="flex items-center gap-1 text-[13px] font-medium min-h-[44px] px-2 -mr-2 transition-all"
             style={{ color: "var(--accent-light)" }}
           >
             Gerenciar
-            <FiArrowRight className="h-3 w-3" />
+            <FiArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           {creditCards.map((card) => (
             <CardMini
               key={card.id}

@@ -75,6 +75,10 @@ export const TransactionList = ({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const [isResolvingAll, setIsResolvingAll] = useState(false);
+  // Accordion: um item expandido por vez (passada minimalista)
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const toggleExpand = (id: string) =>
+    setExpandedId((prev) => (prev === id ? null : id));
   const [resolveResult, setResolveResult] = useState<{
     success: number;
     failed: number;
@@ -258,7 +262,7 @@ export const TransactionList = ({
   }) => (
     <button
       onClick={() => handleSort(field)}
-      className={`flex items-center gap-1 text-xs px-3 py-1.5 rounded-full transition-all cursor-pointer ${
+      className={`flex items-center gap-1 text-[13px] px-3 min-h-[44px] rounded-full transition-all cursor-pointer ${
         sortField === field ? "sort-btn-active" : "sort-btn"
       }`}
     >
@@ -276,8 +280,8 @@ export const TransactionList = ({
   if (!transactions || transactions.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
-        <p className="text-sm" style={{ color: "var(--text-muted)" }}>Nenhuma transação encontrada</p>
-        <p className="text-xs mt-1" style={{ color: "var(--text-disabled)" }}>
+        <p className="text-base" style={{ color: "var(--text-secondary)" }}>Nenhuma transação encontrada</p>
+        <p className="text-[13px] mt-1" style={{ color: "var(--text-muted)" }}>
           Adicione uma transação pelo botão&nbsp;+
         </p>
       </div>
@@ -291,7 +295,7 @@ export const TransactionList = ({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         {!hideSort && !isSelecting && (
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs mr-1" style={{ color: "var(--text-muted)" }}>Ordenar:</span>
+            <span className="text-[13px] mr-1" style={{ color: "var(--text-muted)" }}>Ordenar:</span>
             <SortButton field="date" label="Data" />
             <SortButton field="amount" label="Valor" />
             <SortButton field="status" label="Status" />
@@ -300,19 +304,19 @@ export const TransactionList = ({
 
         {isSelecting && (
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-medium" style={{ color: "var(--accent-light)" }}>
+            <span className="text-[13px] font-medium" style={{ color: "var(--accent-light)" }}>
               {selectedIds.size} selecionado{selectedIds.size !== 1 ? "s" : ""}
             </span>
             <button
               onClick={selectAll}
-              className="text-xs underline underline-offset-2 cursor-pointer transition-colors"
+              className="text-[13px] underline underline-offset-2 cursor-pointer transition-colors min-h-[44px] px-1"
               style={{ color: "var(--text-secondary)" }}
             >
               Todos
             </button>
             <button
               onClick={selectUnpaid}
-              className="text-xs underline underline-offset-2 cursor-pointer transition-colors"
+              className="text-[13px] underline underline-offset-2 cursor-pointer transition-colors min-h-[44px] px-1"
               style={{ color: "var(--text-secondary)" }}
             >
               Só pendentes
@@ -320,7 +324,7 @@ export const TransactionList = ({
             {selectedIds.size > 0 && (
               <button
                 onClick={clearSelection}
-                className="text-xs underline underline-offset-2 cursor-pointer transition-colors"
+                className="text-[13px] underline underline-offset-2 cursor-pointer transition-colors min-h-[44px] px-1"
                 style={{ color: "var(--text-muted)" }}
               >
                 Limpar
@@ -335,7 +339,7 @@ export const TransactionList = ({
           onClick={() =>
             isSelecting ? exitSelectionMode() : setIsSelecting(true)
           }
-          className="flex items-center gap-1.5 text-xs px-3 py-1.5 min-h-[40px] rounded-full transition-all cursor-pointer ml-auto sort-btn"
+          className="flex items-center gap-1.5 text-[13px] px-3 min-h-[44px] rounded-full transition-all cursor-pointer ml-auto sort-btn"
         >
           {isSelecting ? (
             <>
@@ -390,7 +394,7 @@ export const TransactionList = ({
                       aria-checked={allGroupSelected ? true : someGroupSelected ? "mixed" : false}
                       aria-label={`Selecionar transações de ${format(group.date, "d 'de' MMMM", { locale: ptBR })}`}
                       onClick={toggleGroupSelect}
-                      className="h-10 w-10 -m-2 flex items-center justify-center transition-colors cursor-pointer"
+                      className="h-11 w-11 -m-2 flex items-center justify-center transition-colors cursor-pointer"
                     >
                       {allGroupSelected ? (
                         <FiCheckSquare
@@ -410,12 +414,12 @@ export const TransactionList = ({
                       )}
                     </button>
                   )}
-                  <h3 className="text-sm capitalize" style={{ color: "var(--text-secondary)" }}>
+                  <h3 className="text-[15px] font-semibold capitalize" style={{ color: "var(--text-primary)" }}>
                     {dateLabel(group.date)}
                   </h3>
                 </div>
                 <span
-                  className="text-xs font-medium"
+                  className="text-sm font-semibold tabular-nums"
                   style={{ color: totalGroup >= 0 ? "var(--green)" : "var(--red)" }}
                 >
                   {totalGroup >= 0 ? "+" : ""}
@@ -423,8 +427,8 @@ export const TransactionList = ({
                 </span>
               </div>
 
-              {/* Itens */}
-              <ul className="flex flex-col gap-2">
+              {/* Itens — linhas planas separadas por divisor */}
+              <ul className="flex flex-col">
                 {group.transactions.map((transaction) => (
                   <TransactionItemList
                     key={`${transaction.id}-${key}`}
@@ -437,6 +441,8 @@ export const TransactionList = ({
                     isSelecting={isSelecting}
                     isSelected={selectedIds.has(transaction.id)}
                     onSelect={toggleSelect}
+                    expanded={expandedId === transaction.id}
+                    onToggleExpand={toggleExpand}
                   />
                 ))}
               </ul>
@@ -460,7 +466,7 @@ export const TransactionList = ({
           >
             <div className="px-4 pt-4 pb-3" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
               <div className="flex items-center justify-between mb-3">
-                <span className="text-xs uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>
+                <span className="type-label" style={{ color: "var(--text-muted)" }}>
                   {selectionMetrics.count} transaç
                   {selectionMetrics.count !== 1 ? "ões" : "ão"} selecionada
                   {selectionMetrics.count !== 1 ? "s" : ""}
@@ -469,7 +475,7 @@ export const TransactionList = ({
                   type="button"
                   aria-label="Sair do modo de seleção"
                   onClick={exitSelectionMode}
-                  className="h-10 w-10 -m-2 flex items-center justify-center transition-colors cursor-pointer"
+                  className="h-11 w-11 -m-2 flex items-center justify-center transition-colors cursor-pointer"
                   style={{ color: "var(--text-muted)" }}
                 >
                   <FiX className="h-4 w-4" aria-hidden />
@@ -478,7 +484,7 @@ export const TransactionList = ({
 
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div>
-                  <p className="text-[0.65rem] uppercase tracking-wide mb-0.5" style={{ color: "var(--text-muted)" }}>
+                  <p className="type-label mb-0.5">
                     Receitas
                   </p>
                   <p className="text-sm font-semibold" style={{ color: "var(--green)" }}>
@@ -486,7 +492,7 @@ export const TransactionList = ({
                   </p>
                 </div>
                 <div>
-                  <p className="text-[0.65rem] uppercase tracking-wide mb-0.5" style={{ color: "var(--text-muted)" }}>
+                  <p className="type-label mb-0.5">
                     Despesas
                   </p>
                   <p className="text-sm font-semibold" style={{ color: "var(--red)" }}>
@@ -494,7 +500,7 @@ export const TransactionList = ({
                   </p>
                 </div>
                 <div>
-                  <p className="text-[0.65rem] uppercase tracking-wide mb-0.5" style={{ color: "var(--text-muted)" }}>
+                  <p className="type-label mb-0.5">
                     Resultado
                   </p>
                   <p
@@ -508,7 +514,7 @@ export const TransactionList = ({
               </div>
 
               {selectionMetrics.pendentes > 0 && (
-                <p className="text-center text-[0.65rem] mt-2" style={{ color: "var(--text-muted)" }}>
+                <p className="text-center text-[13px] mt-2" style={{ color: "var(--text-muted)" }}>
                   {selectionMetrics.pendentes} pendente
                   {selectionMetrics.pendentes !== 1 ? "s" : ""}
                   {selectionMetrics.jaResolvidos > 0
@@ -520,7 +526,7 @@ export const TransactionList = ({
               )}
               {selectionMetrics.pendentes === 0 &&
                 selectionMetrics.jaResolvidos > 0 && (
-                  <p className="text-center text-[0.65rem] mt-2" style={{ color: "var(--green)" }}>
+                  <p className="text-center text-[13px] mt-2" style={{ color: "var(--green)" }}>
                     Todas já resolvidas ✓
                   </p>
                 )}
@@ -528,7 +534,7 @@ export const TransactionList = ({
 
             {resolveResult && (
               <div
-                className="px-4 py-2 text-xs text-center"
+                className="px-4 py-2 text-[13px] text-center"
                 style={{ color: resolveResult.failed > 0 ? "var(--yellow)" : "var(--green)" }}
               >
                 {resolveResult.success > 0 &&
