@@ -345,12 +345,13 @@ export const Aside = () => {
         </div>
       </header>
 
-      {/* ── Mobile Bottom Nav (N1) ─────────────────────
-          Barra com os 5 destinos e o botão de nova transação
-          acoplado a ela: círculo elevado sobre a borda superior
-          direita, parte do menu inferior (não flutua solto sobre
-          o conteúdo). Um espaçador reserva a zona do botão para
-          ele nunca cobrir o destino "Metas". */}
+      {/* ── Mobile Bottom Nav (V2) ─────────────────────
+          Barra só dos 5 destinos, apenas ícones (sem rótulos
+          visíveis; o nome de cada destino vai no aria-label).
+          O botão de nova transação fica fora da barra,
+          flutuando logo acima dela no canto direito,
+          encostando (gap de 2px) sem ocupar o espaço de
+          nenhum item. */}
       <nav
         aria-label="Navegação principal"
         className="lg:hidden fixed bottom-0 left-0 right-0 flex items-stretch z-20"
@@ -371,8 +372,9 @@ export const Aside = () => {
             <Link
               key={href}
               href={href}
+              aria-label={label}
               aria-current={active ? "page" : undefined}
-              className="flex-1 relative flex flex-col items-center justify-center gap-1 py-2 transition-colors"
+              className="flex-1 relative flex items-center justify-center min-h-[48px] transition-colors"
               style={{
                 color: active ? "var(--accent-light)" : "var(--text-muted)",
               }}
@@ -380,15 +382,20 @@ export const Aside = () => {
               {active && (
                 <span
                   aria-hidden
-                  className="absolute top-0 h-0.5 w-8 rounded-full"
+                  className="absolute top-0 h-[3px] w-8 rounded-full"
                   style={{ background: "var(--accent-light)" }}
                 />
               )}
               <span className="relative">
-                <Icon className="h-5 w-5" />
+                <Icon
+                  className="h-6 w-6"
+                  strokeWidth={active ? 2.4 : 2}
+                  aria-hidden
+                />
                 {badge > 0 && (
                   <span
-                    className="absolute -top-1.5 -right-2 min-w-[14px] h-3.5 rounded-full flex items-center justify-center text-xs font-bold text-white px-0.5"
+                    aria-hidden
+                    className="absolute -top-1.5 -right-2.5 min-w-[14px] h-3.5 rounded-full flex items-center justify-center text-xs font-bold px-0.5"
                     style={{
                       background:
                         overdueCount > 0 ? "var(--red)" : "var(--yellow)",
@@ -400,13 +407,6 @@ export const Aside = () => {
                   </span>
                 )}
               </span>
-              <span
-                className={`text-[13px] leading-none ${
-                  active ? "font-bold" : "font-medium"
-                }`}
-              >
-                {label}
-              </span>
               {badge > 0 && (
                 <span className="sr-only">
                   {badge} {badge === 1 ? "alerta" : "alertas"}
@@ -416,24 +416,23 @@ export const Aside = () => {
           );
         })}
 
-        {/* Zona reservada do botão acoplado: os destinos terminam
-            antes dela, então o "+" nunca cobre "Metas". */}
-        <div aria-hidden className="w-[72px] shrink-0" />
-
-        {/* Botão de nova transação acoplado à barra: círculo de
-            56px elevado sobre a borda superior direita do menu
-            inferior, sempre visível junto dele (a barra nunca
-            some; o botão faz parte dela). */}
+        {/* Botão de nova transação fora da barra: círculo de
+            56px flutuando 2px acima da borda superior da
+            barra, no canto direito. Não ocupa espaço dos
+            itens nem cobre o ícone do Metas (fica acima da
+            barra); a sombra própria o separa do conteúdo
+            rolável e o respiro inferior das listas
+            (pb do main) impede que o último item fique
+            atrás dele. */}
         <button
           type="button"
           onClick={() => setShowForm(true)}
           aria-label="Nova Transação"
-          className="absolute right-2 w-14 h-14 rounded-full flex items-center justify-center cursor-pointer"
+          className="absolute right-4 w-14 h-14 rounded-full flex items-center justify-center cursor-pointer"
           style={{
-            top: "-28px",
+            top: "-58px",
             background: "var(--accent)",
-            border: "3px solid var(--bg-base)",
-            boxShadow: "var(--shadow-accent), 0 8px 24px rgba(0,0,0,0.35)",
+            boxShadow: "var(--shadow-accent), 0 10px 28px rgba(0,0,0,0.45)",
           }}
         >
           <FiPlus className="h-6 w-6 text-white" aria-hidden />

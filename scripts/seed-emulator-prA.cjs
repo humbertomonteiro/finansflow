@@ -170,6 +170,14 @@ async function main() {
     ]),
   });
 
+  // Transferência entre contas (verificação das duas colunas Origem | Destino)
+  await tx("tx-transferencia", {
+    type: str("transfer"), kind: str("simple"), description: str("Reserva do mês"),
+    amount: num(800), dueDate: ts(2026, 12, 6),
+    categoryId: str(""), accountId: str("acc-principal"), targetAccountId: str("acc-poupanca"),
+    paymentHistory: arr([ph(2026, 12, 6, 800, true)]),
+  });
+
   await put("goals/goal-mercado", {
     id: str("goal-mercado"),
     userId: str(uid),
