@@ -695,7 +695,7 @@ export default function Transactions() {
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="text-[13px] px-3 min-h-[44px] rounded-lg cursor-pointer"
+                  className="text-[13px] px-3 min-h-[44px] rounded-lg cursor-pointer min-w-0 max-w-full"
                   style={{
                     background: "var(--bg-elevated)",
                     border: "1px solid var(--border-subtle)",
@@ -720,7 +720,7 @@ export default function Transactions() {
                   value={dateTo}
                   min={dateFrom || undefined}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="text-[13px] px-3 min-h-[44px] rounded-lg cursor-pointer"
+                  className="text-[13px] px-3 min-h-[44px] rounded-lg cursor-pointer min-w-0 max-w-full"
                   style={{
                     background: "var(--bg-elevated)",
                     border: "1px solid var(--border-subtle)",

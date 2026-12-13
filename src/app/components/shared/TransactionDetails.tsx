@@ -790,7 +790,7 @@ export const TransactionDetails = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-sm animate-fade-in-scale outline-none"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto overflow-x-clip rounded-sm animate-fade-in-scale outline-none"
         style={{
           background: "var(--bg-elevated)",
           border: "1px solid var(--border-strong)",

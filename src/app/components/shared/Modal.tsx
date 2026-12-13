@@ -44,7 +44,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={labelledBy ?? (title ? titleId : undefined)}
         tabIndex={-1}
-        className={`w-full ${maxWidthClass} rounded-2xl p-6 flex flex-col gap-4 max-h-[90vh] overflow-y-auto outline-none`}
+        className={`w-full ${maxWidthClass} rounded-2xl p-6 flex flex-col gap-4 max-h-[90vh] overflow-y-auto overflow-x-clip [&>*]:min-w-0 outline-none`}
         style={{
           background: "var(--bg-surface)",
           border: "1px solid var(--border-subtle)",
