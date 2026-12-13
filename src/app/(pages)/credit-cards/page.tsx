@@ -266,9 +266,11 @@ function BillEntryRow({
       ? [
           {
             label: "Parcela",
-            value: `${entry.installment.current} de ${entry.installment.total} · total ${fmt(
-              entry.amount * entry.installment.total
-            )}`,
+            value: `${entry.installment.current} de ${entry.installment.total}`,
+          },
+          {
+            label: "Total do parcelamento",
+            value: fmt(entry.amount * entry.installment.total),
           },
         ]
       : []),
@@ -341,9 +343,11 @@ function BillEntryRow({
                 {entry.description}
               </p>
             </div>
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+            {/* Detalhes em duas colunas (também no mobile):
+                campo ausente não ocupa célula e a grade reflui */}
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-8">
               {detailRows.map((row) => (
-                <div key={row.label} className="flex flex-col gap-1">
+                <div key={row.label} className="flex flex-col gap-1 min-w-0">
                   <dt
                     className="text-[13px] font-medium"
                     style={{ color: "var(--text-secondary)" }}

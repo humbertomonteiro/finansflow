@@ -251,6 +251,8 @@ export const TransactionItemList = ({
     }
   };
 
+  // Ordem pensada para a grade de duas colunas: na transferência,
+  // Origem e Destino caem lado a lado (Tipo|Vencimento, Origem|Destino).
   const detailRows: { label: string; value: string }[] = [
     {
       label: "Tipo",
@@ -262,23 +264,34 @@ export const TransactionItemList = ({
         ? "Receita"
         : "Despesa",
     },
-    isCardPurchase
-      ? {
-          label: "Cartão",
-          value: getCardName(transaction.creditCardId ?? ""),
-        }
-      : isTransfer
-      ? {
-          label: "Contas",
-          value: `${getAccountName(transaction.accountId ?? "")} → ${getAccountName(
-            transaction.targetAccountId ?? ""
-          )}`,
-        }
-      : {
-          label: "Conta",
-          value: getAccountName(transaction.accountId ?? ""),
-        },
-    { label: "Vencimento", value: formatCivilDate(transaction.dueDate) },
+    ...(isTransfer
+      ? [
+          { label: "Vencimento", value: formatCivilDate(transaction.dueDate) },
+          {
+            label: "Origem",
+            value: getAccountName(transaction.accountId ?? ""),
+          },
+          {
+            label: "Destino",
+            value: getAccountName(transaction.targetAccountId ?? ""),
+          },
+        ]
+      : [
+          ...(isCardPurchase
+            ? [
+                {
+                  label: "Cartão",
+                  value: getCardName(transaction.creditCardId ?? ""),
+                },
+              ]
+            : [
+                {
+                  label: "Conta",
+                  value: getAccountName(transaction.accountId ?? ""),
+                },
+              ]),
+          { label: "Vencimento", value: formatCivilDate(transaction.dueDate) },
+        ]),
     ...(payment?.paidAt
       ? [
           {
@@ -293,9 +306,11 @@ export const TransactionItemList = ({
       ? [
           {
             label: "Parcela",
-            value: `${progress.current} de ${progress.total} · total ${formatCurrency(
-              displayAmount * progress.total
-            )}`,
+            value: `${progress.current} de ${progress.total}`,
+          },
+          {
+            label: "Total do parcelamento",
+            value: formatCurrency(displayAmount * progress.total),
           },
         ]
       : []),
@@ -520,9 +535,11 @@ export const TransactionItemList = ({
                     {transaction.description || "Sem descrição"}
                   </p>
                 </div>
-                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+                {/* Detalhes em duas colunas (também no mobile):
+                    campo ausente não ocupa célula e a grade reflui */}
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-8">
                   {detailRows.map((row) => (
-                    <div key={row.label} className="flex flex-col gap-1">
+                    <div key={row.label} className="flex flex-col gap-1 min-w-0">
                       <dt
                         className="text-[13px] font-medium"
                         style={{ color: "var(--text-secondary)" }}
