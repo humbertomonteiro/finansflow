@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Doughnut } from "react-chartjs-2";
 import { useTheme } from "next-themes";
+import { getChartTokens, withAlpha } from "@/utils/chartTheme";
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, type TooltipItem } from "chart.js";
 import { GenerateCategoryChartDataUsecase } from "@/domain/usecases/transaction/GenerateCategoryChartDataUsecase";
 import { CategoryExpensesSummary } from "@/domain/usecases/transaction/CalculateCategoryExpensesUsecase";
@@ -17,16 +18,33 @@ export function CategoryExpensesChart({
   dataCategoryExpenses,
 }: CategoryExpensesChartProps) {
   const { resolvedTheme } = useTheme();
-  const isLight = resolvedTheme === "light";
+
+  // Cores vindas dos tokens --chart-*; relê os tokens computados
+  // sempre que o tema troca. O usecase monta labels/valores; a
+  // apresentação (paleta categórica e borda entre fatias) é da UI.
+  const [tokens, setTokens] = useState(() => getChartTokens());
+  useEffect(() => {
+    setTokens(getChartTokens());
+  }, [resolvedTheme]);
 
   const usecase = new GenerateCategoryChartDataUsecase();
-  const chartData = usecase.execute(dataCategoryExpenses);
+  const baseData = usecase.execute(dataCategoryExpenses);
+  const chartData = {
+    ...baseData,
+    datasets: baseData.datasets.map((dataset) => ({
+      ...dataset,
+      backgroundColor: dataset.data.map((_, i) =>
+        withAlpha(tokens.categorical[i % tokens.categorical.length], 0.75)
+      ),
+      borderColor: dataset.data.map(() => tokens.surface),
+    })),
+  };
 
-  const tooltipBg = isLight ? "#ffffff" : "#0d1220";
-  const tooltipBorder = isLight ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.08)";
-  const titleColor = isLight ? "#0f172a" : "#f0f4ff";
-  const bodyColor = isLight ? "#475569" : "#94a3b8";
-  const legendColor = isLight ? "#475569" : "#94a3b8";
+  const tooltipBg = tokens.tooltipBg;
+  const tooltipBorder = tokens.tooltipBorder;
+  const titleColor = tokens.text;
+  const bodyColor = tokens.tick;
+  const legendColor = tokens.tick;
 
   const options = {
     responsive: true,

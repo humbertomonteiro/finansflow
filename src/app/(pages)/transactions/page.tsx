@@ -437,7 +437,7 @@ export default function Transactions() {
                           </div>
                         ) : (
                           <span className="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
-                            style={{ background: "rgba(34,197,94,0.12)", color: "var(--green)" }}>
+                            style={{ background: "var(--green-dim)", color: "var(--green)" }}>
                             Em dia
                           </span>
                         )

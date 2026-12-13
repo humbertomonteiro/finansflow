@@ -83,7 +83,7 @@ export function DashboardCardModal({ type, onClose }: DashboardCardModalProps) {
     goals: {
       label: "Metas do mês",
       icon: <FiTarget className="h-4 w-4" />,
-      color: "#f97316",
+      color: "var(--chart-7)",
     },
     balance: {
       label: "Saldo atual",
@@ -108,7 +108,7 @@ export function DashboardCardModal({ type, onClose }: DashboardCardModalProps) {
     projection: {
       label: "Projeção acumulada",
       icon: <TbTrendingUp className="h-4 w-4" />,
-      color: "#38bdf8",
+      color: "var(--chart-2)",
     },
   };
 
@@ -117,7 +117,7 @@ export function DashboardCardModal({ type, onClose }: DashboardCardModalProps) {
   const modal = (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      style={{ background: "rgba(7,11,20,0.85)", backdropFilter: "blur(6px)" }}
+      style={{ background: "rgba(8,10,12,0.85)", backdropFilter: "blur(6px)" }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -236,7 +236,7 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
         className="flex items-center justify-between p-4 rounded-sm"
         style={{
           background:
-            "linear-gradient(135deg, rgba(99,102,241,0.15) 0%, rgba(99,102,241,0.05) 100%)",
+            "var(--accent-gradient)",
           border: "1px solid var(--border-accent)",
         }}
       >
@@ -532,8 +532,8 @@ function ExpensesModal() {
 
   const COLORS = [
     "var(--red)",
-    "#f97316",
-    "#eab308",
+    "var(--chart-7)",
+    "var(--chart-3)",
     "var(--accent-light)",
     "var(--text-muted)",
   ];
@@ -675,10 +675,10 @@ function MonthlyModal() {
         style={{
           background:
             currentBalance >= 0
-              ? "rgba(34,197,94,0.08)"
-              : "rgba(239,68,68,0.08)",
+              ? "var(--green-dim)"
+              : "var(--red-dim)",
           border: `1px solid ${
-            currentBalance >= 0 ? "rgba(34,197,94,0.2)" : "rgba(239,68,68,0.2)"
+            currentBalance >= 0 ? "var(--green-dim)" : "var(--red-dim)"
           }`,
         }}
       >
@@ -986,7 +986,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
           </p>
           <p
             className="money text-2xl font-semibold"
-            style={{ color: "#38bdf8" }}
+            style={{ color: "var(--chart-2)" }}
           >
             {fmt(projectedBalance)}
           </p>
@@ -1018,8 +1018,8 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
         >
           <defs>
             <linearGradient id="proj-grad2" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.14" />
-              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.02" />
+              <stop offset="0%" style={{ stopColor: "var(--chart-2)" }} stopOpacity="0.14" />
+              <stop offset="100%" style={{ stopColor: "var(--chart-2)" }} stopOpacity="0.02" />
             </linearGradient>
           </defs>
 
@@ -1043,7 +1043,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
               y={pT}
               width={gx(month - 1) - pL}
               height={cH}
-              fill="rgba(7,11,20,0.28)"
+              fill="rgba(0,0,0,0.28)"
             />
           )}
 
@@ -1052,7 +1052,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
             y1={pT}
             x2={gx(month - 1)}
             y2={H - pB}
-            stroke="rgba(99,102,241,0.45)"
+            stroke="var(--accent-light)" strokeOpacity="0.45"
             strokeDasharray="3,2"
             strokeWidth="1"
           />
@@ -1061,7 +1061,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
           <polyline
             points={basePts}
             fill="none"
-            stroke={hasInvestment ? "rgba(56,189,248,0.35)" : "#38bdf8"}
+            stroke="var(--chart-2)" strokeOpacity={hasInvestment ? 0.35 : 1}
             strokeWidth={hasInvestment ? 1.5 : 2}
             strokeDasharray={hasInvestment ? "5,2" : undefined}
             strokeLinejoin="round"
@@ -1092,8 +1092,8 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
               fill={
                 v >= 0
                   ? i === month - 1 || i === 11
-                    ? "#94a3b8"
-                    : "#4b5563"
+                    ? "var(--chart-text)"
+                    : "var(--chart-tick)"
                   : "var(--red)"
               }
             >
@@ -1106,7 +1106,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
             cx={gx(month - 1)}
             cy={gy(labelSeries[month - 1])}
             r="3.5"
-            fill="#6366f1"
+            fill="var(--accent-light)"
             stroke="white"
             strokeWidth="1.5"
           />
@@ -1120,7 +1120,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
               labelSeries[11] >= 0
                 ? hasInvestment
                   ? "var(--green)"
-                  : "#38bdf8"
+                  : "var(--chart-2)"
                 : "var(--red)"
             }
             stroke="white"
@@ -1136,7 +1136,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
               textAnchor="middle"
               fontSize="8.5"
               fill={
-                i === month - 1 ? "#c7d2fe" : i === 11 ? "#94a3b8" : "#374151"
+                i === month - 1 ? "var(--accent-light)" : i === 11 ? "var(--chart-text)" : "var(--text-muted)"
               }
             >
               {label}
@@ -1152,7 +1152,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
           <div className="flex items-center gap-1.5">
             <div
               className="w-2 h-2 rounded-full"
-              style={{ background: "#6366f1" }}
+              style={{ background: "var(--accent-light)" }}
             />
             Mês atual
           </div>
@@ -1165,7 +1165,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
                     y1="1"
                     x2="16"
                     y2="1"
-                    stroke="#38bdf8"
+                    stroke="var(--chart-2)"
                     strokeWidth="1.5"
                     strokeDasharray="4,2"
                   />
@@ -1194,7 +1194,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
                   y1="1"
                   x2="16"
                   y2="1"
-                  stroke="#38bdf8"
+                  stroke="var(--chart-2)"
                   strokeWidth="2"
                 />
               </svg>
@@ -1308,7 +1308,7 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
               className="p-2.5 rounded-sm flex flex-col gap-0.5"
               style={{
                 background: "var(--bg-elevated)",
-                border: "1px solid rgba(34,197,94,0.2)",
+                border: "1px solid var(--green-border)",
               }}
             >
               <p
@@ -1327,8 +1327,8 @@ function ProjectionModal({ onClose }: { onClose: () => void }) {
             <div
               className="p-2.5 rounded-sm flex flex-col gap-0.5"
               style={{
-                background: "rgba(34,197,94,0.06)",
-                border: "1px solid rgba(34,197,94,0.18)",
+                background: "var(--green-dim)",
+                border: "1px solid var(--green-border)",
               }}
             >
               <p

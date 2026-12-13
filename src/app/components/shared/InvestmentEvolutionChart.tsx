@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Line } from "react-chartjs-2";
 import { useTheme } from "next-themes";
+import { getChartTokens, withAlpha } from "@/utils/chartTheme";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -37,11 +38,16 @@ const fmtBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", cur
 
 export function InvestmentEvolutionChart({ data }: InvestmentEvolutionChartProps) {
   const { resolvedTheme } = useTheme();
-  const isLight = resolvedTheme === "light";
 
-  const textColor = isLight ? "#475569" : "#d1d5dc";
-  const tickColor = isLight ? "#94a3b8" : "#9ca3af";
-  const gridColor = isLight ? "#e2e8f0" : "#374151";
+  // Cores vindas dos tokens --chart-*; relê os tokens computados
+  // sempre que o tema troca (a classe do tema já foi aplicada).
+  const [tokens, setTokens] = useState(() => getChartTokens());
+  useEffect(() => {
+    setTokens(getChartTokens());
+  }, [resolvedTheme]);
+  const textColor = tokens.text;
+  const tickColor = tokens.tick;
+  const gridColor = tokens.grid;
 
   const chartData = {
     labels: data.labels,
@@ -49,14 +55,14 @@ export function InvestmentEvolutionChart({ data }: InvestmentEvolutionChartProps
       {
         label: "Total investido",
         data: data.principal,
-        borderColor: "rgb(148, 163, 184)",
-        backgroundColor: "rgba(148, 163, 184, 0.5)",
+        borderColor: tokens.tick,
+        backgroundColor: withAlpha(tokens.tick, 0.5),
       },
       {
         label: "Valor estimado",
         data: data.projectedValue,
-        borderColor: "rgb(34, 197, 94)",
-        backgroundColor: "rgba(34, 197, 94, 0.5)",
+        borderColor: tokens.green,
+        backgroundColor: withAlpha(tokens.green, 0.5),
       },
     ],
   };

@@ -132,7 +132,7 @@ export default function Dashboard() {
               value={fmt(currentBalance ?? 0)}
               title="Saldo atual"
               icon={<RiMoneyDollarCircleLine className="h-5 w-5 text-white" />}
-              color="bg-indigo-600"
+              color="var(--chip-balance)"
               highligth
               info="Soma de todas as contas"
               onClick={() => setActiveModal("balance")}
@@ -144,7 +144,7 @@ export default function Dashboard() {
             value={fmt(metrics.revenues ?? 0)}
             title="Receitas"
             icon={<RiArrowUpCircleLine className="h-5 w-5 text-white" />}
-            color="bg-emerald-600"
+            color="var(--chip-income)"
             info={`Recebido: ${fmt(metrics.revenuesPaid ?? 0)}`}
             onClick={() => setActiveModal("revenues")}
           />
@@ -154,7 +154,7 @@ export default function Dashboard() {
             value={fmt(metrics.expenses ?? 0)}
             title="Despesas"
             icon={<RiArrowDownCircleLine className="h-5 w-5 text-white" />}
-            color="bg-rose-600"
+            color="var(--chip-expense)"
             info={`Pago: ${fmt(metrics.expensesPaid ?? 0)}`}
             onClick={() => setActiveModal("expenses")}
           />
@@ -164,7 +164,7 @@ export default function Dashboard() {
             value={fmt(metrics.futureBalance ?? 0)}
             title="Balanço do mês"
             icon={<TbScale className="h-5 w-5 text-white" />}
-            color="bg-violet-600"
+            color="var(--chip-net)"
             info="Receitas − Despesas"
             onClick={() => setActiveModal("monthly")}
           />
@@ -174,7 +174,7 @@ export default function Dashboard() {
             value={fmt(projectedBalance)}
             title="Saldo projetado"
             icon={<TbTrendingUp className="h-5 w-5 text-white" />}
-            color="bg-sky-600"
+            color="var(--chip-projection)"
             info="Saldo atual + tudo pendente"
             onClick={() => setActiveModal("projection")}
           />
@@ -285,7 +285,7 @@ export default function Dashboard() {
               className="rounded-sm overflow-hidden"
               style={{
                 background: "var(--bg-surface)",
-                border: "1px solid rgba(239,68,68,0.2)",
+                border: "1px solid var(--red-border)",
                 boxShadow: "var(--shadow-card)",
               }}
             >

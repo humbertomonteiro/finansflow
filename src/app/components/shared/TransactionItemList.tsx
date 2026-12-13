@@ -202,14 +202,14 @@ export const TransactionItemList = ({
   const cardBorderColor = isSelected
     ? "var(--accent)"
     : isOverdue
-    ? "rgba(239,68,68,0.45)"
+    ? "color-mix(in srgb, var(--red) 45%, transparent)"
     : payment?.isPaid
-    ? "rgba(34,197,94,0.2)"
+    ? "var(--green-dim)"
     : isNearby
     ? "rgba(245,158,11,0.3)"
     : "var(--border-default)";
 
-  const cardBg = isSelected ? "rgba(99,102,241,0.08)" : "var(--bg-surface)";
+  const cardBg = isSelected ? "var(--accent-dim)" : "var(--bg-surface)";
 
   return (
     <>
@@ -321,105 +321,13 @@ export const TransactionItemList = ({
 
             {/* Descrição + badges */}
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
                 <p
                   className="text-sm font-medium truncate"
                   style={{ color: "var(--text-primary)" }}
                 >
                   {transaction.description || "Sem descrição"}
                 </p>
-                {isOverdue && !transaction.creditCardId && (
-                  <span
-                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full font-semibold flex items-center gap-1"
-                    style={{
-                      background: "var(--red-dim)",
-                      color: "var(--red)",
-                    }}
-                  >
-                    <FiClock className="h-2.5 w-2.5" /> Atrasado
-                  </span>
-                )}
-                {isNearby && !transaction.creditCardId && (
-                  <span
-                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full font-semibold"
-                    style={{
-                      background: "var(--yellow-dim)",
-                      color: "var(--yellow)",
-                    }}
-                  >
-                    Vence em breve
-                  </span>
-                )}
-                {transaction.creditCardId && (
-                  <span
-                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full flex items-center gap-1"
-                    style={{
-                      background: "var(--bg-elevated)",
-                      color: "var(--text-muted)",
-                    }}
-                  >
-                    <BsCreditCard2Front className="h-2.5 w-2.5" /> Cartão
-                  </span>
-                )}
-                {payment?.isPaid && (
-                  <span
-                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full font-semibold"
-                    style={{
-                      background: "var(--green-dim)",
-                      color: "var(--green)",
-                    }}
-                  >
-                    Pago
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                {isTransfer ? (
-                  <span
-                    className="text-[0.7rem] px-2 py-0.5 rounded-full flex items-center gap-1"
-                    style={{
-                      background: "var(--accent-dim)",
-                      color: "var(--accent-light)",
-                    }}
-                  >
-                    <FiArrowRight className="h-2.5 w-2.5" />
-                    {getAccountName(transaction.accountId ?? "")} →{" "}
-                    {getAccountName(transaction.targetAccountId ?? "")}
-                  </span>
-                ) : (
-                  <span
-                    className="text-[0.7rem] px-2 py-0.5 rounded-full"
-                    style={{
-                      background: "var(--bg-elevated)",
-                      color: "var(--text-secondary)",
-                    }}
-                  >
-                    {getCategoryName(transaction.categoryId)}
-                  </span>
-                )}
-                {isFixed && (
-                  <span
-                    className="text-[0.7rem] px-2 py-0.5 rounded-full flex items-center gap-1"
-                    style={{
-                      background: "var(--accent-dim)",
-                      color: "var(--accent-light)",
-                    }}
-                  >
-                    <MdRepeat className="h-2.5 w-2.5" /> Fixo
-                  </span>
-                )}
-                {isInstallment && (
-                  <span
-                    className="text-[0.7rem] px-2 py-0.5 rounded-full"
-                    style={{
-                      background: "var(--accent-dim)",
-                      color: "var(--accent-light)",
-                    }}
-                  >
-                    {transaction.installmentsNumber}/
-                    {transaction.recurrence.installmentsCount}x
-                  </span>
-                )}
               </div>
             </div>
 
@@ -509,6 +417,117 @@ export const TransactionItemList = ({
                   )}
                 </button>
               ))}
+          </div>
+
+          {/* Badges e chips em linha própria de largura total,
+              alinhada ao título: nunca disputam espaço com o valor */}
+          <div
+            className="px-3 pb-3 -mt-1 cursor-pointer"
+            onClick={handleCardClick}
+          >
+            <div className="pl-11 flex flex-col gap-1.5">
+              {/* Badges de status na linha dos chips: nunca disputam
+                  espaço com o valor à direita */}
+              {((isOverdue && !transaction.creditCardId) ||
+                (isNearby && !transaction.creditCardId) ||
+                transaction.creditCardId ||
+                payment?.isPaid) && (
+              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                {isOverdue && !transaction.creditCardId && (
+                  <span
+                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full font-semibold flex items-center gap-1"
+                    style={{
+                      background: "var(--red-dim)",
+                      color: "var(--red)",
+                    }}
+                  >
+                    <FiClock className="h-2.5 w-2.5" /> Atrasado
+                  </span>
+                )}
+                {isNearby && !transaction.creditCardId && (
+                  <span
+                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full font-semibold"
+                    style={{
+                      background: "var(--yellow-dim)",
+                      color: "var(--yellow)",
+                    }}
+                  >
+                    Vence em breve
+                  </span>
+                )}
+                {transaction.creditCardId && (
+                  <span
+                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full flex items-center gap-1"
+                    style={{
+                      background: "var(--bg-elevated)",
+                      color: "var(--text-muted)",
+                    }}
+                  >
+                    <BsCreditCard2Front className="h-2.5 w-2.5" /> Cartão
+                  </span>
+                )}
+                {payment?.isPaid && (
+                  <span
+                    className="shrink-0 text-[0.65rem] px-2 py-0.5 rounded-full font-semibold"
+                    style={{
+                      background: "var(--green-dim)",
+                      color: "var(--green)",
+                    }}
+                  >
+                    Pago
+                  </span>
+                )}
+              </div>
+              )}
+              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                {isTransfer ? (
+                  <span
+                    className="text-[0.7rem] px-2 py-0.5 rounded-full flex items-center gap-1"
+                    style={{
+                      background: "var(--accent-dim)",
+                      color: "var(--accent-light)",
+                    }}
+                  >
+                    <FiArrowRight className="h-2.5 w-2.5" />
+                    {getAccountName(transaction.accountId ?? "")} →{" "}
+                    {getAccountName(transaction.targetAccountId ?? "")}
+                  </span>
+                ) : (
+                  <span
+                    className="text-[0.7rem] px-2 py-0.5 rounded-full"
+                    style={{
+                      background: "var(--bg-elevated)",
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    {getCategoryName(transaction.categoryId)}
+                  </span>
+                )}
+                {isFixed && (
+                  <span
+                    className="text-[0.7rem] px-2 py-0.5 rounded-full flex items-center gap-1"
+                    style={{
+                      background: "var(--accent-dim)",
+                      color: "var(--accent-light)",
+                    }}
+                  >
+                    <MdRepeat className="h-2.5 w-2.5" /> Fixo
+                  </span>
+                )}
+                {isInstallment && (
+                  <span
+                    className="text-[0.7rem] px-2 py-0.5 rounded-full"
+                    style={{
+                      background: "var(--accent-dim)",
+                      color: "var(--accent-light)",
+                    }}
+                  >
+                    {transaction.installmentsNumber}/
+                    {transaction.recurrence.installmentsCount}x
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Expand inline — desativado em modo seleção */}
@@ -617,7 +636,8 @@ export const TransactionItemList = ({
                   e.stopPropagation();
                   setIsModalOpen(true);
                 }}
-                className="mt-1 text-[0.7rem] text-violet-400 hover:text-violet-300 underline underline-offset-2 text-left transition-colors cursor-pointer w-fit"
+                className="mt-1 text-[0.7rem] underline underline-offset-2 text-left transition-opacity hover:opacity-80 cursor-pointer w-fit"
+                style={{ color: "var(--accent-light)" }}
               >
                 Ver detalhes completos / Editar
               </button>

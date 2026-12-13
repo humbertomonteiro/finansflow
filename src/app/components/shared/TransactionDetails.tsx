@@ -137,7 +137,7 @@ function DeleteOption({
           ? {
               background: "var(--red-dim)",
               color: "var(--red)",
-              border: "1px solid rgba(239,68,68,0.3)",
+              border: "1px solid var(--red-border)",
             }
           : {
               background: "var(--bg-overlay)",
@@ -863,7 +863,7 @@ export const TransactionDetails = ({
               style={{
                 background: isDeposit ? "var(--green-dim)" : "var(--red-dim)",
                 border: `1px solid ${
-                  isDeposit ? "rgba(34,197,94,0.2)" : "rgba(239,68,68,0.2)"
+                  isDeposit ? "var(--green-dim)" : "var(--red-dim)"
                 }`,
               }}
             >
@@ -1118,7 +1118,7 @@ export const TransactionDetails = ({
                   style={{
                     background: "var(--red-dim)",
                     color: "var(--red)",
-                    border: "1px solid rgba(239,68,68,0.2)",
+                    border: "1px solid var(--red-border)",
                   }}
                   aria-label="Excluir transação"
                   title="Excluir"

@@ -164,7 +164,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
         <div
           role="status"
           className="mx-2 flex items-center gap-2 p-3 rounded-lg text-sm"
-          style={{ background: "var(--green-dim)", border: "1px solid rgba(34,197,94,0.3)", color: "var(--green)" }}
+          style={{ background: "var(--green-dim)", border: "1px solid var(--green-border)", color: "var(--green)" }}
         >
           <FiCheck className="h-4 w-4 shrink-0" aria-hidden /> {successMessage}
         </div>
@@ -173,7 +173,7 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
         <div
           role="alert"
           className="mx-2 flex items-center gap-2 p-3 rounded-lg text-sm"
-          style={{ background: "var(--red-dim)", border: "1px solid rgba(239,68,68,0.3)", color: "var(--red)" }}
+          style={{ background: "var(--red-dim)", border: "1px solid var(--red-border)", color: "var(--red)" }}
         >
           <FiAlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {errorMessage}
         </div>

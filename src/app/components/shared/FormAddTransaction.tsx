@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { useUser } from "@/app/hooks/useUser";
 import { useAmountInput } from "@/app/hooks/useAmountInput";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
@@ -283,11 +283,13 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
     }
   };
 
-  const activeColor = isDeposit
-    ? "bg-green-400 text-gray-900"
+  // Cor ativa por tipo, via tokens (receita = verde-limão do status,
+  // despesa = vermelho, transferência = accent esmeralda)
+  const activeStyle: React.CSSProperties = isDeposit
+    ? { background: "var(--green)", color: "var(--on-green)" }
     : isTransfer
-    ? "bg-violet-500 text-white"
-    : "bg-red-400 text-gray-900";
+    ? { background: "var(--accent)", color: "#fff" }
+    : { background: "var(--red)", color: "var(--on-red)" };
 
   return (
     <div
@@ -295,7 +297,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-transaction-title"
-      className="flex flex-col gap-2 py-6 px-2 overflow-y-auto max-w-[500px] mx-auto rounded-xl fixed top-[48px] bottom-[60px] left-0 right-0 z-30 md:left-auto md:top-0 md:bottom-0 md:border md:w-[500px] md:h-auto md:rounded-none md:shadow-none"
+      className="flex flex-col gap-2 py-6 px-2 overflow-y-auto max-w-[500px] mx-auto rounded-xl fixed top-[48px] bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 md:left-auto md:top-0 md:bottom-0 md:border md:w-[500px] md:h-auto md:rounded-none md:shadow-none"
       style={{ background: "var(--bg-surface)", borderColor: "var(--border-default)" }}
     >
       {/* Header */}
@@ -317,7 +319,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
         <div
           role="status"
           className="mx-2 flex items-center gap-2 p-3 rounded-lg text-sm"
-          style={{ background: "var(--green-dim)", border: "1px solid rgba(34,197,94,0.3)", color: "var(--green)" }}
+          style={{ background: "var(--green-dim)", border: "1px solid var(--green-border)", color: "var(--green)" }}
         >
           <FiCheck className="h-4 w-4 shrink-0" aria-hidden /> {successMessage}
         </div>
@@ -326,7 +328,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
         <div
           role="alert"
           className="mx-2 flex items-center gap-2 p-3 rounded-lg text-sm"
-          style={{ background: "var(--red-dim)", border: "1px solid rgba(239,68,68,0.3)", color: "var(--red)" }}
+          style={{ background: "var(--red-dim)", border: "1px solid var(--red-border)", color: "var(--red)" }}
         >
           <FiAlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {errorMessage}
         </div>
@@ -335,9 +337,21 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
       {/* Seletor de tipo — 3 botões */}
       <div role="radiogroup" aria-label="Tipo de transação" className="flex items-center gap-2 mb-2 px-2">
         {[
-          { t: TransactionTypes.DEPOSIT, label: "Receita", active: "bg-green-400 text-gray-900" },
-          { t: TransactionTypes.WITHDRAW, label: "Despesa", active: "bg-red-400 text-gray-900" },
-          { t: TransactionTypes.TRANSFER, label: "Transferência", active: "bg-violet-500 text-white" },
+          {
+            t: TransactionTypes.DEPOSIT,
+            label: "Receita",
+            active: { background: "var(--green)", color: "var(--on-green)" } as React.CSSProperties,
+          },
+          {
+            t: TransactionTypes.WITHDRAW,
+            label: "Despesa",
+            active: { background: "var(--red)", color: "var(--on-red)" } as React.CSSProperties,
+          },
+          {
+            t: TransactionTypes.TRANSFER,
+            label: "Transferência",
+            active: { background: "var(--accent)", color: "#fff" } as React.CSSProperties,
+          },
         ].map(({ t, label, active }) => (
           <button
             key={t}
@@ -345,8 +359,12 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             role="radio"
             aria-checked={type === t}
             disabled={isLoading}
-            className={`button flex-1 font-semibold transition-all text-sm ${type === t ? active : ""}`}
-            style={type !== t ? { background: "var(--bg-elevated)", color: "var(--text-secondary)" } : undefined}
+            className="button flex-1 font-semibold transition-all text-sm"
+            style={
+              type === t
+                ? active
+                : { background: "var(--bg-elevated)", color: "var(--text-secondary)" }
+            }
             onClick={() => handleTypeChange(t)}
           >
             {label}
@@ -637,17 +655,17 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
           style={{
             background: markAsPaid
               ? isDeposit
-                ? "rgba(34,197,94,0.1)"
+                ? "var(--green-dim)"
                 : isTransfer
                 ? "rgba(139,92,246,0.1)"
-                : "rgba(239,68,68,0.1)"
+                : "var(--red-dim)"
               : "rgba(255,255,255,0.04)",
             border: markAsPaid
               ? isDeposit
-                ? "1px solid rgba(34,197,94,0.3)"
+                ? "1px solid var(--green-border)"
                 : isTransfer
                 ? "1px solid rgba(139,92,246,0.3)"
-                : "1px solid rgba(239,68,68,0.3)"
+                : "1px solid var(--red-border)"
               : "1px solid var(--border-subtle, rgba(255,255,255,0.08))",
           }}
           onClick={() => setMarkAsPaid((p) => !p)}
@@ -687,7 +705,8 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
         </button>
 
         <button
-          className={`button min-h-[45px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed ${activeColor}`}
+          className="button min-h-[45px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+          style={activeStyle}
           type="submit"
           disabled={isLoading}
         >
