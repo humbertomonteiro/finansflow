@@ -179,6 +179,15 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Contenção horizontal sem criar contêiner rolável: `clip` (ao
+   contrário de `hidden`) não transforma o ancestral em área de
+   rolagem — era isso que desancorava a barra inferior `fixed`
+   durante a rolagem no Safari do iOS. */
+html,
+body {
+  overflow-x: clip;
+}
+
 /* ── Foco visível (UX16) ───────────────────────────────────── */
 /* Sem border-radius forçado: o anel acompanha o raio do elemento
    (botões circulares ganham anel circular). */
@@ -230,6 +239,29 @@ body::before {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
+}
+
+/* Valor monetário pareado (dois valores grandes lado a lado):
+   no mobile encolhe com a largura da tela para os dois nunca
+   colidirem (ex.: R$ 12.345,67 × R$ 9.876,54 em 360px);
+   no desktop volta ao destaque pleno de 28px. */
+.money-pair {
+  font-size: clamp(18px, 5.2vw, 24px);
+}
+@media (min-width: 768px) {
+  .money-pair {
+    font-size: 28px;
+  }
+}
+
+/* Valor monetário em trio (três colunas de resumo): idem, menor. */
+.money-trio {
+  font-size: clamp(13px, 3.8vw, 16px);
+}
+@media (min-width: 768px) {
+  .money-trio {
+    font-size: 20px;
+  }
 }
 
 /* ── Escala tipográfica minimalista ────────────────────────────

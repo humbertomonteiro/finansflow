@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { UserProvider } from "./contexts/UserContext";
@@ -18,6 +18,15 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Finans Flow - Orçamento Pessoal",
   description: "Gerencie suas finanças com o Finans Flow",
+};
+
+// viewport-fit=cover: sem ele, env(safe-area-inset-*) vale 0 no
+// iPhone e a barra inferior fixa não alinha com o fundo físico
+// da tela (home indicator / barra de endereço dinâmica).
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

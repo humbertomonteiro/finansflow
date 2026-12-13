@@ -185,6 +185,22 @@ async function main() {
     monthlyLimit: num(1200),
   });
 
+  // Valores longos para a verificação do resumo de Metas no mobile:
+  // orçamento total R$ 12.345,67 × gasto R$ 9.876,54
+  // (Mercado 642,37 + Moradia 1.800,00 + Reforma 7.434,17).
+  await tx("tx-reforma", {
+    type: str("withdraw"), kind: str("simple"), description: str("Reforma"),
+    amount: num(7434.17), dueDate: ts(2026, 12, 5),
+    categoryId: str("cat-moradia"), accountId: str("acc-principal"),
+    paymentHistory: arr([ph(2026, 12, 5, 7434.17, true)]),
+  });
+  await put("goals/goal-moradia", {
+    id: str("goal-moradia"),
+    userId: str(uid),
+    categoryId: str("cat-moradia"),
+    monthlyLimit: num(11145.67),
+  });
+
   console.log("seed ok");
 }
 
