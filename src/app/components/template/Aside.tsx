@@ -13,7 +13,7 @@ import {
 } from "react-icons/fi";
 import { IoSettingsOutline } from "react-icons/io5";
 import { GoGraph } from "react-icons/go";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { FormAddTransaction } from "../shared/FormAddTransaction";
 import { NotificationPanel } from "../shared/NotificationPanel";
@@ -41,31 +41,8 @@ export const Aside = () => {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  // FAB mobile (N1): esconde ao rolar para baixo, reaparece ao rolar
-  // para cima. Com prefers-reduced-motion, some/aparece sem animação.
-  const [fabVisible, setFabVisible] = useState(true);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const lastScrollY = useRef(0);
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(media.matches);
-    const onMedia = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    media.addEventListener("change", onMedia);
-    lastScrollY.current = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      const delta = y - lastScrollY.current;
-      if (Math.abs(delta) < 6) return;
-      setFabVisible(delta < 0 || y < 120);
-      lastScrollY.current = y;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      media.removeEventListener("change", onMedia);
-      window.removeEventListener("scroll", onScroll);
-    };
-  }, []);
   const pathname = usePathname();
+
   const { theme, setTheme } = useTheme();
   const { user, overdueTransactions, nearbyTransactions, ccInvoiceAlerts } =
     useUser();
@@ -369,8 +346,11 @@ export const Aside = () => {
       </header>
 
       {/* ── Mobile Bottom Nav (N1) ─────────────────────
-          Barra só com os 5 destinos; a ação primária é o FAB
-          flutuante abaixo, fora da disputa com os destinos. */}
+          Barra com os 5 destinos e o botão de nova transação
+          acoplado a ela: círculo elevado sobre a borda superior
+          direita, parte do menu inferior (não flutua solto sobre
+          o conteúdo). Um espaçador reserva a zona do botão para
+          ele nunca cobrir o destino "Metas". */}
       <nav
         aria-label="Navegação principal"
         className="lg:hidden fixed bottom-0 left-0 right-0 flex items-stretch z-20"
@@ -435,32 +415,30 @@ export const Aside = () => {
             </Link>
           );
         })}
-      </nav>
 
-      {/* FAB mobile: ação primária flutuante acima da barra.
-          Esconde ao rolar para baixo; foco de teclado o traz de volta. */}
-      <button
-        type="button"
-        onClick={() => setShowForm(true)}
-        onFocus={() => setFabVisible(true)}
-        aria-label="Nova Transação"
-        aria-hidden={!fabVisible}
-        tabIndex={fabVisible ? 0 : -1}
-        className="lg:hidden fixed right-4 z-30 w-14 h-14 rounded-full flex items-center justify-center cursor-pointer"
-        style={{
-          bottom: "calc(5rem + env(safe-area-inset-bottom))",
-          background: "var(--accent)",
-          boxShadow: "var(--shadow-accent), 0 8px 24px rgba(0,0,0,0.35)",
-          opacity: fabVisible ? 1 : 0,
-          transform: fabVisible ? "translateY(0)" : "translateY(12px)",
-          pointerEvents: fabVisible ? "auto" : "none",
-          transition: reducedMotion
-            ? "none"
-            : "opacity 0.2s ease-out, transform 0.2s ease-out",
-        }}
-      >
-        <FiPlus className="h-6 w-6 text-white" aria-hidden />
-      </button>
+        {/* Zona reservada do botão acoplado: os destinos terminam
+            antes dela, então o "+" nunca cobre "Metas". */}
+        <div aria-hidden className="w-[72px] shrink-0" />
+
+        {/* Botão de nova transação acoplado à barra: círculo de
+            56px elevado sobre a borda superior direita do menu
+            inferior, sempre visível junto dele (a barra nunca
+            some; o botão faz parte dela). */}
+        <button
+          type="button"
+          onClick={() => setShowForm(true)}
+          aria-label="Nova Transação"
+          className="absolute right-2 w-14 h-14 rounded-full flex items-center justify-center cursor-pointer"
+          style={{
+            top: "-28px",
+            background: "var(--accent)",
+            border: "3px solid var(--bg-base)",
+            boxShadow: "var(--shadow-accent), 0 8px 24px rgba(0,0,0,0.35)",
+          }}
+        >
+          <FiPlus className="h-6 w-6 text-white" aria-hidden />
+        </button>
+      </nav>
 
       {/* Portais */}
       {NotifPanel}

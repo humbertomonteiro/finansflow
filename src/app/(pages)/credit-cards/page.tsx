@@ -271,6 +271,9 @@ function BillEntryRow({
           },
         ]
       : []),
+    ...(entry.marker === "fixa"
+      ? [{ label: "Recorrência", value: "Fixa mensal" }]
+      : []),
   ];
 
   return (
@@ -296,11 +299,20 @@ function BillEntryRow({
           >
             {entry.description}
           </p>
-          {entry.installment && (
-            <p className="type-meta leading-snug">
-              {entry.installment.current}/{entry.installment.total}x
-            </p>
-          )}
+          <p className="type-meta flex flex-wrap items-baseline gap-x-1.5 leading-snug">
+            {[categoryName, cardName, ...(entry.marker ? [entry.marker] : [])].map(
+              (part, i) => (
+                <span key={i} className="flex items-baseline gap-x-1.5">
+                  {i > 0 && (
+                    <span aria-hidden style={{ color: "var(--text-muted)" }}>
+                      |
+                    </span>
+                  )}
+                  <span className="whitespace-nowrap">{part}</span>
+                </span>
+              )
+            )}
+          </p>
         </div>
         <p
           className="shrink-0 text-base font-semibold tabular-nums"

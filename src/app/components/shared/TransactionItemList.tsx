@@ -16,6 +16,11 @@ import { TransactionDetails } from "./TransactionDetails";
 import { Modal } from "./Modal";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
+import {
+  installmentProgress,
+  recurrenceMarker,
+  transactionMetaParts,
+} from "@/utils/transactionMeta";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
@@ -76,7 +81,8 @@ export const TransactionItemList = ({
   const isInstallment = transaction.kind === TransactionKind.INSTALLMENT;
   const isCardPurchase = !!transaction.creditCardId;
   const displayAmount = payment?.amount ?? transaction.amount;
-  const installmentsCount = transaction.recurrence.installmentsCount ?? 0;
+  const progress = installmentProgress(transaction);
+  const marker = recurrenceMarker(transaction);
 
   // Extrai o ano/mês da dueDate da transação (já é a data da ocorrência específica
   // após processamento pelo FilteredTransactionsListUsecase ou getTransactionsUpToToday).
@@ -99,24 +105,14 @@ export const TransactionItemList = ({
     v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
   // ── Linha de metadados (formato aprovado: categoria | conta | fixa) ──
-  const metaParts: string[] = isTransfer
-    ? [
-        "Transferência",
-        `${getAccountName(transaction.accountId ?? "")} → ${getAccountName(
-          transaction.targetAccountId ?? ""
-        )}`,
-      ]
-    : [
-        getCategoryName(transaction.categoryId),
-        isCardPurchase
-          ? getCardName(transaction.creditCardId ?? "")
-          : getAccountName(transaction.accountId ?? ""),
-        ...(isFixed
-          ? ["fixa"]
-          : isInstallment && installmentsCount > 0
-          ? [`${transaction.installmentsNumber ?? 1}/${installmentsCount}`]
-          : []),
-      ];
+  // Derivação única em @/utils/transactionMeta: cobre kind, legado sem
+  // installmentsCount e ocorrência sem installmentsNumber.
+  const metaParts = transactionMetaParts(transaction, {
+    categoryName: getCategoryName(transaction.categoryId),
+    accountName: getAccountName(transaction.accountId ?? ""),
+    cardName: getCardName(transaction.creditCardId ?? ""),
+    targetAccountName: getAccountName(transaction.targetAccountId ?? ""),
+  });
 
   // ── Status (ponto + rótulo textual: nunca só cor) ──────────
   const status = payment?.isPaid
@@ -294,17 +290,19 @@ export const TransactionItemList = ({
           },
         ]
       : []),
-    ...(isInstallment && installmentsCount > 0
+    ...(progress
       ? [
           {
             label: "Parcela",
-            value: `${transaction.installmentsNumber ?? 1} de ${installmentsCount} · total ${formatCurrency(
-              displayAmount * installmentsCount
+            value: `${progress.current} de ${progress.total} · total ${formatCurrency(
+              displayAmount * progress.total
             )}`,
           },
         ]
       : []),
-    ...(isFixed ? [{ label: "Recorrência", value: "Fixa mensal" }] : []),
+    ...(marker === "fixa"
+      ? [{ label: "Recorrência", value: "Fixa mensal" }]
+      : []),
   ];
 
   return (

@@ -8,6 +8,7 @@ import {
 } from "./cardInvoices";
 import { civilFromDate, compareCivil, todayCivil } from "./civilDate";
 import { fromCents, toCents } from "./money";
+import { recurrenceMarker } from "./transactionMeta";
 
 /**
  * Leituras de exibição do cartão derivadas da fonte única de fatura
@@ -24,6 +25,8 @@ export interface BillEntry {
   date: Date;
   categoryId: string;
   installment?: { current: number; total: number };
+  /** Marcador discreto da linha: "fixa", "4/5" ou ausente. */
+  marker?: string;
 }
 
 const MONTHS_SHORT = [
@@ -106,6 +109,11 @@ export function entriesForCycle(
                   tx.recurrence?.installmentsCount ?? tx.paymentHistory.length,
               }
             : undefined,
+        marker:
+          recurrenceMarker({
+            ...tx,
+            installmentsNumber: occurrence.installmentNumber,
+          }) ?? undefined,
       });
     }
   }
