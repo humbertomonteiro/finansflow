@@ -375,8 +375,8 @@ export default function Goals() {
             boxShadow: "var(--shadow-card)",
           }}
         >
-          <div className="flex justify-between items-start">
-            <div>
+          <div className="flex justify-between items-start gap-4">
+            <div className="min-w-0">
               <p
                 className="type-label mb-1.5"
                 style={{ color: "var(--text-muted)" }}
@@ -384,13 +384,13 @@ export default function Goals() {
                 Orçamento total
               </p>
               <p
-                className="money text-[28px] font-semibold leading-none"
+                className="money money-pair font-semibold leading-none whitespace-nowrap"
                 style={{ color: "var(--text-primary)" }}
               >
                 {fmt(totalLimit)}
               </p>
             </div>
-            <div className="text-right">
+            <div className="text-right min-w-0">
               <p
                 className="type-label mb-1.5"
                 style={{ color: "var(--text-muted)" }}
@@ -398,7 +398,7 @@ export default function Goals() {
                 Gasto até agora
               </p>
               <p
-                className="money text-[28px] font-semibold leading-none"
+                className="money money-pair font-semibold leading-none whitespace-nowrap"
                 style={{
                   color:
                     totalSpent > totalLimit ? "var(--red)" : "var(--green)",

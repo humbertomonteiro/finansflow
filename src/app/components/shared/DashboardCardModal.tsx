@@ -708,7 +708,7 @@ function MonthlyModal() {
               Mês anterior
             </p>
             <p
-              className="money text-base font-medium"
+              className="money text-[clamp(14px,4.2vw,16px)] font-medium whitespace-nowrap"
               style={{
                 color: prevBalance >= 0 ? "var(--green)" : "var(--red)",
               }}

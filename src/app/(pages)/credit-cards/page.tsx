@@ -1006,10 +1006,10 @@ function CreditCardSection({
 
           {/* Total do ciclo selecionado (uma única vez) */}
           <div
-            className="px-5 py-3 flex items-center justify-between"
+            className="px-5 py-3 flex items-center justify-between gap-3"
             style={{ borderBottom: "1px solid var(--border-subtle)" }}
           >
-            <div>
+            <div className="min-w-0">
               <p className="type-label">Total do ciclo</p>
               <p
                 className="money text-[28px] font-semibold leading-none mt-1.5"

@@ -323,7 +323,7 @@ export default function Transactions() {
         ].map((item, i) => (
           <div
             key={item.label}
-            className="p-4 flex flex-col gap-1"
+            className="p-4 flex flex-col gap-1 min-w-0"
             style={{
               borderRight: i < 2 ? "1px solid var(--border-subtle)" : "none",
             }}
@@ -333,7 +333,7 @@ export default function Transactions() {
               <span style={{ color: item.color }}>{item.icon}</span>
             </div>
             <p
-              className="money text-base md:text-xl font-semibold"
+              className="money money-trio font-semibold whitespace-nowrap"
               style={{ color: item.color }}
             >
               {item.value}

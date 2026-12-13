@@ -3,16 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  FiBarChart2,
   FiCreditCard,
   FiHome,
   FiList,
   FiPlus,
+  FiSettings,
   FiTarget,
   FiSun,
   FiMoon,
 } from "react-icons/fi";
-import { IoSettingsOutline } from "react-icons/io5";
-import { GoGraph } from "react-icons/go";
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { FormAddTransaction } from "../shared/FormAddTransaction";
@@ -21,13 +21,15 @@ import { GlobalSearch } from "../shared/GlobalSearch";
 import { TransactionDetails } from "../shared/TransactionDetails";
 import { useUser } from "@/app/hooks/useUser";
 
+// Todos os ícones da família Feather (mesmo peso de traço);
+// o reforço do item ativo é strokeWidth 2.4 para todos.
 const navItems = [
   { href: "/dashboard", icon: FiHome, label: "Dashboard" },
   { href: "/transactions", icon: FiList, label: "Transações" },
   { href: "/credit-cards", icon: FiCreditCard, label: "Cartões" },
-  { href: "/performance", icon: GoGraph, label: "Performance" },
+  { href: "/performance", icon: FiBarChart2, label: "Performance" },
   { href: "/goals", icon: FiTarget, label: "Metas" },
-  { href: "/settings", icon: IoSettingsOutline, label: "Configurações" },
+  { href: "/settings", icon: FiSettings, label: "Configurações" },
 ];
 
 // Mobile nav omits settings (aparece no header como avatar do usuário)
@@ -136,6 +138,8 @@ export const Aside = () => {
                     >
                       <Icon
                         className="h-4 w-4 shrink-0 transition-transform group-hover:scale-110"
+                        strokeWidth={active ? 2.4 : 2}
+                        aria-hidden
                         style={{
                           color: active
                             ? "var(--accent-light)"
@@ -363,6 +367,11 @@ export const Aside = () => {
           boxShadow: "0 -8px 24px rgba(0, 0, 0, 0.28)",
           height: "calc(4rem + env(safe-area-inset-bottom))",
           paddingBottom: "env(safe-area-inset-bottom)",
+          // Camada própria de composição: evita o atraso de repintura
+          // do elemento fixo durante a rolagem no Safari do iOS
+          // (a barra "desligando" do fundo). O botão "+" é absoluto
+          // em relação à barra e acompanha.
+          transform: "translateZ(0)",
         }}
       >
         {mobileNavItems.map(({ href, icon: Icon, label }) => {
