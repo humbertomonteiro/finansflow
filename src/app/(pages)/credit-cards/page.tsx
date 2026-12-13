@@ -236,7 +236,8 @@ function EditCardModal({
 }
 
 // ── Linha de lançamento expansível (mesma anatomia da transação) ─────────────
-// Fechada: descrição 16px (+ 1/3x discreto) e valor 16px; a própria
+// Fechada: descrição 16px, metadados categoria + marcador (1/3, fixa)
+// sem o nome do cartão, e valor 16px; a própria
 // linha expande (sem botão de seta). Expandida: descrição completa,
 // tipo, cartão, data, categoria, parcela e ações de 44px.
 function BillEntryRow({
@@ -300,7 +301,7 @@ function BillEntryRow({
             {entry.description}
           </p>
           <p className="type-meta flex flex-wrap items-baseline gap-x-1.5 leading-snug">
-            {[categoryName, cardName, ...(entry.marker ? [entry.marker] : [])].map(
+            {[categoryName, ...(entry.marker ? [entry.marker] : [])].map(
               (part, i) => (
                 <span key={i} className="flex items-baseline gap-x-1.5">
                   {i > 0 && (

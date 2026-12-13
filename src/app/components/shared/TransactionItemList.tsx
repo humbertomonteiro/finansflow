@@ -104,15 +104,14 @@ export const TransactionItemList = ({
   const formatCurrency = (v: number) =>
     v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-  // ── Linha de metadados (formato aprovado: categoria | conta | fixa) ──
+  // ── Linha de metadados (categoria + marcador, sem conta) ──
   // Derivação única em @/utils/transactionMeta: cobre kind, legado sem
-  // installmentsCount e ocorrência sem installmentsNumber.
-  const metaParts = transactionMetaParts(transaction, {
-    categoryName: getCategoryName(transaction.categoryId),
-    accountName: getAccountName(transaction.accountId ?? ""),
-    cardName: getCardName(transaction.creditCardId ?? ""),
-    targetAccountName: getAccountName(transaction.targetAccountId ?? ""),
-  });
+  // installmentsCount e ocorrência sem installmentsNumber. A conta
+  // continua no detalhe expandido.
+  const metaParts = transactionMetaParts(
+    transaction,
+    getCategoryName(transaction.categoryId)
+  );
 
   // ── Status (ponto + rótulo textual: nunca só cor) ──────────
   const status = payment?.isPaid

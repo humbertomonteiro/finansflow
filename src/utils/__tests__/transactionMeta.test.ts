@@ -26,12 +26,7 @@ const base: MetaTransaction = {
   dueDate: civil(2026, 12, 10),
 };
 
-const names = {
-  categoryName: "Moradia",
-  accountName: "Conta Principal",
-  cardName: "Cartão Demo",
-  targetAccountName: "Poupança",
-};
+const categoryName = "Moradia";
 
 describe("recurrenceMarker", () => {
   it("marca transação fixa", () => {
@@ -103,13 +98,13 @@ describe("recurrenceMarker", () => {
 });
 
 describe("transactionMetaParts", () => {
-  it("monta categoria | conta | fixa", () => {
+  it("monta categoria | fixa, sem a conta", () => {
     expect(
-      transactionMetaParts({ ...base, kind: TransactionKind.FIXED }, names)
-    ).toEqual(["Moradia", "Conta Principal", "fixa"]);
+      transactionMetaParts({ ...base, kind: TransactionKind.FIXED }, categoryName)
+    ).toEqual(["Moradia", "fixa"]);
   });
 
-  it("monta categoria | cartão | 4/5 para compra parcelada", () => {
+  it("monta categoria | 4/5 para compra parcelada, sem o cartão", () => {
     const tx: MetaTransaction = {
       ...base,
       kind: TransactionKind.INSTALLMENT,
@@ -117,28 +112,27 @@ describe("transactionMetaParts", () => {
       recurrence: { installmentsCount: 5 },
       installmentsNumber: 4,
     };
-    expect(transactionMetaParts(tx, names)).toEqual([
-      "Moradia",
-      "Cartão Demo",
-      "4/5",
-    ]);
+    expect(transactionMetaParts(tx, categoryName)).toEqual(["Moradia", "4/5"]);
   });
 
-  it("transação comum não ganha marcador", () => {
-    expect(transactionMetaParts(base, names)).toEqual([
-      "Moradia",
-      "Conta Principal",
-    ]);
+  it("transação comum mostra só a categoria", () => {
+    expect(transactionMetaParts(base, categoryName)).toEqual(["Moradia"]);
   });
 
-  it("transferência mostra origem → destino", () => {
+  it("transferência mostra só o rótulo (origem → destino fica no detalhe)", () => {
     const tx: MetaTransaction = {
       ...base,
       type: TransactionTypes.TRANSFER,
     };
-    expect(transactionMetaParts(tx, names)).toEqual([
+    expect(transactionMetaParts(tx, "Sem categoria")).toEqual([
       "Transferência",
-      "Conta Principal → Poupança",
     ]);
+  });
+
+  it("categoria vazia não deixa parte em branco na linha", () => {
+    expect(transactionMetaParts(base, "  ")).toEqual([]);
+    expect(
+      transactionMetaParts({ ...base, kind: TransactionKind.FIXED }, "")
+    ).toEqual(["fixa"]);
   });
 });

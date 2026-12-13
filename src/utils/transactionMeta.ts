@@ -5,7 +5,11 @@ import { civilFromDate } from "./civilDate";
 
 /**
  * Metadados discretos da linha de transação (formato aprovado):
- * `categoria | conta | fixa` ou `categoria | cartão | 4/5`.
+ * só a categoria e, quando aplicável, o marcador — `Moradia | fixa`,
+ * `Lazer | 4/5`, `Mercado` (comum). A conta/cartão não entra na linha
+ * fechada; continua no detalhe expandido. Transferência não tem
+ * categoria, então a linha mostra só "Transferência" (origem →
+ * destino fica no detalhe).
  *
  * A derivação do marcador cobre os formatos que os dados podem ter:
  * - `kind` FIXED/INSTALLMENT (formato atual);
@@ -65,30 +69,21 @@ export function recurrenceMarker(tx: MetaTransaction): string | null {
   return progress ? `${progress.current}/${progress.total}` : null;
 }
 
-export interface MetaNames {
-  categoryName: string;
-  accountName: string;
-  cardName: string;
-  targetAccountName: string;
-}
-
+/**
+ * Partes da linha de metadados: categoria + marcador ("fixa"/"4/5"),
+ * sem conta nem cartão. Transferência (sem categoria) mostra só
+ * "Transferência".
+ */
 export function transactionMetaParts(
   tx: MetaTransaction,
-  names: MetaNames
+  categoryName: string
 ): string[] {
   const marker = recurrenceMarker(tx);
 
   if (tx.type === TransactionTypes.TRANSFER) {
-    return [
-      "Transferência",
-      `${names.accountName} → ${names.targetAccountName}`,
-      ...(marker ? [marker] : []),
-    ];
+    return ["Transferência", ...(marker ? [marker] : [])];
   }
 
-  return [
-    names.categoryName,
-    tx.creditCardId ? names.cardName : names.accountName,
-    ...(marker ? [marker] : []),
-  ];
+  const category = categoryName.trim();
+  return [...(category ? [category] : []), ...(marker ? [marker] : [])];
 }
