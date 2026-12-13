@@ -390,14 +390,23 @@ export const TransactionList = ({
                       aria-checked={allGroupSelected ? true : someGroupSelected ? "mixed" : false}
                       aria-label={`Selecionar transações de ${format(group.date, "d 'de' MMMM", { locale: ptBR })}`}
                       onClick={toggleGroupSelect}
-                      className="h-10 w-10 -m-2 flex items-center justify-center text-gray-500 hover:text-violet-400 transition-colors cursor-pointer"
+                      className="h-10 w-10 -m-2 flex items-center justify-center transition-colors cursor-pointer"
                     >
                       {allGroupSelected ? (
-                        <FiCheckSquare className="h-4 w-4 text-violet-400" />
+                        <FiCheckSquare
+                          className="h-4 w-4"
+                          style={{ color: "var(--accent-light)" }}
+                        />
                       ) : someGroupSelected ? (
-                        <FiCheckSquare className="h-4 w-4 text-violet-600/60" />
+                        <FiCheckSquare
+                          className="h-4 w-4"
+                          style={{ color: "var(--accent-light)", opacity: 0.6 }}
+                        />
                       ) : (
-                        <FiSquare className="h-4 w-4" />
+                        <FiSquare
+                          className="h-4 w-4"
+                          style={{ color: "var(--text-muted)" }}
+                        />
                       )}
                     </button>
                   )}

@@ -2,48 +2,86 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap");
 
 /* ── Design Tokens ─────────────────────────────────────────── */
+/* Paleta dark "Carvão com verde-menta" (P3, escolhida pelo Humberto
+   em 12/12/2026): carvão neutro-frio com elevação por luminosidade
+   (nada de preto puro), accent esmeralda e receita em verde-limão
+   para ação nunca confundir com status positivo. Contrastes WCAG
+   calculados sobre o pior fundo (--bg-hover): primário 10,4 ·
+   secundário 5,9 · muted 4,7 · accent-light 6,3 · verde 6,1 ·
+   vermelho 5,0 · amarelo 7,3 · branco/accent 5,5. */
 :root {
-  /* Backgrounds */
-  --bg-base: #121212;
-  --bg-surface: #010101;
-  --bg-elevated: #050505;
-  --bg-overlay: #0a0a0a;
-  --bg-hover: #1e293b;
+  /* Backgrounds — degraus de elevação */
+  --bg-base: #14161a;
+  --bg-surface: #1b1e23;
+  --bg-elevated: #24282f;
+  --bg-overlay: #292e36;
+  --bg-hover: #31363f;
 
   /* Borders */
-  --border-subtle: rgba(255, 255, 255, 0.171);
-  --border-default: rgba(255, 255, 255, 0.205);
-  --border-strong: rgba(255, 255, 255, 0.253);
-  --border-accent: rgba(99, 101, 241, 0.459);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-accent: rgba(52, 211, 153, 0.38);
 
   /* Chip (neutral badges) */
   --chip-bg: rgba(255, 255, 255, 0.06);
 
   /* Glass overlay */
-  --glass-bg: rgba(13, 18, 32, 0.85);
+  --glass-bg: rgba(20, 22, 26, 0.86);
 
-  /* Brand */
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-light: #818cf8;
-  --accent-dim: rgba(99, 102, 241, 0.15);
-  --accent-glow: rgba(99, 102, 241, 0.25);
+  /* Brand — esmeralda */
+  --accent: #047857;
+  --accent-hover: #065f46;
+  --accent-light: #34d399;
+  --accent-dim: rgba(52, 211, 153, 0.14);
+  --accent-glow: rgba(52, 211, 153, 0.25);
+  --accent-gradient: linear-gradient(
+    135deg,
+    rgba(52, 211, 153, 0.2) 0%,
+    rgba(52, 211, 153, 0.06) 100%
+  );
 
-  /* Semantic */
-  --green: #22c55e;
-  --green-dim: rgba(34, 197, 94, 0.12);
-  --red: #f87171;
-  --red-dim: rgba(239, 68, 68, 0.12);
-  --yellow: #f59e0b;
-  --yellow-dim: rgba(245, 158, 11, 0.12);
+  /* Semantic — receita em verde-limão (≠ accent esmeralda) */
+  --green: #84cc16;
+  --green-dim: rgba(132, 204, 22, 0.12);
+  --green-border: rgba(132, 204, 22, 0.35);
+  --on-green: #14161a;
+  --red: #fb8181;
+  --red-dim: rgba(248, 113, 113, 0.12);
+  --red-border: rgba(248, 113, 113, 0.35);
+  --on-red: #30090c;
+  --yellow: #fbbf24;
+  --yellow-dim: rgba(251, 191, 36, 0.12);
 
-  /* Text — contraste WCAG AA (UX7): muted ≥ 4.5:1 sobre os fundos
-     principais; disabled é isento pela WCAG, mas elevado para
-     ≥ 3.9:1 para continuar legível. */
-  --text-primary: #f0f4ff;
-  --text-secondary: #94a3b8;
-  --text-muted: #8494ab;
-  --text-disabled: #64748b;
+  /* Text — contraste WCAG AA: muted ≥ 4.5:1 sobre todos os fundos;
+     disabled é isento pela WCAG, mantido ≥ 3,3:1. */
+  --text-primary: #eceef1;
+  --text-secondary: #aeb6c2;
+  --text-muted: #98a2b3;
+  --text-disabled: #7d8798;
+
+  /* Gráficos (Chart.js/SVG leem estes tokens) */
+  --chart-grid: #2e343e;
+  --chart-tick: #98a2b3;
+  --chart-text: #aeb6c2;
+  --chart-tooltip-bg: #24282f;
+  --chart-bar-muted: #3a414d;
+  --chart-1: #34d399;
+  --chart-2: #38bdf8;
+  --chart-3: #fbbf24;
+  --chart-4: #fb7185;
+  --chart-5: #a78bfa;
+  --chart-6: #2dd4bf;
+  --chart-7: #fb923c;
+  --chart-8: #a3e635;
+
+  /* Chips de ícone dos cards do Dashboard (preenchimento sólido,
+     ícone branco) */
+  --chip-balance: #047857;
+  --chip-income: #3f6212;
+  --chip-expense: #b91c1c;
+  --chip-net: #6d28d9;
+  --chip-projection: #0369a1;
 
   /* Font */
   --font-sans: "DM Sans", system-ui, sans-serif;
@@ -60,7 +98,7 @@
   --shadow-card: 5px 5px 5px 15px rgba(0, 0, 0, 0.4),
   --shadow-elevated: 0 4px 24px rgba(0, 0, 0, 0.5),
     0 0 0 1px rgba(255, 255, 255, 0.06);
-  --shadow-accent: 0 0 24px rgba(99, 102, 241, 0.2);
+  --shadow-accent: 0 0 24px rgba(52, 211, 153, 0.18);
 }
 
 /* ── Light Theme ────────────────────────────────────────────── */
@@ -80,18 +118,51 @@ html.light {
   --text-muted: #52637a;
   --text-disabled: #71809a;
 
-  /* Semânticos escurecidos para ≥ 4.5:1 sobre fundos claros (UX7) */
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-light: #4338ca;
-  --green: #166534;
+  /* Accent alinhado à identidade esmeralda do dark (P3), com
+     valores escurecidos para ≥ 4.5:1 sobre fundos claros.
+     accent-light (texto) usa o tom do hover: 6,2:1 no pior fundo.
+     Receita em verde-limão escuro (#3f6212, 5,7:1) ≠ accent. */
+  --accent: #047857;
+  --accent-hover: #065f46;
+  --accent-light: #065f46;
+  --accent-dim: rgba(4, 120, 87, 0.1);
+  --accent-glow: rgba(4, 120, 87, 0.22);
+  --accent-gradient: linear-gradient(
+    135deg,
+    rgba(4, 120, 87, 0.14) 0%,
+    rgba(4, 120, 87, 0.05) 100%
+  );
+  --border-accent: rgba(4, 120, 87, 0.35);
+  --green: #3f6212;
+  --green-dim: rgba(63, 98, 18, 0.1);
+  --green-border: rgba(63, 98, 18, 0.35);
+  --on-green: #ffffff;
   --red: #b91c1c;
+  --red-dim: rgba(185, 28, 28, 0.08);
+  --red-border: rgba(185, 28, 28, 0.3);
+  --on-red: #ffffff;
   --yellow: #92400e;
+  --yellow-dim: rgba(146, 64, 14, 0.1);
+
+  /* Gráficos — variantes escurecidas para fundos claros */
+  --chart-grid: #e2e8f0;
+  --chart-tick: #64748b;
+  --chart-text: #475569;
+  --chart-tooltip-bg: #ffffff;
+  --chart-bar-muted: #cbd5e1;
+  --chart-1: #059669;
+  --chart-2: #0284c7;
+  --chart-3: #d97706;
+  --chart-4: #e11d48;
+  --chart-5: #7c3aed;
+  --chart-6: #0d9488;
+  --chart-7: #ea580c;
+  --chart-8: #65a30d;
 
   --shadow-card: 0px 2px 8px rgba(0, 0, 0, 0.1);
   --shadow-elevated: 0 4px 24px rgba(0, 0, 0, 0.1),
     0 0 0 1px rgba(0, 0, 0, 0.04);
-  --shadow-accent: 0 0 24px rgba(52, 52, 54, 0.12);
+  --shadow-accent: 0 0 24px rgba(4, 120, 87, 0.15);
 
   --chip-bg: rgba(0, 0, 0, 0.06);
   --glass-bg: rgba(248, 250, 252, 0.9);
@@ -136,12 +207,12 @@ body::before {
   inset: 0;
   background: radial-gradient(
       ellipse 80% 50% at 20% -10%,
-      rgba(99, 102, 241, 0.07) 0%,
+      rgba(52, 211, 153, 0.06) 0%,
       transparent 60%
     ),
     radial-gradient(
       ellipse 60% 40% at 80% 100%,
-      rgba(99, 102, 241, 0.05) 0%,
+      rgba(52, 211, 153, 0.04) 0%,
       transparent 50%
     );
   pointer-events: none;
@@ -420,7 +491,9 @@ select.input option {
   transition: background 0.15s ease;
 }
 .btn-paid:hover:not(:disabled) {
-  background: var(--accent-light);
+  /* accent-hover (não accent-light): branco sobre accent-light
+     ficava em ~1,7–2,0:1 */
+  background: var(--accent-hover);
 }
 .sort-btn {
   background: var(--bg-elevated);

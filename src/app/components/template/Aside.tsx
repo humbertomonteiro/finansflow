@@ -13,7 +13,7 @@ import {
 } from "react-icons/fi";
 import { IoSettingsOutline } from "react-icons/io5";
 import { GoGraph } from "react-icons/go";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { FormAddTransaction } from "../shared/FormAddTransaction";
 import { NotificationPanel } from "../shared/NotificationPanel";
@@ -40,6 +40,31 @@ export const Aside = () => {
   // hidratação (React #418). Até montar, espaço reservado neutro.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  // FAB mobile (N1): esconde ao rolar para baixo, reaparece ao rolar
+  // para cima. Com prefers-reduced-motion, some/aparece sem animação.
+  const [fabVisible, setFabVisible] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const lastScrollY = useRef(0);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(media.matches);
+    const onMedia = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    media.addEventListener("change", onMedia);
+    lastScrollY.current = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const delta = y - lastScrollY.current;
+      if (Math.abs(delta) < 6) return;
+      setFabVisible(delta < 0 || y < 120);
+      lastScrollY.current = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      media.removeEventListener("change", onMedia);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
   const { user, overdueTransactions, nearbyTransactions, ccInvoiceAlerts } =
@@ -343,17 +368,21 @@ export const Aside = () => {
         </div>
       </header>
 
-      {/* ── Mobile Bottom Nav ────────────────────────── */}
+      {/* ── Mobile Bottom Nav (N1) ─────────────────────
+          Barra só com os 5 destinos; a ação primária é o FAB
+          flutuante abaixo, fora da disputa com os destinos. */}
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 h-16 flex items-center z-20"
+        aria-label="Navegação principal"
+        className="lg:hidden fixed bottom-0 left-0 right-0 flex items-stretch z-20"
         style={{
           background: "var(--bg-surface)",
           borderTop: "1px solid var(--border-subtle)",
           backdropFilter: "blur(12px)",
+          height: "calc(4rem + env(safe-area-inset-bottom))",
+          paddingBottom: "env(safe-area-inset-bottom)",
         }}
       >
-        {/* Primeiros 2 itens */}
-        {mobileNavItems.slice(0, 2).map(({ href, icon: Icon, label }) => {
+        {mobileNavItems.map(({ href, icon: Icon, label }) => {
           const active = pathname === href;
           const badge = getBadge(href);
           return (
@@ -361,78 +390,75 @@ export const Aside = () => {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className="flex-1 relative flex flex-col items-center gap-1 py-1 rounded-xl transition-all"
+              className="flex-1 relative flex flex-col items-center justify-center gap-1 py-2 transition-colors"
               style={{
                 color: active ? "var(--accent-light)" : "var(--text-muted)",
               }}
             >
-              <div className="relative">
+              {active && (
+                <span
+                  aria-hidden
+                  className="absolute top-0 h-0.5 w-8 rounded-full"
+                  style={{ background: "var(--accent-light)" }}
+                />
+              )}
+              <span className="relative">
                 <Icon className="h-5 w-5" />
                 {badge > 0 && (
                   <span
-                    className="absolute -top-1.5 -right-1.5 min-w-[14px] h-3.5 rounded-full flex items-center justify-center text-[9px] font-bold text-white px-0.5"
+                    className="absolute -top-1.5 -right-2 min-w-[14px] h-3.5 rounded-full flex items-center justify-center text-[9px] font-bold text-white px-0.5"
                     style={{
                       background:
                         overdueCount > 0 ? "var(--red)" : "var(--yellow)",
+                      color:
+                        overdueCount > 0 ? "var(--on-red)" : "#1c1403",
                     }}
                   >
                     {badge > 9 ? "9+" : badge}
                   </span>
                 )}
-              </div>
-              <span className="text-[0.6rem] font-medium">{label}</span>
-            </Link>
-          );
-        })}
-
-        {/* Botão central FAB */}
-        <div className="flex-1 flex justify-center items-center">
-          <button
-            onClick={() => setShowForm(true)}
-            className="w-12 h-12 rounded-full flex items-center justify-center cursor-pointer"
-            style={{
-              background: "var(--accent)",
-              boxShadow: "0 0 16px var(--accent-glow)",
-            }}
-            aria-label="Nova Transação"
-          >
-            <FiPlus className="h-5 w-5 text-white" />
-          </button>
-        </div>
-
-        {/* Últimos 2 itens */}
-        {mobileNavItems.slice(2).map(({ href, icon: Icon, label }) => {
-          const active = pathname === href;
-          const badge = getBadge(href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active ? "page" : undefined}
-              className="flex-1 relative flex flex-col items-center gap-1 py-1 rounded-xl transition-all"
-              style={{
-                color: active ? "var(--accent-light)" : "var(--text-muted)",
-              }}
-            >
-              <div className="relative">
-                <Icon className="h-5 w-5" />
-                {badge > 0 && (
-                  <span
-                    className="absolute -top-1.5 -right-1.5 min-w-[14px] h-3.5 rounded-full flex items-center justify-center text-[9px] font-bold text-white px-0.5"
-                    style={{
-                      background:
-                        overdueCount > 0 ? "var(--red)" : "var(--yellow)",
-                    }}
-                  >
-                    {badge > 9 ? "9+" : badge}
-                  </span>
-                )}
-              </div>
-              <span className="text-[0.6rem] font-medium">{label}</span>
+              </span>
+              <span
+                className={`text-[0.65rem] leading-none ${
+                  active ? "font-bold" : "font-medium"
+                }`}
+              >
+                {label}
+              </span>
+              {badge > 0 && (
+                <span className="sr-only">
+                  {badge} {badge === 1 ? "alerta" : "alertas"}
+                </span>
+              )}
             </Link>
           );
         })}
       </nav>
+
+      {/* FAB mobile: ação primária flutuante acima da barra.
+          Esconde ao rolar para baixo; foco de teclado o traz de volta. */}
+      <button
+        type="button"
+        onClick={() => setShowForm(true)}
+        onFocus={() => setFabVisible(true)}
+        aria-label="Nova Transação"
+        aria-hidden={!fabVisible}
+        tabIndex={fabVisible ? 0 : -1}
+        className="lg:hidden fixed right-4 z-30 w-14 h-14 rounded-full flex items-center justify-center cursor-pointer"
+        style={{
+          bottom: "calc(5rem + env(safe-area-inset-bottom))",
+          background: "var(--accent)",
+          boxShadow: "var(--shadow-accent), 0 8px 24px rgba(0,0,0,0.35)",
+          opacity: fabVisible ? 1 : 0,
+          transform: fabVisible ? "translateY(0)" : "translateY(12px)",
+          pointerEvents: fabVisible ? "auto" : "none",
+          transition: reducedMotion
+            ? "none"
+            : "opacity 0.2s ease-out, transform 0.2s ease-out",
+        }}
+      >
+        <FiPlus className="h-6 w-6 text-white" aria-hidden />
+      </button>
 
       {/* Portais */}
       {NotifPanel}

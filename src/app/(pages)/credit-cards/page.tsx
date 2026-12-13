@@ -309,7 +309,7 @@ function CycleStatusChip({ cycle }: { cycle: InvoiceCycleSummary }) {
     return (
       <span
         className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full"
-        style={{ background: "rgba(34,197,94,0.15)", color: "var(--green)" }}
+        style={{ background: "var(--green-dim)", color: "var(--green)" }}
       >
         <FiCheck className="h-3 w-3" />
         Paga

@@ -123,8 +123,8 @@ function NotifItem({ transaction, onPay, paying }: NotifItemProps) {
           color: "var(--text-muted)",
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.background = "rgba(34,197,94,0.15)";
-          e.currentTarget.style.borderColor = "rgba(34,197,94,0.3)";
+          e.currentTarget.style.background = "var(--green-dim)";
+          e.currentTarget.style.borderColor = "var(--green-border)";
           e.currentTarget.style.color = "var(--green)";
         }}
         onMouseLeave={(e) => {
@@ -280,7 +280,7 @@ export function NotificationPanel() {
           className="absolute -top-1 -right-1 min-w-[16px] h-4 rounded-full flex items-center justify-center text-[10px] font-bold text-white px-0.5"
           style={{
             background: overdue.length > 0 ? "var(--red)" : "var(--yellow)",
-            boxShadow: "0 0 6px rgba(239,68,68,0.5)",
+            boxShadow: "0 0 6px color-mix(in srgb, var(--red) 50%, transparent)",
           }}
         >
           {total > 9 ? "9+" : total}

@@ -4,6 +4,7 @@ interface CardProps {
   value: string | number;
   title: string;
   icon: ReactNode;
+  /** Fundo do chip do ícone: valor CSS (token --chip-*). */
   color: string;
   highligth?: boolean;
   info?: string;
@@ -42,9 +43,7 @@ const Card = ({
       }
       className="relative flex flex-col gap-3 rounded-sm p-4 w-full overflow-hidden transition-all duration-200 group"
       style={{
-        background: highligth
-          ? "linear-gradient(135deg, rgba(99,102,241,0.2) 0%, rgba(99,102,241,0.08) 100%)"
-          : "var(--bg-surface)",
+        background: highligth ? "var(--accent-gradient)" : "var(--bg-surface)",
         border: highligth
           ? "1px solid var(--border-accent)"
           : "1px solid var(--border-default)",
@@ -73,11 +72,12 @@ const Card = ({
       {/* Header */}
       <div className="flex items-center justify-between">
         <p
-          className={` font-medium uppercase tracking-wider ${
-            highligth
-              ? "rgba(199,210,254,0.7) text-xs"
-              : "text-gray-500 text-sm md:text-xs"
+          className={`font-medium uppercase tracking-wider ${
+            highligth ? "text-xs" : "text-sm md:text-xs"
           }`}
+          style={{
+            color: highligth ? "var(--accent-light)" : "var(--text-muted)",
+          }}
         >
           {title}
         </p>
@@ -87,17 +87,15 @@ const Card = ({
             <span
               className="text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
               style={{
-                color: highligth
-                  ? "rgba(199,210,254,0.6)"
-                  : "var(--text-muted)",
+                color: highligth ? "var(--accent-light)" : "var(--text-muted)",
               }}
             >
               ver detalhes
             </span>
           )}
           <div
-            className={`w-8 h-8 rounded-lg flex items-center justify-center ${color}`}
-            style={{ opacity: 0.9 }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center"
+            style={{ background: color, opacity: 0.9 }}
           >
             {icon}
           </div>

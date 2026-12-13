@@ -104,8 +104,8 @@ function ResultItem({
         className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
         style={{
           background: isDeposit
-            ? "rgba(34,197,94,0.12)"
-            : "rgba(239,68,68,0.12)",
+            ? "var(--green-dim)"
+            : "var(--red-dim)",
         }}
       >
         {isDeposit ? (

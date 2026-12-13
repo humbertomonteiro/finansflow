@@ -256,7 +256,7 @@ function GoalDetailModal({
                           {formatCivilDate(dueDate, { day: "2-digit", month: "short", year: "numeric" })}
                           {isPaid && (
                             <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full"
-                              style={{ background: "rgba(34,197,94,0.12)", color: "var(--green)" }}>
+                              style={{ background: "var(--green-dim)", color: "var(--green)" }}>
                               Pago
                             </span>
                           )}
