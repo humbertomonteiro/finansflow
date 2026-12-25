@@ -10,6 +10,7 @@ import { useFocusTrap } from "@/app/hooks/useFocusTrap";
 import { createPortal } from "react-dom";
 import { useUser } from "@/app/hooks/useUser";
 import { useAmountInput } from "@/app/hooks/useAmountInput";
+import { multiplyMoney, parseMoneyInput } from "@/utils/money";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
@@ -400,8 +401,8 @@ function EditFormScreen({
           >
             {editScope === EditScope.CURRENT_MONTH
               ? `Valor de ${format(new Date(year, month - 1), "MMM/yyyy", { locale: ptBR })}`
-              : editScope === EditScope.AMOUNT_FORWARD && isInstallment
-              ? "Novo valor por parcela"
+              : isInstallment
+              ? "Valor por parcela"
               : editScope === EditScope.AMOUNT_FORWARD
               ? "Novo valor mensal"
               : "Valor total"}
@@ -418,8 +419,8 @@ function EditFormScreen({
               className="input money"
               style={{ paddingLeft: "2.25rem" }}
               type="text"
-              inputMode="decimal"
-              placeholder="Ex: 1.500,00"
+              inputMode="numeric"
+              placeholder="0,00"
               value={editedAmount}
               onChange={onAmountChange}
             />
@@ -428,13 +429,20 @@ function EditFormScreen({
             editScope === EditScope.ALL &&
             installmentsCount && (
               <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
-                Parcela:{" "}
+                {installmentsCount}x de{" "}
+                <span style={{ color: "var(--text-secondary)" }}>
+                  {fmt(parseMoneyInput(editedAmount) || 0)}
+                </span>{" "}
+                · Total{" "}
                 <span style={{ color: "var(--text-secondary)" }}>
                   {fmt(
-                    parseFloat(editedAmount.replace(",", ".")) /
-                      installmentsCount
-                  )}{" "}
-                  × {installmentsCount}x
+                    parseMoneyInput(editedAmount) > 0
+                      ? multiplyMoney(
+                          parseMoneyInput(editedAmount),
+                          installmentsCount
+                        )
+                      : 0
+                  )}
                 </span>
               </p>
             )}
@@ -544,8 +552,8 @@ function SettleModal({
             className="input money"
             style={{ paddingLeft: "2.25rem" }}
             type="text"
-            inputMode="decimal"
-            placeholder="Ex: 360,00"
+            inputMode="numeric"
+            placeholder="0,00"
             value={amountInput.raw}
             onChange={amountInput.handleChange}
           />
@@ -731,7 +739,15 @@ export const TransactionDetails = ({
         categoryId: editedCategory,
       };
       if (editScope !== EditScope.SINGLE) {
-        payload.amount = amountInput.parseAmount();
+        // Parcelado em "alterar tudo": o campo é o valor da parcela;
+        // o total enviado é parcela × quantidade, em centavos exatos.
+        payload.amount =
+          isInstallment && editScope === EditScope.ALL
+            ? multiplyMoney(
+                amountInput.parseAmount(),
+                transaction.recurrence?.installmentsCount ?? 1
+              )
+            : amountInput.parseAmount();
       }
       if (editScope === EditScope.ALL && !isInstallment && editedDate) {
         const [y, m, d] = editedDate.split("-").map(Number);

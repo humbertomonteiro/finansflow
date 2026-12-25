@@ -32,6 +32,7 @@ import { createAccountController } from "@/controllers/account/CreateAccountCont
 import { removeAccountController } from "@/controllers/account/RemoveAccountController";
 import { CreateCategoryController } from "@/controllers/category/CreateCategoryController";
 import { removeCategoryController } from "@/controllers/category/RemoveCategoryController";
+import { maskMoneyInput, parseMoneyInput } from "@/utils/money";
 
 type ActivePanel =
   | null
@@ -155,9 +156,9 @@ export default function Settings() {
       setAccountError("Nome deve ter ao menos 3 caracteres.");
       return;
     }
-    const balance = Number(
-      newAccountBalance.replace(",", ".").replace(/[^\d.]/g, "")
-    );
+    const balance = newAccountBalance
+      ? parseMoneyInput(newAccountBalance)
+      : 0;
     if (isNaN(balance) || balance < 0) {
       setAccountError("Informe um saldo inicial válido (mínimo 0).");
       return;
@@ -237,7 +238,7 @@ export default function Settings() {
       setCardError("Nome deve ter ao menos 3 caracteres.");
       return;
     }
-    const limit = Number(newCardLimit.replace(",", ".").replace(/[^\d.]/g, ""));
+    const limit = parseMoneyInput(newCardLimit);
     if (isNaN(limit) || limit <= 0) {
       setCardError("Informe um limite válido maior que zero.");
       return;
@@ -314,7 +315,7 @@ export default function Settings() {
       return;
     }
 
-    const balance = Number(newBalance.replace(",", ".").replace(/[^\d.]/g, ""));
+    const balance = parseMoneyInput(newBalance);
     if (isNaN(balance) || balance < 0) {
       setBalanceError("Informe um saldo válido (mínimo R$ 0,00).");
       return;
@@ -530,14 +531,14 @@ export default function Settings() {
                     <label htmlFor="settings-account-balance" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>Saldo inicial (R$)</label>
                     <input
                       id="settings-account-balance"
-                      inputMode="decimal"
+                      inputMode="numeric"
                       aria-invalid={!!accountError}
                       aria-describedby={accountError ? "settings-account-error" : undefined}
                       className="input"
                       type="text"
-                      placeholder="Saldo inicial (ex: 1500,00)"
+                      placeholder="0,00"
                       value={newAccountBalance}
-                      onChange={(e) => setNewAccountBalance(e.target.value)}
+                      onChange={(e) => setNewAccountBalance(maskMoneyInput(e.target.value))}
                     />
                   </div>
                   {accountError && (
@@ -695,14 +696,14 @@ export default function Settings() {
                     <label htmlFor="settings-card-limit" className="block text-[13px] mb-1" style={{ color: "var(--text-secondary)" }}>Limite de crédito (R$)</label>
                     <input
                       id="settings-card-limit"
-                      inputMode="decimal"
+                      inputMode="numeric"
                       aria-invalid={!!cardError}
                       aria-describedby={cardError ? "settings-card-error" : undefined}
                       className="input"
                       type="text"
-                      placeholder="Limite de crédito (ex: 5.000,00)"
+                      placeholder="0,00"
                       value={newCardLimit}
-                      onChange={(e) => setNewCardLimit(e.target.value)}
+                      onChange={(e) => setNewCardLimit(maskMoneyInput(e.target.value))}
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -998,14 +999,14 @@ export default function Settings() {
                     </label>
                     <input
                       id="settings-balance-value"
-                      inputMode="decimal"
+                      inputMode="numeric"
                       aria-invalid={!!balanceError}
                       aria-describedby={balanceError ? "settings-balance-error" : undefined}
                       className="input"
                       type="text"
                       value={newBalance}
-                      onChange={(e) => setNewBalance(e.target.value)}
-                      placeholder="Ex: 2500,00"
+                      onChange={(e) => setNewBalance(maskMoneyInput(e.target.value))}
+                      placeholder="0,00"
                     />
                   </div>
                 </>

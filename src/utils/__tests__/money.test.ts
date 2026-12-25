@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   addMoney,
+  formatMoneyInput,
   fromCents,
+  maskMoneyInput,
+  multiplyMoney,
+  parseMoneyInput,
   roundMoney,
   splitAmount,
   subtractMoney,
@@ -32,6 +36,40 @@ describe("money (B14)", () => {
   it("divide valores que não geram resíduo", () => {
     expect(splitAmount(1200, 12)).toEqual(Array(12).fill(100));
     expect(splitAmount(99.99, 1)).toEqual([99.99]);
+  });
+
+  it("máscara decimal: digitar só números, casa decimal entra sozinha", () => {
+    expect(maskMoneyInput("")).toBe("");
+    expect(maskMoneyInput("1")).toBe("0,01");
+    expect(maskMoneyInput("12")).toBe("0,12");
+    expect(maskMoneyInput("123")).toBe("1,23");
+    expect(maskMoneyInput("12345")).toBe("123,45");
+    expect(maskMoneyInput("150050")).toBe("1.500,50");
+    expect(maskMoneyInput("123456789")).toBe("1.234.567,89");
+    // vírgula/ponto digitados são ignorados, não quebram a máscara
+    expect(maskMoneyInput("123,45")).toBe("123,45");
+    expect(maskMoneyInput("1.500,50")).toBe("1.500,50");
+    expect(maskMoneyInput("abc")).toBe("");
+  });
+
+  it("parse da máscara volta em reais exatos; vazio é NaN", () => {
+    expect(parseMoneyInput("123,45")).toBe(123.45);
+    expect(parseMoneyInput("1.500,50")).toBe(1500.5);
+    expect(parseMoneyInput("0,01")).toBe(0.01);
+    expect(parseMoneyInput("")).toBeNaN();
+    expect(formatMoneyInput(1500.5)).toBe("1.500,50");
+    expect(formatMoneyInput(0)).toBe("0,00");
+  });
+
+  it("parcela × quantidade = total exato em centavos", () => {
+    expect(multiplyMoney(123.45, 3)).toBe(370.35);
+    expect(multiplyMoney(33.33, 3)).toBe(99.99);
+    expect(multiplyMoney(0.01, 24)).toBe(0.24);
+    // total dividido de volta devolve a mesma parcela, sem resíduo
+    expect(splitAmount(multiplyMoney(123.45, 3), 3)).toEqual([
+      123.45, 123.45, 123.45,
+    ]);
+    expect(() => multiplyMoney(10, 0)).toThrow();
   });
 
   it("rejeita valores e contagens inválidas", () => {

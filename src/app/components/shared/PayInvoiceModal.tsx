@@ -10,6 +10,7 @@ import { payerTransactionController } from "@/controllers/transaction/PayerTrans
 import { InvoiceCycleSummary } from "@/utils/cardInvoices";
 import { cyclePeriodLabel, fmtCivilDate } from "@/utils/cardBillEntries";
 import { Modal } from "./Modal";
+import { formatMoneyInput, maskMoneyInput, parseMoneyInput } from "@/utils/money";
 
 const fmt = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -31,15 +32,11 @@ export function PayInvoiceModal({
 }) {
   const { accounts, addTransaction, refreshAccounts } = useUser();
   const [accountId, setAccountId] = useState(accounts?.[0]?.id ?? "");
-  const [amount, setAmount] = useState(String(cycle.remaining));
+  const [amount, setAmount] = useState(formatMoneyInput(cycle.remaining));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const parsedAmount = Number(
-    amount.includes(",")
-      ? amount.replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, "")
-      : amount.replace(/[^\d.]/g, "")
-  );
+  const parsedAmount = parseMoneyInput(amount);
   const isPartial =
     !Number.isNaN(parsedAmount) &&
     parsedAmount > 0 &&
@@ -115,10 +112,10 @@ export function PayInvoiceModal({
           <input
             id="pay-invoice-amount"
             className="input w-full"
-            inputMode="decimal"
+            inputMode="numeric"
             value={amount}
             aria-describedby={isPartial ? "pay-invoice-partial-hint" : undefined}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => setAmount(maskMoneyInput(e.target.value))}
           />
           {isPartial && (
             <p id="pay-invoice-partial-hint" className="text-[13px] mt-1" style={{ color: "var(--text-muted)" }}>

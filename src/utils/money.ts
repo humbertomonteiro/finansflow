@@ -44,6 +44,39 @@ export function sumMoney(values: number[]): number {
   return fromCents(values.reduce((acc, value) => acc + toCents(value), 0));
 }
 
+/** Multiplica um valor por uma quantidade inteira, em centavos exatos. */
+export function multiplyMoney(amount: number, count: number): number {
+  if (!Number.isInteger(count) || count < 1) {
+    throw new Error("Quantidade inválida");
+  }
+  return fromCents(toCents(amount) * count);
+}
+
+/**
+ * Máscara de digitação monetária: o usuário digita só números e a
+ * casa decimal entra sozinha (12345 → "123,45"), com separador de
+ * milhar pt-BR. Qualquer outro caractere é ignorado.
+ */
+export function maskMoneyInput(raw: string): string {
+  const digits = raw.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 15);
+  if (!digits) return "";
+  const cents = digits.padStart(3, "0");
+  const integer = cents.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${integer},${cents.slice(-2)}`;
+}
+
+/** Formata um valor em reais para o campo mascarado ("1.500,00"). */
+export function formatMoneyInput(amount: number): string {
+  return maskMoneyInput(String(toCents(amount)));
+}
+
+/** Lê o campo mascarado de volta em reais; vazio vira NaN. */
+export function parseMoneyInput(raw: string): number {
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return NaN;
+  return fromCents(Number(digits));
+}
+
 /**
  * Divide um total em `count` parcelas cuja soma fecha exatamente o
  * total: todas iguais, com o resíduo de centavos na última parcela
