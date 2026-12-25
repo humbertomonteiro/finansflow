@@ -19,6 +19,7 @@ import {
 import { FiAlertTriangle, FiChevronRight } from "react-icons/fi";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
+import { formatMoneyInput, maskMoneyInput, parseMoneyInput } from "@/utils/money";
 
 // ── Modal de adicionar meta ─────────────────────────────────────
 function AddGoalModal({
@@ -42,7 +43,7 @@ function AddGoalModal({
       setError("Selecione uma categoria.");
       return;
     }
-    const limit = Number(limitStr.replace(",", ".").replace(/[^\d.]/g, ""));
+    const limit = parseMoneyInput(limitStr);
     if (!limit || limit <= 0) {
       setError("Informe um limite válido maior que zero.");
       return;
@@ -98,13 +99,13 @@ function AddGoalModal({
             <input
               id="goal-limit"
               className="input"
-              inputMode="decimal"
+              inputMode="numeric"
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? "goal-form-error" : undefined}
               type="text"
-              placeholder="Ex: 500,00"
+              placeholder="0,00"
               value={limitStr}
-              onChange={(e) => setLimitStr(e.target.value)}
+              onChange={(e) => setLimitStr(maskMoneyInput(e.target.value))}
             />
           </div>
 
@@ -328,7 +329,7 @@ export default function Goals() {
     categories?.find((c) => c.id === categoryId)?.name ?? "Categoria";
 
   const handleSaveEdit = async (categoryId: string) => {
-    const limit = Number(editValue.replace(",", ".").replace(/[^\d.]/g, ""));
+    const limit = parseMoneyInput(editValue);
     if (!limit || limit <= 0) return;
     const goalId = goalsMap[categoryId]?.id;
     if (!goalId) return;
@@ -554,10 +555,10 @@ export default function Goals() {
                           <span className="inline-flex items-center gap-1">
                             <input
                               type="text"
-                              inputMode="decimal"
+                              inputMode="numeric"
                               aria-label={`Novo limite de ${getCategoryName(categoryId)}`}
                               value={editValue}
-                              onChange={(e) => setEditValue(e.target.value)}
+                              onChange={(e) => setEditValue(maskMoneyInput(e.target.value))}
                               className="w-28 rounded-md px-2.5 py-1.5 text-sm"
                               style={{
                                 background: "var(--bg-elevated)",
@@ -595,7 +596,7 @@ export default function Goals() {
                           <button
                             onClick={() => {
                               setEditingId(categoryId);
-                              setEditValue(String(limit));
+                              setEditValue(formatMoneyInput(limit));
                             }}
                             className="underline cursor-pointer"
                             style={{ color: "var(--text-secondary)" }}
@@ -612,7 +613,7 @@ export default function Goals() {
                         aria-label={`Editar meta de ${getCategoryName(categoryId)}`}
                         onClick={() => {
                           setEditingId(categoryId);
-                          setEditValue(String(limit));
+                          setEditValue(formatMoneyInput(limit));
                         }}
                         className="h-11 w-11 rounded-full flex items-center justify-center cursor-pointer transition-colors"
                         style={{ color: "var(--accent-light)" }}

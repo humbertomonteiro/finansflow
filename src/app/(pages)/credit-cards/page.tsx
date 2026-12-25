@@ -37,6 +37,7 @@ import {
     FiCreditCard,
 } from "react-icons/fi";
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
+import { formatMoneyInput, maskMoneyInput, multiplyMoney, parseMoneyInput } from "@/utils/money";
 import { CategoryExpensesChart } from "@/app/components/shared/CategoryExpensesChart";
 import { ICategory } from "@/domain/interfaces/category/ICategory";
 import type { CategoryExpensesSummary } from "@/domain/usecases/transaction/CalculateCategoryExpensesUsecase";
@@ -65,7 +66,7 @@ function EditCardModal({
 }) {
   const { updateCreditCard } = useUser();
   const [name, setName] = useState(card.name);
-  const [limit, setLimit] = useState(String(card.creditLimit));
+  const [limit, setLimit] = useState(formatMoneyInput(card.creditLimit));
   const [closingDay, setClosingDay] = useState(String(card.closingDay));
   const [dueDay, setDueDay] = useState(String(card.dueDay));
   const [color, setColor] = useState(card.color);
@@ -78,7 +79,7 @@ function EditCardModal({
       setError("Nome deve ter ao menos 3 caracteres.");
       return;
     }
-    const lim = Number(limit.replace(",", ".").replace(/[^\d.]/g, ""));
+    const lim = parseMoneyInput(limit);
     if (isNaN(lim) || lim <= 0) {
       setError("Informe um limite válido maior que zero.");
       return;
@@ -141,12 +142,12 @@ function EditCardModal({
             </label>
             <input
               className="input w-full"
-              placeholder="5000"
+              placeholder="0,00"
               id="edit-card-limit"
               aria-invalid={!!error}
               aria-describedby={error ? "edit-card-error" : undefined}
             value={limit}
-              onChange={(e) => setLimit(e.target.value)}
+              onChange={(e) => setLimit(maskMoneyInput(e.target.value))}
             />
           </div>
           <div>
@@ -1113,9 +1114,9 @@ function EditTransactionModal({
   const perInstallmentAmount = tx
     ? tx.paymentHistory[0]?.amount ?? tx.amount / installmentsCount
     : 0;
-  const initialAmount = isInstallment
-    ? String(perInstallmentAmount)
-    : String(tx?.amount ?? "");
+  const initialAmount = formatMoneyInput(
+    isInstallment ? perInstallmentAmount : tx?.amount ?? 0
+  );
 
   const [description, setDescription] = useState(tx?.description ?? "");
   const [categoryId, setCategoryId] = useState(tx?.categoryId ?? "");
@@ -1127,12 +1128,12 @@ function EditTransactionModal({
 
   const handleSubmit = async () => {
     setError(null);
-    const parsed = parseFloat(amount.replace(",", ".").replace(/[^\d.]/g, ""));
+    const parsed = parseMoneyInput(amount);
     if (isNaN(parsed) || parsed <= 0) {
       setError("Informe um valor válido.");
       return;
     }
-    const payloadAmount = isInstallment ? parsed * installmentsCount : parsed;
+    const payloadAmount = isInstallment ? multiplyMoney(parsed, installmentsCount) : parsed;
     setLoading(true);
     try {
       await editTransaction(txId, {
@@ -1155,7 +1156,7 @@ function EditTransactionModal({
             className="text-[13px] px-3 py-2.5 rounded-sm"
             style={{ background: "var(--bg-overlay)", color: "var(--text-muted)" }}
           >
-            Parcelamento {installmentsCount}x · Alterar o valor atualiza todas as parcelas não pagas.
+            Parcelamento {installmentsCount}x · O valor é o da parcela; alterar atualiza todas as parcelas não pagas.
           </p>
         )}
 
@@ -1180,13 +1181,13 @@ function EditTransactionModal({
             </label>
             <input
               id="edit-tx-amount"
-              inputMode="decimal"
+              inputMode="numeric"
               aria-invalid={!!error}
               aria-describedby={error ? "edit-tx-error" : undefined}
               className="input w-full"
               placeholder="0,00"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => setAmount(maskMoneyInput(e.target.value))}
             />
           </div>
 
@@ -1244,7 +1245,7 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
       setError("Nome deve ter ao menos 3 caracteres.");
       return;
     }
-    const lim = Number(limit.replace(",", ".").replace(/[^\d.]/g, ""));
+    const lim = parseMoneyInput(limit);
     if (isNaN(lim) || lim <= 0) {
       setError("Informe um limite válido maior que zero.");
       return;
@@ -1330,12 +1331,12 @@ function CreateCardForm({ onCreated }: { onCreated: () => void }) {
           </label>
           <input
             className="input w-full"
-            placeholder="5000"
+            placeholder="0,00"
             id="new-card-limit"
             aria-invalid={!!error}
             aria-describedby={error ? "new-card-error" : undefined}
             value={limit}
-            onChange={(e) => setLimit(e.target.value)}
+            onChange={(e) => setLimit(maskMoneyInput(e.target.value))}
           />
         </div>
         <div>

@@ -308,8 +308,8 @@ function BalanceModal({ onClose }: { onClose: () => void }) {
                   className="input money text-sm"
                   style={{ paddingLeft: "2.25rem" }}
                   type="text"
-                  inputMode="decimal"
-                  placeholder="Ex: 1.500,00"
+                  inputMode="numeric"
+                  placeholder="0,00"
                   value={balInput.raw}
                   onChange={balInput.handleChange}
                 />

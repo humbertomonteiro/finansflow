@@ -196,8 +196,8 @@ export const FormAddTransfer = ({ onClose }: { onClose: () => void }) => {
             aria-describedby={errors.amount ? "transfer-amount-error" : undefined}
             className={`input money ${errors.amount ? "border-red-500 focus:border-red-400" : ""}`}
             type="text"
-            inputMode="decimal"
-            placeholder="Ex: 1.500,00"
+            inputMode="numeric"
+            placeholder="0,00"
             value={amountInput.raw}
             onChange={amountInput.handleChange}
             disabled={isLoading}

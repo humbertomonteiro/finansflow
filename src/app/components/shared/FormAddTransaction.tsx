@@ -16,6 +16,7 @@ import { cyclePeriodLabel } from "@/utils/cardBillEntries";
 import { civilFromDate, compareCivil, todayCivil } from "@/utils/civilDate";
 import { useFocusTrap } from "@/app/hooks/useFocusTrap";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { multiplyMoney } from "@/utils/money";
 
 interface FormErrors {
   description?: string;
@@ -48,6 +49,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
     };
   } | null>(null);
   const [selectedSource, setSelectedSource] = useState(""); // "acc_<id>" | "cc_<id>"
+  const [installments, setInstallments] = useState(1);
 
   const amountInput = useAmountInput();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -79,8 +81,17 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   })();
 
-  const isDeposit = type === TransactionTypes.DEPOSIT;
   const isTransfer = type === TransactionTypes.TRANSFER;
+  const isInstallment = !isTransfer && showInstallment && installments > 1;
+  const installmentAmount = amountInput.parseAmount();
+  const installmentTotal =
+    isInstallment && installmentAmount > 0
+      ? multiplyMoney(installmentAmount, installments)
+      : NaN;
+  const fmtBRL = (v: number) =>
+    v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  const isDeposit = type === TransactionTypes.DEPOSIT;
   const isCreditCardSelected = selectedSource.startsWith("cc_");
 
   const handleTypeChange = (selected: TransactionTypes) => {
@@ -168,7 +179,7 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
     const description = String(formData.get("description") || "").trim();
     const categoryId = String(formData.get("categoryId") || "");
     const isFixed = formData.get("fixed") === "on";
-    const installments = Number(formData.get("installments") || 1);
+    const installmentsCount = installments;
 
     let accountId: string | undefined;
     let creditCardId: string | undefined;
@@ -192,13 +203,19 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
     if (Object.keys(newErrors).length > 0) { setErrors(newErrors); focusFirstError(newErrors); return; }
     setErrors({});
 
-    const { kind, recurrence } = getKindAndRecurrence(isFixed, installments);
+    const { kind, recurrence } = getKindAndRecurrence(isFixed, installmentsCount);
+    // Parcelado: o valor digitado é o da parcela; o total gravado é
+    // parcela × quantidade, em centavos exatos.
+    const totalAmount =
+      kind === TransactionKind.INSTALLMENT
+        ? multiplyMoney(amount, installmentsCount)
+        : amount;
     const dueDateString = new Date(dueDate).toISOString().split("T")[0];
     const [year, month, day] = dueDateString.split("-").map(Number);
 
     const newTransaction: Omit<ITransaction, "id" | "paymentHistory"> = {
       type,
-      amount,
+      amount: totalAmount,
       dueDate: new Date(year, month - 1, day),
       categoryId,
       ...(accountId && { accountId }),
@@ -382,7 +399,8 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
         {/* ── Campos comuns: Valor e Data ── */}
         <div>
           <label htmlFor="tx-amount" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>
-            Valor <span style={{ color: "var(--red)" }}>*</span>
+            {isInstallment ? "Valor da parcela" : "Valor"}{" "}
+            <span style={{ color: "var(--red)" }}>*</span>
           </label>
           <input
             id="tx-amount"
@@ -391,8 +409,8 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             aria-describedby={errors.amount ? "tx-amount-error" : undefined}
             className={`input money ${errors.amount ? "border-red-500 focus:border-red-400" : ""}`}
             type="text"
-            inputMode="decimal"
-            placeholder="Ex: 1.500,00"
+            inputMode="numeric"
+            placeholder="0,00"
             value={amountInput.raw}
             onChange={amountInput.handleChange}
             disabled={isLoading}
@@ -518,11 +536,26 @@ export const FormAddTransaction = ({ onClose }: { onClose: () => void }) => {
             {showInstallment && (
               <div>
                 <label htmlFor="tx-installments" className="block text-[13px] font-medium ml-1 mb-1.5" style={{ color: "var(--text-secondary)" }}>Número de parcelas</label>
-                <select id="tx-installments" className="input" name="installments" disabled={isLoading}>
+                <select
+                  id="tx-installments"
+                  className="input"
+                  name="installments"
+                  value={installments}
+                  onChange={(e) => setInstallments(Number(e.target.value))}
+                  disabled={isLoading}
+                >
                   {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>{n === 1 ? "À vista" : `${n}x`}</option>
                   ))}
                 </select>
+                {isInstallment && installmentAmount > 0 && (
+                  <p className="text-[13px] mt-1.5 ml-1" style={{ color: "var(--text-muted)" }}>
+                    {installments}x de {fmtBRL(installmentAmount)} · Total{" "}
+                    <span style={{ color: "var(--text-secondary)" }}>
+                      {fmtBRL(installmentTotal)}
+                    </span>
+                  </p>
+                )}
               </div>
             )}
 
