@@ -63,6 +63,7 @@ export function PayInvoiceModal({
         amount: parsedAmount,
         dueDate: today,
         categoryId: "",
+        systemKind: "invoice_payment",
         invoiceCardId: card.id,
         invoiceCycle: cycle.key,
         recurrence: {},

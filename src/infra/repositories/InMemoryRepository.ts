@@ -40,6 +40,10 @@ export class InMemoryRepository<T extends { id: string }>
     return stripUndefinedDeep(structuredClone(raw));
   }
 
+  deserialize(data: unknown): T {
+    return structuredClone(data) as T;
+  }
+
   async save(data: T): Promise<T> {
     if (this.failNextSave) {
       this.failNextSave = false;

@@ -7,6 +7,8 @@ import {
   EditTransactionUseCase,
   EditScope,
   EditPayload,
+  planTransactionEdit,
+  editAccountDeltas,
 } from "@/domain/usecases/transaction/EditTransactionUseCase";
 import { requireAuthUid } from "@/controllers/shared/requireAuthUid";
 
@@ -27,5 +29,5 @@ export const editTransactionController = async (
   return useCase.execute(requireAuthUid(), transactionId, payload, scope, year, month);
 };
 
-export { EditScope };
+export { EditScope, planTransactionEdit, editAccountDeltas };
 export type { EditPayload };

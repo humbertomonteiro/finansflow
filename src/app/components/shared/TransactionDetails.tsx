@@ -5,6 +5,7 @@ import {
   civilDateString,
   formatCivilDate,
   isInCivilMonth,
+  parseCivilDateString,
 } from "@/utils/civilDate";
 import { useFocusTrap } from "@/app/hooks/useFocusTrap";
 import { createPortal } from "react-dom";
@@ -33,7 +34,12 @@ import {
   editTransactionController,
   EditScope,
   EditPayload,
+  planTransactionEdit,
+  editAccountDeltas,
 } from "@/controllers/transaction/EditTransactionController";
+import { Transaction } from "@/domain/entities/transaction/Transaction";
+import { resolveSystemKind } from "@/domain/usecases/transaction/systemKind";
+import { ConfirmDialog } from "@/app/components/shared/ConfirmDialog";
 import { settleInstallmentsController } from "@/controllers/transaction/SettleInstallmentsController";
 import { IAccount } from "@/domain/interfaces/account/IAccount";
 
@@ -173,7 +179,6 @@ interface ScopeChoiceScreenProps {
   editScope: EditScope;
   setEditScope: (s: EditScope) => void;
   onContinue: () => void;
-  isRecurring: boolean;
   isInstallment: boolean;
   year: number;
   month: number;
@@ -183,7 +188,6 @@ function ScopeChoiceScreen({
   editScope,
   setEditScope,
   onContinue,
-  isRecurring,
   isInstallment,
   year,
   month,
@@ -200,58 +204,46 @@ function ScopeChoiceScreen({
       <div role="radiogroup" aria-labelledby="tx-edit-scope-label" className="flex flex-col gap-3">
 
       <ScopeOption
+        title={`Desta ocorrência em diante (${format(
+          new Date(year, month - 1),
+          "MMM/yyyy",
+          { locale: ptBR }
+        )})`}
+        description="Data, conta de origem ou valor valem desta ocorrência em diante. Meses anteriores, inclusive já resolvidos, ficam como estão."
+        scope={EditScope.FORWARD}
+        selected={editScope}
+        onSelect={setEditScope}
+      />
+
+      <ScopeOption
+        title={`Só ${format(new Date(year, month - 1), "MMM/yyyy", {
+          locale: ptBR,
+        })}`}
+        description="Altera apenas o valor desta ocorrência. Os outros meses não mudam."
+        scope={EditScope.CURRENT_MONTH}
+        selected={editScope}
+        onSelect={setEditScope}
+      />
+
+      <ScopeOption
         title="Descrição ou categoria"
-        description="Corrige nome, categoria ou conta sem mudar valores. Aplica em todos os meses."
+        description="Corrige nome ou categoria sem mudar valores, datas ou conta. Aplica em todos os meses."
         scope={EditScope.SINGLE}
         selected={editScope}
         onSelect={setEditScope}
       />
 
-      {isRecurring && (
-        <ScopeOption
-          title={`Só ${format(new Date(year, month - 1), "MMM/yyyy", {
-            locale: ptBR,
-          })}`}
-          description="Altera apenas o valor desta ocorrência. Os outros meses não mudam."
-          scope={EditScope.CURRENT_MONTH}
-          selected={editScope}
-          onSelect={setEditScope}
-        />
-      )}
-
-      {isRecurring && (
-        <ScopeOption
-          title={`Valor a partir de ${format(
-            new Date(year, month - 1),
-            "MMM/yyyy",
-            { locale: ptBR }
-          )}`}
-          description={
-            isInstallment
-              ? "Atualiza esta e todas as parcelas pendentes seguintes. Parcelas já pagas ficam com o valor original."
-              : "Atualiza o valor desta e de todas as ocorrências futuras. Histórico preservado."
-          }
-          scope={EditScope.AMOUNT_FORWARD}
-          selected={editScope}
-          onSelect={setEditScope}
-        />
-      )}
-
       <ScopeOption
-        title={
-          isRecurring
-            ? "Alterar tudo (todas as ocorrências)"
-            : "Editar transação"
-        }
+        title="Toda a série (todas as ocorrências)"
         description={
-          isRecurring
-            ? "Recalcula o valor de todos os pagamentos ainda pendentes. Use para corrigir erros."
-            : "Altera descrição, valor e categoria desta transação."
+          isInstallment
+            ? "Data, conta e valor valem para todas as parcelas, inclusive as já resolvidas. Os saldos das contas são recalculados."
+            : "Data, conta e valor valem para todas as ocorrências, inclusive as já resolvidas. Os saldos das contas são recalculados."
         }
         scope={EditScope.ALL}
         selected={editScope}
         onSelect={setEditScope}
-        warn={isRecurring}
+        warn
       />
       </div>
 
@@ -278,6 +270,10 @@ interface EditFormScreenProps {
   setEditedCategory: (v: string) => void;
   editedDate: string;
   setEditedDate: (v: string) => void;
+  editedAccount: string;
+  setEditedAccount: (v: string) => void;
+  accounts: IAccount[] | null;
+  showAccountField: boolean;
   categories: ICategory[] | null;
   installmentsCount?: number;
   year: number;
@@ -296,13 +292,18 @@ function EditFormScreen({
   setEditedCategory,
   editedDate,
   setEditedDate,
+  editedAccount,
+  setEditedAccount,
+  accounts,
+  showAccountField,
   categories,
   installmentsCount,
   year,
   month,
 }: EditFormScreenProps) {
   const showAmountField = editScope !== EditScope.SINGLE;
-  const showDateField = editScope === EditScope.ALL && !isInstallment;
+  const showDateField =
+    editScope === EditScope.ALL || editScope === EditScope.FORWARD;
 
   return (
     <div className="px-5 py-4 flex flex-col gap-4">
@@ -319,14 +320,14 @@ function EditFormScreen({
           `Alterando: apenas ${format(new Date(year, month - 1), "MMM/yyyy", {
             locale: ptBR,
           })}`}
-        {editScope === EditScope.AMOUNT_FORWARD &&
-          `Alterando: valor a partir de ${format(
+        {editScope === EditScope.FORWARD &&
+          `Alterando: desta ocorrência em diante (${format(
             new Date(year, month - 1),
             "MMM/yyyy",
             { locale: ptBR }
-          )}`}
+          )}) — meses anteriores preservados`}
         {editScope === EditScope.ALL &&
-          "Alterando: tudo (todos os meses pendentes)"}
+          "Alterando: toda a série, inclusive ocorrências já resolvidas"}
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -360,6 +361,7 @@ function EditFormScreen({
           value={editedCategory}
           onChange={(e) => setEditedCategory(e.target.value)}
         >
+          {editedCategory === "" && <option value="">Sem categoria</option>}
           {categories?.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -384,9 +386,42 @@ function EditFormScreen({
             onChange={(e) => setEditedDate(e.target.value)}
             className="input"
           />
-          {isFixed && (
+          {(isFixed || isInstallment) && (
             <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
-              Altera o dia de vencimento de todas as ocorrências futuras
+              {editScope === EditScope.FORWARD
+                ? "Muda o dia de vencimento desta ocorrência em diante. O mês de cada ocorrência não muda, para não duplicar."
+                : "Muda o dia de vencimento de toda a série. O mês de cada ocorrência não muda, para não duplicar."}
+            </p>
+          )}
+        </div>
+      )}
+
+      {showAccountField && (
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="tx-edit-account"
+            className="type-label"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Conta de origem
+          </label>
+          <select
+            id="tx-edit-account"
+            className="input"
+            value={editedAccount}
+            onChange={(e) => setEditedAccount(e.target.value)}
+          >
+            {accounts?.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name} — {fmt(a.balance)}
+              </option>
+            ))}
+          </select>
+          {(isFixed || isInstallment) && (
+            <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
+              {editScope === EditScope.FORWARD
+                ? "Vale desta ocorrência em diante; meses anteriores ficam na conta atual."
+                : "Vale para toda a série, inclusive ocorrências já resolvidas."}
             </p>
           )}
         </div>
@@ -401,11 +436,15 @@ function EditFormScreen({
           >
             {editScope === EditScope.CURRENT_MONTH
               ? `Valor de ${format(new Date(year, month - 1), "MMM/yyyy", { locale: ptBR })}`
+              : editScope === EditScope.FORWARD
+              ? isInstallment
+                ? "Valor por parcela desta em diante"
+                : "Valor mensal desta em diante"
               : isInstallment
-              ? "Valor por parcela"
-              : editScope === EditScope.AMOUNT_FORWARD
-              ? "Novo valor mensal"
-              : "Valor total"}
+              ? "Valor por parcela (toda a série)"
+              : isFixed
+              ? "Valor mensal (toda a série)"
+              : "Valor"}
           </label>
           <div className="relative">
             <span
@@ -631,6 +670,7 @@ export const TransactionDetails = ({
     allTransactions,
     accounts,
     refreshAccounts,
+    refreshTransactions,
   } = useUser();
 
   const [step, setStep] = useState<ModalStep>("view");
@@ -641,6 +681,14 @@ export const TransactionDetails = ({
   const amountInput = useAmountInput();
   const [editedCategory, setEditedCategory] = useState("");
   const [editedDate, setEditedDate] = useState("");
+  const [editedAccount, setEditedAccount] = useState("");
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    payload: EditPayload;
+    deltas: { accountId: string; delta: number }[];
+    resolvedInScope: number;
+  } | null>(null);
+  const initialEditRef = useRef({ amount: 0, date: "", account: "" });
 
   useEffect(() => {
     setMounted(true);
@@ -673,6 +721,14 @@ export const TransactionDetails = ({
     setEditScope(EditScope.SINGLE);
     resetAmount(initAmount);
     setEditedDate(civilDateString(transaction.dueDate));
+    setEditedAccount(transaction.accountId ?? "");
+    setSaveError(null);
+    setPendingConfirm(null);
+    initialEditRef.current = {
+      amount: initAmount,
+      date: civilDateString(transaction.dueDate),
+      account: transaction.accountId ?? "",
+    };
   }, [transaction, year, month, resetAmount]);
 
   useEffect(() => {
@@ -705,10 +761,15 @@ export const TransactionDetails = ({
   const isInstallment = transaction.kind === TransactionKind.INSTALLMENT;
   const isRecurring = isFixed || isInstallment;
 
-  // Para a quitação: busca o full transaction para contar parcelas pagas/excluídas
-  const fullTx = isInstallment
-    ? allTransactions?.find((t) => t.id === transaction.id) ?? null
-    : null;
+  // Transação completa (a prop é a ocorrência do mês navegado):
+  // quitação, contagem de resolvidas e prévia de saldos usam ela.
+  const fullTx =
+    allTransactions?.find((t) => t.id === transaction.id) ?? null;
+  const systemKind = resolveSystemKind(transaction);
+  const isSystemEntry =
+    systemKind === "balance_adjustment" ||
+    systemKind === "opening_balance" ||
+    systemKind === "reconciliation";
   const settleExcluded = new Set<number>(fullTx?.recurrence?.excludedInstallments ?? []);
   const settleRemainingEntries =
     fullTx?.paymentHistory.filter((p, i) => !p.isPaid && !settleExcluded.has(i + 1)) ?? [];
@@ -730,31 +791,50 @@ export const TransactionDetails = ({
   const getCategoryName = (id: string) =>
     categories?.find((c) => c.id === id)?.name ?? "Sem categoria";
 
-  const handleSave = async () => {
-    if (!transaction) return;
+  const buildPayload = (): EditPayload => {
+    const payload: EditPayload = {
+      description: editedDesc,
+      categoryId: editedCategory,
+    };
+    const initial = initialEditRef.current;
+    if (editScope === EditScope.CURRENT_MONTH) {
+      payload.amount = amountInput.parseAmount();
+      return payload;
+    }
+    if (editScope === EditScope.SINGLE) return payload;
+    // FORWARD/ALL: só envia o que mudou, para não achatar valores
+    // diferentes entre ocorrências ao trocar só conta ou data.
+    const parsedAmount = amountInput.parseAmount();
+    if (parsedAmount !== initial.amount) {
+      payload.amount =
+        isInstallment && editScope === EditScope.ALL
+          ? multiplyMoney(
+              parsedAmount,
+              fullTx?.paymentHistory.length ??
+                transaction.recurrence?.installmentsCount ??
+                1
+            )
+          : parsedAmount;
+    }
+    if (editedDate && editedDate !== initial.date) {
+      payload.dueDate = parseCivilDateString(editedDate);
+    }
+    if (
+      !transaction.creditCardId &&
+      editedAccount &&
+      editedAccount !== initial.account
+    ) {
+      payload.accountId = editedAccount;
+    }
+    return payload;
+  };
+
+  const doSave = async (payload: EditPayload) => {
     setIsSaving(true);
+    setSaveError(null);
     try {
-      const payload: EditPayload = {
-        description: editedDesc,
-        categoryId: editedCategory,
-      };
-      if (editScope !== EditScope.SINGLE) {
-        // Parcelado em "alterar tudo": o campo é o valor da parcela;
-        // o total enviado é parcela × quantidade, em centavos exatos.
-        payload.amount =
-          isInstallment && editScope === EditScope.ALL
-            ? multiplyMoney(
-                amountInput.parseAmount(),
-                transaction.recurrence?.installmentsCount ?? 1
-              )
-            : amountInput.parseAmount();
-      }
-      if (editScope === EditScope.ALL && !isInstallment && editedDate) {
-        const [y, m, d] = editedDate.split("-").map(Number);
-        payload.dueDate = new Date(y, m - 1, d);
-      }
       const needsYearMonth =
-        editScope === EditScope.AMOUNT_FORWARD ||
+        editScope === EditScope.FORWARD ||
         editScope === EditScope.CURRENT_MONTH;
       const updated = await editTransactionController(
         transaction.id,
@@ -764,10 +844,71 @@ export const TransactionDetails = ({
         needsYearMonth ? month : undefined
       );
       updateTransaction(updated);
-      setStep("view");
+      // Split de série e saldos recalculados: recarrega dos dois
+      // lados para nenhuma tela ficar com valor fantasma.
+      await Promise.all([refreshTransactions(), refreshAccounts()]);
+      setPendingConfirm(null);
+      if (editScope === EditScope.FORWARD || editScope === EditScope.ALL) {
+        onClose();
+      } else {
+        setStep("view");
+      }
+    } catch (e) {
+      setPendingConfirm(null);
+      setSaveError(
+        e instanceof Error ? e.message : "Erro ao salvar a edição."
+      );
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleSave = async () => {
+    if (!transaction) return;
+    const payload = buildPayload();
+
+    // Aviso explícito com antes/depois quando a edição muda a
+    // distribuição de saldo entre contas ou toca ocorrência já
+    // resolvida (conta, data ou valor).
+    if (
+      fullTx &&
+      (editScope === EditScope.FORWARD || editScope === EditScope.ALL)
+    ) {
+      try {
+        const before = Transaction.fromData(fullTx);
+        const parts = planTransactionEdit(
+          before,
+          payload,
+          editScope,
+          editScope === EditScope.FORWARD ? year : undefined,
+          editScope === EditScope.FORWARD ? month : undefined
+        );
+        const deltas = editAccountDeltas(before, parts);
+        const chosenIndex = year * 12 + (month - 1);
+        const resolvedInScope = fullTx.paymentHistory.filter((entry) => {
+          if (!entry.isPaid) return false;
+          if (editScope === EditScope.ALL) return true;
+          const entryIndex =
+            entry.dueDate.getUTCFullYear() * 12 + entry.dueDate.getUTCMonth();
+          return entryIndex >= chosenIndex;
+        }).length;
+        const touchesResolved =
+          resolvedInScope > 0 &&
+          (payload.accountId !== undefined ||
+            payload.dueDate !== undefined ||
+            payload.amount !== undefined);
+        if (deltas.length > 0 || touchesResolved) {
+          setPendingConfirm({ payload, deltas, resolvedInScope });
+          return;
+        }
+      } catch (e) {
+        setSaveError(
+          e instanceof Error ? e.message : "Erro ao preparar a edição."
+        );
+        return;
+      }
+    }
+    await doSave(payload);
   };
 
   const handleDelete = async (scope: TransactionRemovalScope) => {
@@ -946,6 +1087,13 @@ export const TransactionDetails = ({
                   value: formatCivilDate(transaction.dueDate),
                 },
                 {
+                  label: "Conta de origem",
+                  value: transaction.creditCardId
+                    ? "Cartão de crédito"
+                    : (accounts?.find((a) => a.id === transaction.accountId)
+                        ?.name ?? "—"),
+                },
+                {
                   label: "Recorrência",
                   value: isSimple
                     ? "Simples"
@@ -993,7 +1141,6 @@ export const TransactionDetails = ({
             editScope={editScope}
             setEditScope={setEditScope}
             onContinue={() => setStep("edit_form")}
-            isRecurring={isRecurring}
             isInstallment={isInstallment}
             year={year}
             month={month}
@@ -1014,6 +1161,13 @@ export const TransactionDetails = ({
             setEditedCategory={setEditedCategory}
             editedDate={editedDate}
             setEditedDate={setEditedDate}
+            editedAccount={editedAccount}
+            setEditedAccount={setEditedAccount}
+            accounts={accounts}
+            showAccountField={
+              !transaction.creditCardId &&
+              (editScope === EditScope.FORWARD || editScope === EditScope.ALL)
+            }
             categories={categories}
             installmentsCount={transaction.recurrence.installmentsCount}
             year={year}
@@ -1112,10 +1266,16 @@ export const TransactionDetails = ({
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => {
-                    if (isSimple) {
+                    if (isSystemEntry) {
+                      setEditScope(EditScope.SINGLE);
+                      setStep("edit_form");
+                    } else if (isSimple) {
                       setEditScope(EditScope.ALL);
                       setStep("edit_form");
-                    } else setStep("edit_choose_scope");
+                    } else {
+                      setEditScope(EditScope.FORWARD);
+                      setStep("edit_choose_scope");
+                    }
                   }}
                   className="w-10 h-10 rounded-md flex items-center justify-center transition-all cursor-pointer"
                   style={{
@@ -1168,8 +1328,13 @@ export const TransactionDetails = ({
 
           {step === "edit_form" && (
             <>
+              {saveError && (
+                <p role="alert" className="text-[13px]" style={{ color: "var(--red)" }}>
+                  {saveError}
+                </p>
+              )}
               <button
-                onClick={() => setStep(isSimple ? "view" : "edit_choose_scope")}
+                onClick={() => setStep(isSimple || isSystemEntry ? "view" : "edit_choose_scope")}
                 className="button button-ghost h-9 px-4 text-sm"
               >
                 Voltar
@@ -1203,5 +1368,51 @@ export const TransactionDetails = ({
     </div>
   );
 
-  return createPortal(modal, document.body);
+  return (
+    <>
+      {createPortal(modal, document.body)}
+      {pendingConfirm && (
+        <ConfirmDialog
+          title="Vai mudar a distribuição de saldo entre as contas"
+          description={
+            <span className="flex flex-col gap-2">
+              <span>
+                {editScope === EditScope.ALL
+                  ? "Alterar toda a série"
+                  : "Alterar desta ocorrência em diante"}{" "}
+                muda conta, data ou valor de{" "}
+                {pendingConfirm.resolvedInScope}{" "}
+                {pendingConfirm.resolvedInScope === 1
+                  ? "ocorrência já resolvida"
+                  : "ocorrências já resolvidas"}
+                . Os saldos das contas afetadas serão recalculados
+                assim:
+              </span>
+              {pendingConfirm.deltas.map(({ accountId, delta }) => {
+                const account = accounts?.find((a) => a.id === accountId);
+                const beforeBalance = account?.balance ?? 0;
+                return (
+                  <span key={accountId}>
+                    <strong>{account?.name ?? "Conta"}</strong>:{" "}
+                    {fmt(beforeBalance)} → {fmt(beforeBalance + delta)}
+                  </span>
+                );
+              })}
+              {pendingConfirm.deltas.length === 0 && (
+                <span>
+                  O saldo total de cada conta não muda; só a data das
+                  ocorrências resolvidas muda de dia/mês.
+                </span>
+              )}
+            </span>
+          }
+          confirmLabel="Confirmar e recalcular saldos"
+          destructive={false}
+          loading={isSaving}
+          onConfirm={() => doSave(pendingConfirm.payload)}
+          onCancel={() => setPendingConfirm(null)}
+        />
+      )}
+    </>
+  );
 };

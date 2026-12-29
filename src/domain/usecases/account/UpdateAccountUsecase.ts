@@ -13,11 +13,18 @@ import { TransactionKind } from "../../enums/transaction/TransactionKind";
 import { assertOwnership } from "../shared/ownership";
 import { roundMoney, subtractMoney } from "../../../utils/money";
 import { todayCivil } from "../../../utils/civilDate";
+import { calculateAccountBalance } from "./BalanceDiagnosticUsecase";
 
 /**
  * Atualiza uma conta do dono (S3). Mudança manual de saldo gera uma
  * transação de ajuste paga no mesmo commit (B17) — o saldo nunca
  * muda sem um lançamento que o explique, e o diagnóstico fecha.
+ *
+ * O delta é calculado contra o saldo DERIVADO das transações
+ * confirmadas, não contra o cache gravado: se o cache divergiu
+ * (bug antigo de toggles concorrentes), ajustar para o saldo real
+ * também reconcilia o ledger, em vez de preservar a diferença.
+ * Saldo desejado pode ser negativo (conta no vermelho).
  */
 export class UpdateAccountUsecase {
   constructor(
@@ -53,10 +60,28 @@ export class UpdateAccountUsecase {
       updatedAt: new Date(),
     });
 
-    const delta =
-      props.balance !== undefined
-        ? subtractMoney(roundMoney(props.balance), existing.balance)
-        : 0;
+    let delta = 0;
+    if (props.balance !== undefined) {
+      const desired = roundMoney(props.balance);
+      let derived = existing.balance;
+      if (this.transactionRepository) {
+        const byUser = this.transactionRepository.findByUserId
+          ? await this.transactionRepository.findByUserId(userId)
+          : [];
+        const byAccount = this.transactionRepository
+          .getTransactionsForAccount
+          ? await this.transactionRepository.getTransactionsForAccount(
+              accountId
+            )
+          : [];
+        const seen = new Map<string, (typeof byUser)[number]>();
+        for (const t of [...byUser, ...byAccount]) seen.set(t.id, t);
+        derived = calculateAccountBalance(accountId, [...seen.values()]);
+      }
+      delta = subtractMoney(desired, derived);
+      // Delta zero com cache divergente: o ramo abaixo regrava só
+      // o cache com o valor desejado (= derivado).
+    }
 
     if (delta !== 0) {
       if (!this.batch || !this.transactionRepository) {
@@ -69,6 +94,7 @@ export class UpdateAccountUsecase {
         type: delta > 0 ? TransactionTypes.DEPOSIT : TransactionTypes.WITHDRAW,
         kind: TransactionKind.SIMPLE,
         description: "Ajuste de saldo",
+        systemKind: "balance_adjustment",
         amount: Math.abs(delta),
         categoryId: "",
         accountId,

@@ -32,7 +32,23 @@ import { createAccountController } from "@/controllers/account/CreateAccountCont
 import { removeAccountController } from "@/controllers/account/RemoveAccountController";
 import { CreateCategoryController } from "@/controllers/category/CreateCategoryController";
 import { removeCategoryController } from "@/controllers/category/RemoveCategoryController";
-import { maskMoneyInput, parseMoneyInput } from "@/utils/money";
+import {
+  formatSignedMoneyInput,
+  maskMoneyInput,
+  maskSignedMoneyInput,
+  parseMoneyInput,
+  parseSignedMoneyInput,
+} from "@/utils/money";
+import { reconcileAccountBalanceController } from "@/controllers/account/ReconcileAccountBalanceController";
+import {
+  exportResetBackupController,
+  resetInventoryController,
+  resetUserDataController,
+} from "@/controllers/user/ResetUserDataController";
+import type {
+  ResetInventory,
+  ResetProgress,
+} from "@/domain/usecases/user/ResetUserDataUsecase";
 
 type ActivePanel =
   | null
@@ -53,11 +69,15 @@ export default function Settings() {
     categories,
     allTransactions,
     refreshAccounts,
+    refreshTransactions,
     refreshCategories,
     updateAccount,
     creditCards,
     addCreditCard,
     deleteCreditCard,
+    refreshCreditCards,
+    refreshGoals,
+    refreshInvestments,
   } = useUser();
   const router = useRouter();
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
@@ -89,6 +109,116 @@ export default function Settings() {
   const [diagnosticData, setDiagnosticData] = useState<
     AccountDiagnostic[] | null
   >(null);
+  const [diagnosticLoading, setDiagnosticLoading] = useState(false);
+  const [diagnosticError, setDiagnosticError] = useState<string | null>(null);
+  const [diagnosticSuccess, setDiagnosticSuccess] = useState<string | null>(
+    null
+  );
+  const [pendingReconcile, setPendingReconcile] = useState<{
+    diagnostic: AccountDiagnostic;
+    mode: "cache" | "ledger";
+    targetBalance?: number;
+  } | null>(null);
+  const [realBalanceInput, setRealBalanceInput] = useState<
+    Record<string, string>
+  >({});
+  const [reconcileLoading, setReconcileLoading] = useState(false);
+
+  // --- Começar do zero ---
+  const [resetInventory, setResetInventory] =
+    useState<ResetInventory | null>(null);
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetBackupLoading, setResetBackupLoading] = useState(false);
+  const [resetConfirmText, setResetConfirmText] = useState("");
+  const [resetPending, setResetPending] = useState(false);
+  const [resetProgress, setResetProgress] = useState<ResetProgress | null>(
+    null
+  );
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetSuccess, setResetSuccess] = useState<string | null>(null);
+
+  const loadResetInventory = async () => {
+    setResetError(null);
+    try {
+      setResetInventory(await resetInventoryController());
+    } catch (error) {
+      setResetError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível contar seus dados."
+      );
+    }
+  };
+
+  const downloadResetBackup = async () => {
+    setResetBackupLoading(true);
+    setResetError(null);
+    try {
+      const backup = await exportResetBackupController();
+      const blob = new Blob([JSON.stringify(backup, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `finans-flow-backup-${new Date()
+        .toISOString()
+        .slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setResetError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível gerar o backup."
+      );
+    } finally {
+      setResetBackupLoading(false);
+    }
+  };
+
+  const confirmReset = async () => {
+    setResetLoading(true);
+    setResetError(null);
+    setResetSuccess(null);
+    setResetProgress(null);
+    try {
+      const counts = await resetUserDataController((progress) =>
+        setResetProgress(progress)
+      );
+      setResetPending(false);
+      setResetConfirmText("");
+      setDiagnosticData(null);
+      // Cache local limpo: recarrega tudo do servidor (tema e
+      // login ficam). Saldo nasce zero, derivado de nenhuma
+      // transação confirmada.
+      await Promise.all([
+        refreshAccounts(),
+        refreshTransactions(),
+        refreshCategories(),
+        refreshCreditCards(),
+        refreshGoals(),
+        refreshInvestments(),
+      ]);
+      setResetSuccess(
+        `Pronto: ${counts.total} ${
+          counts.total === 1 ? "item apagado" : "itens apagados"
+        }. Conta inicial recriada com saldo zero.`
+      );
+      await loadResetInventory();
+    } catch (error) {
+      setResetPending(false);
+      setResetError(
+        error instanceof Error
+          ? `${error.message} Parte dos dados pode já ter sido apagada — toque em apagar de novo para retomar de onde parou.`
+          : "Não foi possível apagar. Toque em apagar de novo para retomar."
+      );
+      await loadResetInventory();
+    } finally {
+      setResetLoading(false);
+      setResetProgress(null);
+    }
+  };
 
   // --- Ajustar Saldo ---
   const [balanceAccountId, setBalanceAccountId] = useState("");
@@ -98,13 +228,72 @@ export default function Settings() {
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [balanceSuccess, setBalanceSuccess] = useState<string | null>(null);
 
-  const runDiagnostic = () => {
-    if (!accounts || !allTransactions) return;
-    const result = new BalanceDiagnosticUsecase().execute(
-      accounts,
-      allTransactions
-    );
-    setDiagnosticData(result);
+  // Diagnóstico sempre com leitura fresca do servidor: antes ele
+  // usava contas/transações do cache local (que o toggle não
+  // atualizava) e "Recalcular" repetia os mesmos dados velhos,
+  // mostrando diferença falsa.
+  const runDiagnostic = async (preserveSuccess = false) => {
+    setDiagnosticLoading(true);
+    setDiagnosticError(null);
+    if (!preserveSuccess) setDiagnosticSuccess(null);
+    try {
+      const freshAccounts = (await refreshAccounts()) ?? accounts;
+      const freshTransactions =
+        (await refreshTransactions()) ?? allTransactions;
+      if (!freshAccounts || !freshTransactions) {
+        setDiagnosticData(null);
+        return;
+      }
+      setDiagnosticData(
+        new BalanceDiagnosticUsecase().execute(
+          freshAccounts,
+          freshTransactions
+        )
+      );
+    } catch (error) {
+      setDiagnosticError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível recalcular o diagnóstico."
+      );
+    } finally {
+      setDiagnosticLoading(false);
+    }
+  };
+
+  const confirmReconcile = async (
+    diagnostic: AccountDiagnostic,
+    mode: "cache" | "ledger",
+    targetBalance?: number
+  ) => {
+    setReconcileLoading(true);
+    setDiagnosticError(null);
+    setDiagnosticSuccess(null);
+    try {
+      await reconcileAccountBalanceController(
+        diagnostic.accountId,
+        diagnostic.storedBalance,
+        mode,
+        targetBalance
+      );
+      setPendingReconcile(null);
+      setDiagnosticSuccess(
+        mode === "ledger"
+          ? `Reconciliação registrada em "${diagnostic.accountName}": o saldo real foi mantido e o diagnóstico fechou.`
+          : `Saldo de "${diagnostic.accountName}" corrigido para o valor das transações confirmadas.`
+      );
+      await refreshTransactions();
+      await runDiagnostic(true);
+    } catch (error) {
+      setPendingReconcile(null);
+      setDiagnosticError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível corrigir o saldo."
+      );
+    } finally {
+      setReconcileLoading(false);
+    }
   };
 
   // Preenche o nome atual ao selecionar a conta
@@ -112,7 +301,7 @@ export default function Settings() {
     if (balanceAccountId) {
       const acc = accounts?.find((a) => a.id === balanceAccountId);
       setRenameName(acc?.name ?? "");
-      setNewBalance(String(acc?.balance ?? ""));
+      setNewBalance(acc ? formatSignedMoneyInput(acc.balance) : "");
     }
   }, [balanceAccountId, accounts]);
 
@@ -135,6 +324,11 @@ export default function Settings() {
 
   const togglePanel = (panel: ActivePanel) => {
     setActivePanel((prev) => (prev === panel ? null : panel));
+    if (panel === "reset" && activePanel !== "reset") {
+      setResetConfirmText("");
+      setResetSuccess(null);
+      void loadResetInventory();
+    }
     setAccountError(null);
     setAccountSuccess(null);
     setCategoryError(null);
@@ -157,10 +351,10 @@ export default function Settings() {
       return;
     }
     const balance = newAccountBalance
-      ? parseMoneyInput(newAccountBalance)
+      ? parseSignedMoneyInput(newAccountBalance)
       : 0;
-    if (isNaN(balance) || balance < 0) {
-      setAccountError("Informe um saldo inicial válido (mínimo 0).");
+    if (isNaN(balance)) {
+      setAccountError("Informe um saldo inicial válido (pode ser negativo).");
       return;
     }
     if (!user) return;
@@ -172,6 +366,7 @@ export default function Settings() {
         balance,
       });
       await refreshAccounts();
+      await refreshTransactions();
       setNewAccountName("");
       setNewAccountBalance("");
       setAccountSuccess(`Conta "${newAccountName.trim()}" criada com sucesso!`);
@@ -315,9 +510,9 @@ export default function Settings() {
       return;
     }
 
-    const balance = parseMoneyInput(newBalance);
-    if (isNaN(balance) || balance < 0) {
-      setBalanceError("Informe um saldo válido (mínimo R$ 0,00).");
+    const balance = parseSignedMoneyInput(newBalance);
+    if (isNaN(balance)) {
+      setBalanceError("Informe um saldo válido (pode ser negativo).");
       return;
     }
 
@@ -538,7 +733,7 @@ export default function Settings() {
                       type="text"
                       placeholder="0,00"
                       value={newAccountBalance}
-                      onChange={(e) => setNewAccountBalance(maskMoneyInput(e.target.value))}
+                      onChange={(e) => setNewAccountBalance(maskSignedMoneyInput(e.target.value))}
                     />
                   </div>
                   {accountError && (
@@ -1005,7 +1200,7 @@ export default function Settings() {
                       className="input"
                       type="text"
                       value={newBalance}
-                      onChange={(e) => setNewBalance(maskMoneyInput(e.target.value))}
+                      onChange={(e) => setNewBalance(maskSignedMoneyInput(e.target.value))}
                       placeholder="0,00"
                     />
                   </div>
@@ -1040,8 +1235,9 @@ export default function Settings() {
               </button>
 
               <p className="text-[13px]" style={{ color: "var(--yellow)" }}>
-                ⚠️ O ajuste de saldo altera diretamente o valor armazenado no
-                banco, independente das transações.
+                O ajuste de saldo gera um lançamento pago de
+                &quot;Ajuste de saldo&quot;, então o diagnóstico continua
+                fechando com as transações.
               </p>
             </div>
           )}
@@ -1072,10 +1268,29 @@ export default function Settings() {
               style={{ background: "var(--bg-surface)" }}
             >
               <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-                Compara o saldo armazenado de cada conta com o saldo calculado
-                com base em todas as transações pagas. A diferença indica
-                ajustes manuais ou transações não cadastradas.
+                Compara o saldo armazenado de cada conta com o saldo
+                calculado pelas transações confirmadas (recebidas/pagas).
+                Havendo diferença, você escolhe qual valor é o real: o
+                calculado corrige o saldo armazenado; o armazenado cria
+                um lançamento de reconciliação e mantém o saldo.
               </p>
+
+              {diagnosticLoading && (
+                <p role="status" className="text-[13px] flex items-center gap-1" style={{ color: "var(--text-muted)" }}>
+                  <FiLoader className="h-3 w-3 animate-spin" aria-hidden />
+                  Recalculando com dados do servidor...
+                </p>
+              )}
+              {diagnosticError && (
+                <p role="alert" className="text-[13px] flex items-center gap-1" style={{ color: "var(--red)" }}>
+                  <FiAlertCircle className="h-3 w-3" aria-hidden /> {diagnosticError}
+                </p>
+              )}
+              {diagnosticSuccess && (
+                <p role="status" className="text-[13px] flex items-center gap-1" style={{ color: "var(--green)" }}>
+                  <MdCheck className="h-3 w-3" aria-hidden /> {diagnosticSuccess}
+                </p>
+              )}
 
               {diagnosticData ? (
                 <div className="flex flex-col gap-3">
@@ -1138,16 +1353,107 @@ export default function Settings() {
                                 ? "Sem diferença — tudo certo"
                                 : `${d.difference > 0 ? "+" : ""}${fmt(
                                     d.difference
-                                  )} (ajuste manual ou saldo inicial)`}
+                                  )} (saldo armazenado divergiu das transações)`}
                             </p>
                           </div>
                         </div>
+                        {d.systemPaidCount > 0 && (
+                          <p
+                            className="text-[13px]"
+                            style={{ color: "var(--yellow)" }}
+                          >
+                            Inclui {d.systemPaidCount} lançamento(s) de
+                            sistema já resolvido(s) (ajuste/saldo
+                            inicial/reconciliação) somando{" "}
+                            {fmt(d.systemPaidNet)}. Eles explicam o saldo
+                            e aparecem na lista como &quot;Sistema&quot;.
+                          </p>
+                        )}
+                        {!isOk && (
+                          <div className="flex flex-col gap-2">
+                            <button
+                              onClick={() =>
+                                setPendingReconcile({
+                                  diagnostic: d,
+                                  mode: "ledger",
+                                })
+                              }
+                              disabled={reconcileLoading || diagnosticLoading}
+                              className="button text-sm cursor-pointer min-h-[44px]"
+                              style={{
+                                background: "var(--accent)",
+                                color: "#fff",
+                              }}
+                            >
+                              Meu saldo real é {fmt(d.storedBalance)} —
+                              registrar reconciliação de{" "}
+                              {d.difference > 0 ? "+" : ""}
+                              {fmt(d.difference)}
+                            </button>
+                            <button
+                              onClick={() =>
+                                setPendingReconcile({
+                                  diagnostic: d,
+                                  mode: "cache",
+                                })
+                              }
+                              disabled={reconcileLoading || diagnosticLoading}
+                              className="button text-sm cursor-pointer min-h-[44px]"
+                              style={{
+                                background: "var(--bg-overlay)",
+                                color: "var(--text-secondary)",
+                              }}
+                            >
+                              O calculado está certo — corrigir saldo para{" "}
+                              {fmt(d.calculatedBalance)}
+                            </button>
+                            <div className="flex gap-2">
+                              <input
+                                aria-label={`Saldo real de ${d.accountName}`}
+                                className="input flex-1"
+                                inputMode="numeric"
+                                placeholder="Saldo real (ex.: 0,00)"
+                                value={realBalanceInput[d.accountId] ?? ""}
+                                onChange={(e) =>
+                                  setRealBalanceInput((prev) => ({
+                                    ...prev,
+                                    [d.accountId]: maskSignedMoneyInput(
+                                      e.target.value
+                                    ),
+                                  }))
+                                }
+                              />
+                              <button
+                                onClick={() => {
+                                  const target = parseSignedMoneyInput(
+                                    realBalanceInput[d.accountId] ?? ""
+                                  );
+                                  if (Number.isNaN(target)) return;
+                                  setPendingReconcile({
+                                    diagnostic: d,
+                                    mode: "ledger",
+                                    targetBalance: target,
+                                  });
+                                }}
+                                disabled={reconcileLoading || diagnosticLoading}
+                                className="button text-sm cursor-pointer min-h-[44px]"
+                                style={{
+                                  background: "var(--bg-overlay)",
+                                  color: "var(--text-secondary)",
+                                }}
+                              >
+                                Reconciliar para este saldo
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
                   <button
-                    onClick={runDiagnostic}
-                    className="button text-sm cursor-pointer"
+                    onClick={() => runDiagnostic()}
+                    disabled={diagnosticLoading}
+                    className="button text-sm cursor-pointer min-h-[44px]"
                     style={{
                       background: "var(--accent)",
                       color: "#fff",
@@ -1188,15 +1494,100 @@ export default function Settings() {
           {activePanel === "reset" && (
             <div id="settings-panel-reset" className="rounded-xl mx-2 mb-2 p-4">
               <p className="text-red-400 text-sm mb-3">
-                Atenção: Esta ação irá apagar todas as suas transações e contas.
-                Esta operação é irreversível.
+                Zona de perigo: apaga <strong>todos</strong> os seus dados
+                financeiros e recomeça como no cadastro. É irreversível —
+                baixe o backup antes.
+              </p>
+              <ul
+                className="text-sm mb-3 space-y-1"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                <li>
+                  Transações (fixas, parcelas e avulsas):{" "}
+                  {resetInventory ? resetInventory.transactions : "…"}
+                </li>
+                <li>Contas: {resetInventory ? resetInventory.accounts : "…"}</li>
+                <li>
+                  Cartões de crédito:{" "}
+                  {resetInventory ? resetInventory.creditCards : "…"}
+                </li>
+                <li>
+                  Categorias suas:{" "}
+                  {resetInventory ? resetInventory.categories : "…"}
+                </li>
+                <li>
+                  Metas/orçamentos: {resetInventory ? resetInventory.goals : "…"}
+                </li>
+                <li>
+                  Investimentos:{" "}
+                  {resetInventory ? resetInventory.investments : "…"}
+                </li>
+              </ul>
+              <p
+                className="text-sm mb-3"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Ficam: seu login, nome, e-mail, tema e as categorias padrão
+                do sistema. Depois, uma conta inicial &quot;Conta&quot; é
+                recriada com saldo zero.
               </p>
               <button
-                disabled
-                className="button text-white cursor-not-allowed opacity-60 w-full"
+                onClick={downloadResetBackup}
+                disabled={resetBackupLoading || resetLoading}
+                className="button text-sm cursor-pointer min-h-[44px] w-full mb-3"
+                style={{ background: "var(--accent)", color: "#fff" }}
+              >
+                {resetBackupLoading
+                  ? "Gerando backup…"
+                  : "Baixar backup em JSON"}
+              </button>
+              <label
+                className="block text-sm mb-2"
+                style={{ color: "var(--text-secondary)" }}
+                htmlFor="reset-confirm-text"
+              >
+                Digite <strong>APAGAR</strong> para liberar:
+              </label>
+              <input
+                id="reset-confirm-text"
+                value={resetConfirmText}
+                onChange={(e) => setResetConfirmText(e.target.value)}
+                disabled={resetLoading}
+                autoComplete="off"
+                className="w-full rounded-md p-3 mb-3 min-h-[44px]"
+                style={{
+                  background: "var(--bg-surface)",
+                  border: "1px solid var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
+                placeholder="APAGAR"
+              />
+              {resetProgress && (
+                <p
+                  className="text-sm mb-3"
+                  style={{ color: "var(--text-secondary)" }}
+                  role="status"
+                >
+                  Apagando… {resetProgress.deleted} de {resetProgress.total}
+                </p>
+              )}
+              {resetError && (
+                <p className="text-red-400 text-sm mb-3" role="alert">
+                  {resetError}
+                </p>
+              )}
+              {resetSuccess && (
+                <p className="text-sm mb-3" role="status">
+                  {resetSuccess}
+                </p>
+              )}
+              <button
+                onClick={() => setResetPending(true)}
+                disabled={resetConfirmText !== "APAGAR" || resetLoading}
+                className="button text-white w-full min-h-[44px] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 style={{ background: "var(--red)" }}
               >
-                Em breve
+                {resetLoading ? "Apagando…" : "Apagar tudo e começar do zero"}
               </button>
             </div>
           )}
@@ -1216,6 +1607,90 @@ export default function Settings() {
           </button>
         </li>
       </ul>
+
+      {pendingReconcile && (
+        <ConfirmDialog
+          title={
+            pendingReconcile.mode === "ledger"
+              ? `Manter o saldo real de "${pendingReconcile.diagnostic.accountName}"?`
+              : `Corrigir o saldo de "${pendingReconcile.diagnostic.accountName}"?`
+          }
+          description={
+            pendingReconcile.mode === "ledger" ? (
+              <>
+                Será criado um lançamento pago de &quot;Reconciliação de
+                saldo&quot; de{" "}
+                {pendingReconcile.diagnostic.difference > 0 ? "+" : ""}
+                {pendingReconcile.diagnostic.difference.toLocaleString(
+                  "pt-BR",
+                  { style: "currency", currency: "BRL" }
+                )}
+                , explicando a diferença. O saldo passa a ser{" "}
+                {(
+                  pendingReconcile.targetBalance ??
+                  pendingReconcile.diagnostic.storedBalance
+                ).toLocaleString("pt-BR", {
+                  style: "currency",
+                  currency: "BRL",
+                })}{" "}
+                e o diagnóstico fecha, sem apagar nenhuma transação. O lançamento é de sistema: não
+                entra em receitas, despesas nem gastos por categoria.
+              </>
+            ) : (
+              <>
+                O saldo armazenado (
+                {pendingReconcile.diagnostic.storedBalance.toLocaleString(
+                  "pt-BR",
+                  { style: "currency", currency: "BRL" }
+                )}
+                ) será substituído pelo saldo calculado das transações
+                confirmadas (
+                {pendingReconcile.diagnostic.calculatedBalance.toLocaleString(
+                  "pt-BR",
+                  { style: "currency", currency: "BRL" }
+                )}
+                ). Nenhum lançamento novo é criado e nenhuma transação é
+                alterada.
+              </>
+            )
+          }
+          confirmLabel={
+            pendingReconcile.mode === "ledger"
+              ? "Registrar reconciliação"
+              : "Corrigir saldo"
+          }
+          destructive={false}
+          loading={reconcileLoading}
+          onConfirm={() =>
+            confirmReconcile(
+              pendingReconcile.diagnostic,
+              pendingReconcile.mode,
+              pendingReconcile.targetBalance
+            )
+          }
+          onCancel={() => setPendingReconcile(null)}
+        />
+      )}
+
+      {resetPending && (
+        <ConfirmDialog
+          title="Apagar tudo e começar do zero?"
+          description={
+            <>
+              Serão apagados{" "}
+              {resetInventory ? resetInventory.total : "todos os"} itens:
+              transações, contas, cartões, suas categorias, metas e
+              investimentos. Login, perfil, tema e categorias padrão
+              ficam, e uma conta inicial com saldo zero é recriada. Não
+              há como desfazer — só o backup em JSON guarda uma cópia.
+            </>
+          }
+          confirmLabel="Apagar tudo"
+          loading={resetLoading}
+          onConfirm={confirmReset}
+          onCancel={() => setResetPending(false)}
+        />
+      )}
 
       {pendingRemoval?.kind === "account" && (
         <ConfirmDialog

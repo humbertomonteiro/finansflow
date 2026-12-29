@@ -3,6 +3,7 @@ import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { CardInvoiceResolver } from "@/utils/cardInvoices";
 import { expandOccurrencesBetween } from "./occurrences";
 import { addMoney } from "@/utils/money";
+import { isSystemTransaction } from "./systemKind";
 
 export interface AnnualMetrics {
   labels: string[];
@@ -34,6 +35,7 @@ export class AnnualMetricsUsecase {
 
     for (const transaction of transactions) {
       if (transaction.type === TransactionTypes.TRANSFER) continue;
+      if (isSystemTransaction(transaction)) continue;
       if (cardInvoices?.isInvoicePayment(transaction)) continue;
 
       const isDeposit = transaction.type === TransactionTypes.DEPOSIT;

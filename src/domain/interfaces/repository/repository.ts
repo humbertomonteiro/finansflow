@@ -12,6 +12,8 @@ export interface IRepository<T> {
    * precisam do documento final sem executar a escrita.
    */
   serialize(entity: T): unknown;
+  /** Inverso de `serialize`, para reler documentos dentro de uma transação atômica. */
+  deserialize?(data: unknown): T;
   findByUserId?(userId: string): Promise<T[]>;
   getTransactionsForAccount?(accountId: string): Promise<T[]>;
   getTransactionsByCreditCard?(creditCardId: string): Promise<T[]>;

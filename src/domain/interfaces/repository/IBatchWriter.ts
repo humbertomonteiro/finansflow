@@ -17,8 +17,27 @@ export interface StagedWrite {
   delete?: boolean;
 }
 
+/**
+ * Escopo de uma transação de leitura+escrita: tudo que é lido aqui
+ * é relido na tentativa que commita (Firestore `runTransaction`
+ * repete o callback sob contenção). É o que torna pagar/desmarcar
+ * idempotente mesmo com toggles concorrentes: a decisão usa o
+ * estado vigente no commit, nunca uma leitura velha.
+ */
+export interface AtomicScope {
+  get(collection: string, id: string): Promise<unknown | null>;
+  set(collection: string, id: string, data: unknown): void;
+  delete(collection: string, id: string): void;
+}
+
 export interface IBatchWriter {
   commit(writes: StagedWrite[]): Promise<void>;
+  /**
+   * Transação atômica com leitura (opcional: implementada pelo
+   * Firestore e pelo fake em memória). Sem ela, os usecases caem
+   * no commit em batch com os valores lidos antes.
+   */
+  runAtomic?<T>(work: (scope: AtomicScope) => Promise<T>): Promise<T>;
 }
 
 /** Prepara a escrita (criação/substituição) de uma entidade. */

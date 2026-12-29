@@ -1156,7 +1156,7 @@ function EditTransactionModal({
             className="text-[13px] px-3 py-2.5 rounded-sm"
             style={{ background: "var(--bg-overlay)", color: "var(--text-muted)" }}
           >
-            Parcelamento {installmentsCount}x · O valor é o da parcela; alterar atualiza todas as parcelas não pagas.
+            Parcelamento {installmentsCount}x · O valor é o da parcela; alterar atualiza todas as parcelas, inclusive as já pagas.
           </p>
         )}
 

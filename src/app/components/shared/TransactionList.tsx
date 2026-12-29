@@ -10,6 +10,7 @@ import { TransactionItemList } from "./TransactionItemList";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
+import { resolveSystemKind } from "@/domain/usecases/transaction/systemKind";
 import {
   FiArrowUp,
   FiArrowDown,
@@ -177,6 +178,7 @@ export const TransactionList = ({
 
   const selectAll = () => {
     const allIds = sorted
+      .filter((tx) => !resolveSystemKind(tx))
       .filter((tx) => {
         const idx = getPaymentIndex();
         return !(idx === -1 && tx.kind !== TransactionKind.FIXED);
@@ -214,6 +216,7 @@ export const TransactionList = ({
     if (selectedIds.size === 0) return;
 
     const toResolve = sorted.filter((tx) => {
+      if (resolveSystemKind(tx)) return false;
       if (!selectedIds.has(tx.id)) return false;
       if (isPaid(tx)) return false;
       const idx = getPaymentIndex();

@@ -3,6 +3,14 @@ import { TransactionTypes } from "../../enums/transaction/TransactionTypes";
 import { IPaymentHistory } from "../../interfaces/transaction/IPaymentHistory";
 import { IRecurrence } from "./IRecurrence";
 
+/** Marcador estrutural de lançamento de sistema (ver systemKind.ts). */
+export type SystemKind =
+  | "balance_adjustment"
+  | "opening_balance"
+  | "reconciliation"
+  | "invoice_payment"
+  | "transfer";
+
 export interface ITransaction {
   id: string;
   /**
@@ -30,6 +38,12 @@ export interface ITransaction {
    * do ciclo (ver CardInvoiceResolver). Acompanha `invoiceCardId`.
    */
   invoiceCycle?: string;
+  /**
+   * Presente apenas em lançamentos de sistema. Ausente em
+   * documentos legados — a leitura infere pela descrição/vínculo
+   * (resolveSystemKind), sem migração de dados.
+   */
+  systemKind?: SystemKind;
   kind: TransactionKind;
   recurrence: IRecurrence;
   paymentHistory: IPaymentHistory[];
