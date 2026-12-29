@@ -26,6 +26,7 @@ export const createTransferController = async ({
     dueDate,
     description: description ?? "Transferência",
     categoryId: "",
+    systemKind: "transfer",
     recurrence: {},
   });
 };

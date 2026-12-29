@@ -69,6 +69,7 @@ export class CreateAccountUsecase {
             : TransactionTypes.WITHDRAW,
         kind: TransactionKind.SIMPLE,
         description: "Saldo inicial",
+        systemKind: "opening_balance",
         amount: Math.abs(newAccount.balance),
         categoryId: "",
         accountId: newAccount.id,

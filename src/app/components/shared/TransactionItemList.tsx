@@ -13,6 +13,7 @@ import { useUser } from "@/app/hooks/useUser";
 import Link from "next/link";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { TransactionDetails } from "./TransactionDetails";
+import { resolveSystemKind } from "@/domain/usecases/transaction/systemKind";
 import { Modal } from "./Modal";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { TransactionRemovalScope } from "@/domain/enums/transaction/TransactionRemovalScope";
@@ -95,8 +96,11 @@ export const TransactionItemList = ({
   const isOverdue = !payment?.isPaid && daysToDue < 0;
   const isNearby = !payment?.isPaid && daysToDue >= 0 && daysToDue <= 10;
 
+  const systemKind = resolveSystemKind(transaction);
   const getCategoryName = (id: string) =>
-    categories?.find((c) => c.id === id)?.name ?? "Sem categoria";
+    systemKind
+      ? "Sistema"
+      : categories?.find((c) => c.id === id)?.name ?? "Sem categoria";
   const getAccountName = (id: string) =>
     accounts?.find((a) => a.id === id)?.name ?? "Sem conta";
   const getCardName = (id: string) =>
@@ -117,7 +121,13 @@ export const TransactionItemList = ({
   const status = payment?.isPaid
     ? {
         color: "var(--green)",
-        label: isDeposit ? "Recebido" : isTransfer ? "Transferido" : "Pago",
+        label: systemKind
+          ? "Resolvido"
+          : isDeposit
+          ? "Recebido"
+          : isTransfer
+          ? "Transferido"
+          : "Pago",
       }
     : isCardPurchase
     ? { color: "var(--accent-light)", label: "Compra de cartão" }
@@ -467,7 +477,7 @@ export const TransactionItemList = ({
             </p>
 
             {/* Resolver — compras de cartão não têm (paga-se a fatura) */}
-            {!isSelecting && !isCardPurchase && (
+            {!isSelecting && !isCardPurchase && !systemKind && (
               <button
                 type="button"
                 onClick={handlePay}
@@ -555,17 +565,26 @@ export const TransactionItemList = ({
                     </div>
                   ))}
                 </dl>
+                {systemKind && (
+                  <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
+                    Lançamento de sistema: explica o saldo da conta e já
+                    nasce resolvido. Não entra em receitas, despesas nem
+                    gastos por categoria.
+                  </p>
+                )}
                 <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsModalOpen(true);
-                    }}
-                    className="button button-ghost min-h-[44px]"
-                  >
-                    Editar
-                  </button>
+                  {!systemKind && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsModalOpen(true);
+                      }}
+                      className="button button-ghost min-h-[44px]"
+                    >
+                      Editar
+                    </button>
+                  )}
                   {isCardPurchase && (
                     <Link
                       href="/credit-cards"
@@ -575,21 +594,23 @@ export const TransactionItemList = ({
                       Ver cartão
                     </Link>
                   )}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setConfirmingDelete(true);
-                    }}
-                    className="button min-h-[44px]"
-                    style={{
-                      background: "var(--red-dim)",
-                      color: "var(--red)",
-                      border: "1px solid var(--red-border)",
-                    }}
-                  >
-                    Apagar
-                  </button>
+                  {!systemKind && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmingDelete(true);
+                      }}
+                      className="button min-h-[44px]"
+                      style={{
+                        background: "var(--red-dim)",
+                        color: "var(--red)",
+                        border: "1px solid var(--red-border)",
+                      }}
+                    >
+                      Apagar
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

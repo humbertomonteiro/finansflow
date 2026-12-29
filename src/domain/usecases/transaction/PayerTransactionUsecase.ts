@@ -18,6 +18,7 @@ import {
   loadOwnedAccount,
 } from "./transactionOwnership";
 import { OwnershipError } from "../shared/ownership";
+import { resolveSystemKind } from "./systemKind";
 
 /**
  * Pagar/desmarcar uma ocorrência (B6+B7+B11).
@@ -60,6 +61,19 @@ export class PayerTransactionUseCase {
     targetPaid?: boolean
   ): Promise<Transaction> {
     const initialTx = await this.loadTransaction(transactionId);
+    // Ajuste/saldo inicial/reconciliação nascem resolvidos e
+    // explicam o saldo: desmarcar um deles deixaria saldo sem
+    // lançamento (era invisível na lista e parecia "pago sem ter").
+    const systemKind = resolveSystemKind(initialTx);
+    if (
+      systemKind === "balance_adjustment" ||
+      systemKind === "opening_balance" ||
+      systemKind === "reconciliation"
+    ) {
+      throw new Error(
+        "Lançamento de sistema já nasce resolvido e não pode ser desmarcado. Use Ajustar saldo ou o Diagnóstico de Saldo."
+      );
+    }
     await assertTransactionOwnership(initialTx, userId, {
       accountRepository: this.accountRepository,
       creditCardRepository: this.creditCardRepository,

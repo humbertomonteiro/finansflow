@@ -16,6 +16,7 @@ import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { ICreditCard } from "@/domain/interfaces/creditcard/ICreditCard";
 import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
+import { resolveSystemKind } from "@/domain/usecases/transaction/systemKind";
 import { PayInvoiceModal } from "@/app/components/shared/PayInvoiceModal";
 import { civilFromDate } from "@/utils/civilDate";
 import { BsCreditCard2Front } from "react-icons/bs";
@@ -37,7 +38,7 @@ import {
 import { TbScale } from "react-icons/tb";
 
 // ── Tipos ──────────────────────────────────────────────────────
-type StatusFilter = "all" | "paid" | "unpaid";
+type StatusFilter = "all" | "paid" | "unpaid" | "system";
 type TypeFilter = "all" | "deposit" | "withdraw";
 type KindFilter = "all" | "simple" | "fixed" | "installment";
 
@@ -134,20 +135,33 @@ export default function Transactions() {
     )}-${String(d.getDate()).padStart(2, "0")}`;
   }, []);
 
-  // Exclui compras de cartão (creditCardId) e pagamentos de fatura (WITHDRAW sem categoria)
+  // Exclui compras de cartão e pagamentos de fatura. Lançamentos
+  // de sistema (ajuste/saldo inicial/reconciliação) ficam FORA da
+  // lista comum e dos contadores Pendentes/Resolvidas — ajustar o
+  // saldo para zero não pode virar um "recebido" fantasma — mas
+  // continuam acessíveis no filtro Sistema e no diagnóstico.
   const baseTransactions = useMemo(
     () =>
       (transactions ?? []).filter(
         (tx) =>
-          !tx.creditCardId &&
-          !(tx.type === TransactionTypes.WITHDRAW && !tx.categoryId)
+          !tx.creditCardId && resolveSystemKind(tx) !== "invoice_payment"
       ),
     [transactions]
+  );
+  const commonTransactions = useMemo(
+    () => baseTransactions.filter((tx) => !resolveSystemKind(tx)),
+    [baseTransactions]
+  );
+  const systemTransactions = useMemo(
+    () => baseTransactions.filter((tx) => resolveSystemKind(tx)),
+    [baseTransactions]
   );
 
   // ── Filtragem ────────────────────────────────────────────────
   const filtered = useMemo<ITransaction[]>(() => {
-    return baseTransactions.filter((tx) => {
+    const source =
+      statusFilter === "system" ? systemTransactions : commonTransactions;
+    return source.filter((tx) => {
       if (search.trim()) {
         const q = search.trim().toLowerCase();
         if (!tx.description?.toLowerCase().includes(q)) return false;
@@ -159,7 +173,7 @@ export default function Transactions() {
       if (kindFilter !== "all" && tx.kind !== kindFilter) return false;
       if (categoryFilter !== "all" && tx.categoryId !== categoryFilter)
         return false;
-      if (statusFilter !== "all") {
+      if (statusFilter === "paid" || statusFilter === "unpaid") {
         const paid = isTxPaid(tx, year, month);
         if (statusFilter === "paid" && !paid) return false;
         if (statusFilter === "unpaid" && paid) return false;
@@ -174,7 +188,8 @@ export default function Transactions() {
       return true;
     });
   }, [
-    baseTransactions,
+    commonTransactions,
+    systemTransactions,
     search,
     statusFilter,
     typeFilter,
@@ -193,6 +208,7 @@ export default function Transactions() {
       pendingCount = 0,
       paidCount = 0;
     for (const tx of filtered) {
+      if (resolveSystemKind(tx)) continue;
       const idx = getPaymentIndex(tx, year, month);
       const amt = tx.paymentHistory[idx]?.amount ?? tx.amount;
       const paid = tx.paymentHistory[idx]?.isPaid ?? false;
@@ -578,7 +594,7 @@ export default function Transactions() {
               Status
             </p>
             <div role="group" aria-labelledby="filter-status-label" className="flex flex-wrap gap-1.5">
-              {(["all", "unpaid", "paid"] as StatusFilter[]).map((v) => (
+              {(["all", "unpaid", "paid", "system"] as StatusFilter[]).map((v) => (
                 <Chip
                   key={v}
                   active={statusFilter === v}
@@ -814,10 +830,12 @@ export default function Transactions() {
             onClick={() => setStatusFilter(v)}
           >
             {v === "all"
-              ? `Todas (${baseTransactions.length})`
+              ? `Todas (${commonTransactions.length})`
               : v === "unpaid"
-              ? `Pendentes (${baseTransactions.filter((tx) => !isTxPaid(tx, year, month)).length})`
-              : `Resolvidas (${baseTransactions.filter((tx) => isTxPaid(tx, year, month)).length})`}
+              ? `Pendentes (${commonTransactions.filter((tx) => !isTxPaid(tx, year, month)).length})`
+              : v === "paid"
+              ? `Resolvidas (${commonTransactions.filter((tx) => isTxPaid(tx, year, month)).length})`
+              : `Sistema (${systemTransactions.length})`}
           </Chip>
         ))}
         <Chip

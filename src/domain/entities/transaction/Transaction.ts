@@ -1,6 +1,6 @@
 import { IPaymentHistory } from "../../interfaces/transaction/IPaymentHistory";
 import { IRecurrence } from "../../interfaces/transaction/IRecurrence";
-import { ITransaction } from "../../interfaces/transaction/ITransaction";
+import { ITransaction, SystemKind } from "../../interfaces/transaction/ITransaction";
 import { generateUID } from "../../../utils/GenerateUid";
 import { TransactionTypes } from "../../enums/transaction/TransactionTypes";
 import {
@@ -45,6 +45,7 @@ export class Transaction implements ITransaction {
   public readonly targetAccountId?: string;
   public readonly invoiceCardId?: string;
   public readonly invoiceCycle?: string;
+  public readonly systemKind?: SystemKind;
   public readonly kind: TransactionKind;
   public readonly recurrence: IRecurrence;
   public readonly paymentHistory: IPaymentHistory[];
@@ -62,6 +63,7 @@ export class Transaction implements ITransaction {
     this.targetAccountId = props.targetAccountId;
     this.invoiceCardId = props.invoiceCardId;
     this.invoiceCycle = props.invoiceCycle;
+    this.systemKind = props.systemKind;
     this.kind = props.kind;
     this.recurrence = props.recurrence;
     this.paymentHistory = props.paymentHistory;
@@ -147,6 +149,7 @@ export class Transaction implements ITransaction {
       targetAccountId: props.targetAccountId ?? this.targetAccountId,
       invoiceCardId: props.invoiceCardId ?? this.invoiceCardId,
       invoiceCycle: props.invoiceCycle ?? this.invoiceCycle,
+      systemKind: props.systemKind ?? this.systemKind,
       kind: props.kind ?? this.kind,
       recurrence: props.recurrence ?? this.recurrence,
       paymentHistory: props.paymentHistory ?? this.paymentHistory,

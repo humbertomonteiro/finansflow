@@ -4,6 +4,7 @@ import { CardInvoiceResolver } from "@/utils/cardInvoices";
 import { civilFromDate } from "@/utils/civilDate";
 import { expandOccurrencesBetween } from "@/domain/usecases/transaction/occurrences";
 import { addMoney, subtractMoney } from "@/utils/money";
+import { isSystemTransaction } from "@/domain/usecases/transaction/systemKind";
 
 const monthIdx = (year: number, month1: number) => year * 12 + (month1 - 1);
 
@@ -37,6 +38,7 @@ export class ProjectedBalanceUsecase {
 
     for (const t of allTransactions) {
       if (t.type === TransactionTypes.TRANSFER) continue;
+      if (isSystemTransaction(t)) continue;
       if (cardInvoices?.isInvoicePayment(t)) continue;
 
       if (t.creditCardId) {

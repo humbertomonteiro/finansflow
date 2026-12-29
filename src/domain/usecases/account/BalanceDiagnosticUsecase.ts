@@ -4,6 +4,7 @@ import { IAccount } from "@/domain/interfaces/account/IAccount";
 import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { addMoney, roundMoney, subtractMoney } from "@/utils/money";
 import { compareCivil, isInCivilMonth } from "@/utils/civilDate";
+import { resolveSystemKind } from "@/domain/usecases/transaction/systemKind";
 
 export interface AccountDiagnostic {
   accountId: string;
@@ -11,6 +12,14 @@ export interface AccountDiagnostic {
   storedBalance: number;
   calculatedBalance: number;
   difference: number;
+  /**
+   * Lançamentos de sistema pagos (ajuste/saldo inicial/
+   * reconciliação) que compõem o calculado. Quando o usuário diz
+   * "não resolvi nada" mas o calculado não é zero, é aqui que o
+   * valor mora — antes eles eram invisíveis na lista.
+   */
+  systemPaidCount: number;
+  systemPaidNet: number;
 }
 
 /**
@@ -137,12 +146,35 @@ export class BalanceDiagnosticUsecase {
   ): AccountDiagnostic[] {
     return accounts.map((account) => {
       const calculated = calculateAccountBalance(account.id, transactions);
+      let systemPaidCount = 0;
+      let systemPaidNet = 0;
+      for (const t of transactions) {
+        const kind = resolveSystemKind(t);
+        if (
+          kind !== "balance_adjustment" &&
+          kind !== "opening_balance" &&
+          kind !== "reconciliation"
+        ) {
+          continue;
+        }
+        for (const pay of t.paymentHistory) {
+          if (!pay.isPaid) continue;
+          if ((pay.paidAccountId ?? t.accountId) !== account.id) continue;
+          systemPaidCount += 1;
+          systemPaidNet =
+            t.type === TransactionTypes.DEPOSIT
+              ? addMoney(systemPaidNet, roundMoney(pay.amount))
+              : subtractMoney(systemPaidNet, roundMoney(pay.amount));
+        }
+      }
       return {
         accountId: account.id,
         accountName: account.name,
         storedBalance: account.balance,
         calculatedBalance: calculated,
         difference: subtractMoney(account.balance, calculated),
+        systemPaidCount,
+        systemPaidNet,
       };
     });
   }

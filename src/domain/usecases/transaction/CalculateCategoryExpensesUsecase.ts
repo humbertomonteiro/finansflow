@@ -4,6 +4,7 @@ import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
 import { CardInvoiceResolver } from "@/utils/cardInvoices";
 import { findOccurrence } from "./occurrences";
 import { addMoney, sumMoney } from "@/utils/money";
+import { isSystemTransaction } from "./systemKind";
 
 export interface CategoryExpense {
   categoryId: string;
@@ -37,6 +38,10 @@ export class CalculateCategoryExpensesUsecase {
 
     for (const transaction of transactions) {
       if (transaction.type !== TransactionTypes.WITHDRAW) continue;
+      // Ajuste/saldo inicial/reconciliação explicam o saldo, não
+      // são gasto: fora daqui (antes entravam como "Sem categoria"
+      // e o total divergia das despesas do mês).
+      if (isSystemTransaction(transaction)) continue;
       if (cardInvoices?.isInvoicePayment(transaction)) continue;
 
       const occurrence = findOccurrence(transaction, year, month);

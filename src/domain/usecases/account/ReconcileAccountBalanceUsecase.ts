@@ -7,7 +7,10 @@ import {
   stageSave,
 } from "@/domain/interfaces/repository/IBatchWriter";
 import { IRepository } from "@/domain/interfaces/repository/repository";
-import { roundMoney } from "@/utils/money";
+import { roundMoney, subtractMoney } from "@/utils/money";
+import { TransactionTypes } from "@/domain/enums/transaction/TransactionTypes";
+import { TransactionKind } from "@/domain/enums/transaction/TransactionKind";
+import { todayCivil } from "@/utils/civilDate";
 import { assertOwnership } from "../shared/ownership";
 import { TransactionsListByUserUsecase } from "../transaction/TransactionsListByUserUsecase";
 import {
@@ -16,9 +19,17 @@ import {
 } from "./BalanceDiagnosticUsecase";
 
 export interface ReconcileResult extends AccountDiagnostic {
-  /** true quando o cache gravado foi corrigido para o derivado. */
+  /** true quando a divergência foi resolvida (cache ou ledger). */
   reconciled: boolean;
 }
+
+/**
+ * Qual lado o usuário confirmou como verdade:
+ * - "cache": o calculado está certo — regrava só o cache.
+ * - "ledger": o saldo gravado/real está certo — cria lançamento
+ *   de reconciliação pela diferença, mantendo o saldo exibido.
+ */
+export type ReconcileMode = "cache" | "ledger";
 
 /**
  * Reconciliação do cache de saldo com o ledger derivado.
@@ -57,7 +68,9 @@ export class ReconcileAccountBalanceUsecase {
   async execute(
     userId: string,
     accountId: string,
-    expectedStoredBalance: number
+    expectedStoredBalance: number,
+    mode: ReconcileMode = "cache",
+    targetBalance?: number
   ): Promise<ReconcileResult> {
     const accountData = await this.accountRepository.findById(accountId);
     if (!accountData) throw new Error("Conta não encontrada");
@@ -97,8 +110,122 @@ export class ReconcileAccountBalanceUsecase {
         "O saldo mudou desde o diagnóstico. Recalcule antes de corrigir."
       );
     }
-    if (diagnostic.difference === 0) {
+    const target =
+      mode === "ledger" && targetBalance !== undefined
+        ? roundMoney(targetBalance)
+        : diagnostic.storedBalance;
+    if (
+      diagnostic.difference === 0 &&
+      roundMoney(diagnostic.storedBalance) === target
+    ) {
       return { ...diagnostic, reconciled: false };
+    }
+
+    if (mode === "ledger") {
+      // Saldo real confirmado: o lançamento de reconciliação entra
+      // no ledger pela diferença (gravado - calculado) e o saldo
+      // exibido não muda. Ex.: gravado -117,98, calculado
+      // -1.442,00 → reconciliação de +1.324,02 fecha o diagnóstico.
+      // Sem alvo, mantém o saldo gravado; com alvo (ex.: zero
+      // quando nada foi resolvido de verdade), o lançamento leva
+      // o ledger até ele e o cache acompanha — sem apagar nenhuma
+      // transação real.
+      const entryAmount = subtractMoney(
+        target,
+        diagnostic.calculatedBalance
+      );
+      if (entryAmount === 0) {
+        // Ledger já está no alvo; só o cache divergia.
+        const fixed = Account.fromData({
+          ...account,
+          userId: account.userId ?? userId,
+        }).update({ balance: target, updatedAt: new Date() });
+        await this.batch.commit([stageSave(this.accountRepository, fixed)]);
+        return {
+          ...diagnostic,
+          storedBalance: target,
+          calculatedBalance: target,
+          difference: 0,
+          reconciled: true,
+        };
+      }
+      const entry = Transaction.create({
+        userId,
+        type:
+          entryAmount > 0
+            ? TransactionTypes.DEPOSIT
+            : TransactionTypes.WITHDRAW,
+        kind: TransactionKind.SIMPLE,
+        description: "Reconciliação de saldo",
+        systemKind: "reconciliation",
+        amount: Math.abs(entryAmount),
+        categoryId: "",
+        accountId,
+        dueDate: todayCivil(),
+        recurrence: {},
+      });
+      const paidEntry = entry.update({
+        paymentHistory: entry.paymentHistory.map((pay) => ({
+          ...pay,
+          isPaid: true,
+          paidAt: new Date(),
+          paidAccountId: accountId,
+        })),
+      });
+      const linked = Account.fromData({
+        ...account,
+        userId: account.userId ?? userId,
+      })
+        .addTransaction(paidEntry.id)
+        .update({ balance: target, updatedAt: new Date() });
+
+      if (this.batch.runAtomic && this.accountRepository.deserialize) {
+        await this.batch.runAtomic(async (scope) => {
+          const raw = await scope.get(
+            this.accountRepository.collectionName,
+            accountId
+          );
+          if (!raw) throw new Error("Conta não encontrada");
+          const current = Account.fromData(
+            this.accountRepository.deserialize!(raw)
+          );
+          if (
+            roundMoney(current.balance) !== roundMoney(expectedStoredBalance)
+          ) {
+            throw new Error(
+              "O saldo mudou desde o diagnóstico. Recalcule antes de corrigir."
+            );
+          }
+          const next = current
+            .addTransaction(paidEntry.id)
+            .update({ balance: target, updatedAt: new Date() });
+          scope.set(
+            this.transactionRepository.collectionName,
+            paidEntry.id,
+            this.transactionRepository.serialize(paidEntry)
+          );
+          scope.set(
+            this.accountRepository.collectionName,
+            accountId,
+            this.accountRepository.serialize(
+              Account.fromData({ ...next, userId: next.userId ?? userId })
+            )
+          );
+        });
+      } else {
+        await this.batch.commit([
+          stageSave(this.transactionRepository, paidEntry),
+          stageSave(this.accountRepository, linked),
+        ]);
+      }
+
+      return {
+        ...diagnostic,
+        storedBalance: target,
+        calculatedBalance: target,
+        difference: 0,
+        reconciled: true,
+      };
     }
 
     const corrected = Account.fromData({

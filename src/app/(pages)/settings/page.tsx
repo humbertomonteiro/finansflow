@@ -32,7 +32,13 @@ import { createAccountController } from "@/controllers/account/CreateAccountCont
 import { removeAccountController } from "@/controllers/account/RemoveAccountController";
 import { CreateCategoryController } from "@/controllers/category/CreateCategoryController";
 import { removeCategoryController } from "@/controllers/category/RemoveCategoryController";
-import { maskMoneyInput, parseMoneyInput } from "@/utils/money";
+import {
+  formatSignedMoneyInput,
+  maskMoneyInput,
+  maskSignedMoneyInput,
+  parseMoneyInput,
+  parseSignedMoneyInput,
+} from "@/utils/money";
 import { reconcileAccountBalanceController } from "@/controllers/account/ReconcileAccountBalanceController";
 import {
   exportResetBackupController,
@@ -108,8 +114,14 @@ export default function Settings() {
   const [diagnosticSuccess, setDiagnosticSuccess] = useState<string | null>(
     null
   );
-  const [pendingReconcile, setPendingReconcile] =
-    useState<AccountDiagnostic | null>(null);
+  const [pendingReconcile, setPendingReconcile] = useState<{
+    diagnostic: AccountDiagnostic;
+    mode: "cache" | "ledger";
+    targetBalance?: number;
+  } | null>(null);
+  const [realBalanceInput, setRealBalanceInput] = useState<
+    Record<string, string>
+  >({});
   const [reconcileLoading, setReconcileLoading] = useState(false);
 
   // --- Começar do zero ---
@@ -249,19 +261,28 @@ export default function Settings() {
     }
   };
 
-  const confirmReconcile = async (diagnostic: AccountDiagnostic) => {
+  const confirmReconcile = async (
+    diagnostic: AccountDiagnostic,
+    mode: "cache" | "ledger",
+    targetBalance?: number
+  ) => {
     setReconcileLoading(true);
     setDiagnosticError(null);
     setDiagnosticSuccess(null);
     try {
       await reconcileAccountBalanceController(
         diagnostic.accountId,
-        diagnostic.storedBalance
+        diagnostic.storedBalance,
+        mode,
+        targetBalance
       );
       setPendingReconcile(null);
       setDiagnosticSuccess(
-        `Saldo de "${diagnostic.accountName}" corrigido para o valor das transações confirmadas.`
+        mode === "ledger"
+          ? `Reconciliação registrada em "${diagnostic.accountName}": o saldo real foi mantido e o diagnóstico fechou.`
+          : `Saldo de "${diagnostic.accountName}" corrigido para o valor das transações confirmadas.`
       );
+      await refreshTransactions();
       await runDiagnostic(true);
     } catch (error) {
       setPendingReconcile(null);
@@ -280,7 +301,7 @@ export default function Settings() {
     if (balanceAccountId) {
       const acc = accounts?.find((a) => a.id === balanceAccountId);
       setRenameName(acc?.name ?? "");
-      setNewBalance(String(acc?.balance ?? ""));
+      setNewBalance(acc ? formatSignedMoneyInput(acc.balance) : "");
     }
   }, [balanceAccountId, accounts]);
 
@@ -330,10 +351,10 @@ export default function Settings() {
       return;
     }
     const balance = newAccountBalance
-      ? parseMoneyInput(newAccountBalance)
+      ? parseSignedMoneyInput(newAccountBalance)
       : 0;
-    if (isNaN(balance) || balance < 0) {
-      setAccountError("Informe um saldo inicial válido (mínimo 0).");
+    if (isNaN(balance)) {
+      setAccountError("Informe um saldo inicial válido (pode ser negativo).");
       return;
     }
     if (!user) return;
@@ -489,9 +510,9 @@ export default function Settings() {
       return;
     }
 
-    const balance = parseMoneyInput(newBalance);
-    if (isNaN(balance) || balance < 0) {
-      setBalanceError("Informe um saldo válido (mínimo R$ 0,00).");
+    const balance = parseSignedMoneyInput(newBalance);
+    if (isNaN(balance)) {
+      setBalanceError("Informe um saldo válido (pode ser negativo).");
       return;
     }
 
@@ -712,7 +733,7 @@ export default function Settings() {
                       type="text"
                       placeholder="0,00"
                       value={newAccountBalance}
-                      onChange={(e) => setNewAccountBalance(maskMoneyInput(e.target.value))}
+                      onChange={(e) => setNewAccountBalance(maskSignedMoneyInput(e.target.value))}
                     />
                   </div>
                   {accountError && (
@@ -1179,7 +1200,7 @@ export default function Settings() {
                       className="input"
                       type="text"
                       value={newBalance}
-                      onChange={(e) => setNewBalance(maskMoneyInput(e.target.value))}
+                      onChange={(e) => setNewBalance(maskSignedMoneyInput(e.target.value))}
                       placeholder="0,00"
                     />
                   </div>
@@ -1249,9 +1270,9 @@ export default function Settings() {
               <p className="text-sm" style={{ color: "var(--text-muted)" }}>
                 Compara o saldo armazenado de cada conta com o saldo
                 calculado pelas transações confirmadas (recebidas/pagas).
-                Se houver diferença, o saldo armazenado divergiu das
-                transações e pode ser corrigido para o valor calculado,
-                sem criar lançamento novo.
+                Havendo diferença, você escolhe qual valor é o real: o
+                calculado corrige o saldo armazenado; o armazenado cria
+                um lançamento de reconciliação e mantém o saldo.
               </p>
 
               {diagnosticLoading && (
@@ -1336,18 +1357,95 @@ export default function Settings() {
                             </p>
                           </div>
                         </div>
-                        {!isOk && (
-                          <button
-                            onClick={() => setPendingReconcile(d)}
-                            disabled={reconcileLoading || diagnosticLoading}
-                            className="button text-sm cursor-pointer min-h-[44px]"
-                            style={{
-                              background: "var(--accent)",
-                              color: "#fff",
-                            }}
+                        {d.systemPaidCount > 0 && (
+                          <p
+                            className="text-[13px]"
+                            style={{ color: "var(--yellow)" }}
                           >
-                            Corrigir para {fmt(d.calculatedBalance)}
-                          </button>
+                            Inclui {d.systemPaidCount} lançamento(s) de
+                            sistema já resolvido(s) (ajuste/saldo
+                            inicial/reconciliação) somando{" "}
+                            {fmt(d.systemPaidNet)}. Eles explicam o saldo
+                            e aparecem na lista como &quot;Sistema&quot;.
+                          </p>
+                        )}
+                        {!isOk && (
+                          <div className="flex flex-col gap-2">
+                            <button
+                              onClick={() =>
+                                setPendingReconcile({
+                                  diagnostic: d,
+                                  mode: "ledger",
+                                })
+                              }
+                              disabled={reconcileLoading || diagnosticLoading}
+                              className="button text-sm cursor-pointer min-h-[44px]"
+                              style={{
+                                background: "var(--accent)",
+                                color: "#fff",
+                              }}
+                            >
+                              Meu saldo real é {fmt(d.storedBalance)} —
+                              registrar reconciliação de{" "}
+                              {d.difference > 0 ? "+" : ""}
+                              {fmt(d.difference)}
+                            </button>
+                            <button
+                              onClick={() =>
+                                setPendingReconcile({
+                                  diagnostic: d,
+                                  mode: "cache",
+                                })
+                              }
+                              disabled={reconcileLoading || diagnosticLoading}
+                              className="button text-sm cursor-pointer min-h-[44px]"
+                              style={{
+                                background: "var(--bg-overlay)",
+                                color: "var(--text-secondary)",
+                              }}
+                            >
+                              O calculado está certo — corrigir saldo para{" "}
+                              {fmt(d.calculatedBalance)}
+                            </button>
+                            <div className="flex gap-2">
+                              <input
+                                aria-label={`Saldo real de ${d.accountName}`}
+                                className="input flex-1"
+                                inputMode="numeric"
+                                placeholder="Saldo real (ex.: 0,00)"
+                                value={realBalanceInput[d.accountId] ?? ""}
+                                onChange={(e) =>
+                                  setRealBalanceInput((prev) => ({
+                                    ...prev,
+                                    [d.accountId]: maskSignedMoneyInput(
+                                      e.target.value
+                                    ),
+                                  }))
+                                }
+                              />
+                              <button
+                                onClick={() => {
+                                  const target = parseSignedMoneyInput(
+                                    realBalanceInput[d.accountId] ?? ""
+                                  );
+                                  if (Number.isNaN(target)) return;
+                                  setPendingReconcile({
+                                    diagnostic: d,
+                                    mode: "ledger",
+                                    targetBalance: target,
+                                  });
+                                }}
+                                disabled={reconcileLoading || diagnosticLoading}
+                                className="button text-sm cursor-pointer min-h-[44px]"
+                                style={{
+                                  background: "var(--bg-overlay)",
+                                  color: "var(--text-secondary)",
+                                }}
+                              >
+                                Reconciliar para este saldo
+                              </button>
+                            </div>
+                          </div>
                         )}
                       </div>
                     );
@@ -1512,30 +1610,64 @@ export default function Settings() {
 
       {pendingReconcile && (
         <ConfirmDialog
-          title={`Corrigir o saldo de "${pendingReconcile.accountName}"?`}
-          description={
-            <>
-              O saldo armazenado (
-              {pendingReconcile.storedBalance.toLocaleString("pt-BR", {
-                style: "currency",
-                currency: "BRL",
-              })}
-              ) será substituído pelo saldo calculado das transações
-              confirmadas (
-              {pendingReconcile.calculatedBalance.toLocaleString("pt-BR", {
-                style: "currency",
-                currency: "BRL",
-              })}
-              ). Nenhum lançamento novo é criado e nenhuma transação é
-              alterada. Se esta conta tinha saldo inicial antigo que
-              nunca virou lançamento, ele deixa de contar — nesse caso,
-              cancele e use &quot;Ajustar saldo&quot;.
-            </>
+          title={
+            pendingReconcile.mode === "ledger"
+              ? `Manter o saldo real de "${pendingReconcile.diagnostic.accountName}"?`
+              : `Corrigir o saldo de "${pendingReconcile.diagnostic.accountName}"?`
           }
-          confirmLabel="Corrigir saldo"
+          description={
+            pendingReconcile.mode === "ledger" ? (
+              <>
+                Será criado um lançamento pago de &quot;Reconciliação de
+                saldo&quot; de{" "}
+                {pendingReconcile.diagnostic.difference > 0 ? "+" : ""}
+                {pendingReconcile.diagnostic.difference.toLocaleString(
+                  "pt-BR",
+                  { style: "currency", currency: "BRL" }
+                )}
+                , explicando a diferença. O saldo passa a ser{" "}
+                {(
+                  pendingReconcile.targetBalance ??
+                  pendingReconcile.diagnostic.storedBalance
+                ).toLocaleString("pt-BR", {
+                  style: "currency",
+                  currency: "BRL",
+                })}{" "}
+                e o diagnóstico fecha, sem apagar nenhuma transação. O lançamento é de sistema: não
+                entra em receitas, despesas nem gastos por categoria.
+              </>
+            ) : (
+              <>
+                O saldo armazenado (
+                {pendingReconcile.diagnostic.storedBalance.toLocaleString(
+                  "pt-BR",
+                  { style: "currency", currency: "BRL" }
+                )}
+                ) será substituído pelo saldo calculado das transações
+                confirmadas (
+                {pendingReconcile.diagnostic.calculatedBalance.toLocaleString(
+                  "pt-BR",
+                  { style: "currency", currency: "BRL" }
+                )}
+                ). Nenhum lançamento novo é criado e nenhuma transação é
+                alterada.
+              </>
+            )
+          }
+          confirmLabel={
+            pendingReconcile.mode === "ledger"
+              ? "Registrar reconciliação"
+              : "Corrigir saldo"
+          }
           destructive={false}
           loading={reconcileLoading}
-          onConfirm={() => confirmReconcile(pendingReconcile)}
+          onConfirm={() =>
+            confirmReconcile(
+              pendingReconcile.diagnostic,
+              pendingReconcile.mode,
+              pendingReconcile.targetBalance
+            )
+          }
           onCancel={() => setPendingReconcile(null)}
         />
       )}

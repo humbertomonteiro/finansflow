@@ -4,6 +4,7 @@ import { ITransaction } from "@/domain/interfaces/transaction/ITransaction";
 import { CardInvoiceResolver } from "@/utils/cardInvoices";
 import { findOccurrence } from "@/domain/usecases/transaction/occurrences";
 import { addMoney, subtractMoney, sumMoney } from "@/utils/money";
+import { isSystemTransaction } from "@/domain/usecases/transaction/systemKind";
 
 export interface MetricsType {
   balance: number;
@@ -47,6 +48,9 @@ export class MetricsUsecase {
 
     for (const transaction of transactions) {
       if (transaction.type === TransactionTypes.TRANSFER) continue;
+      // Sistema não é receita/despesa (ajuste positivo não vira
+      // receita; ajuste negativo já não virava despesa).
+      if (isSystemTransaction(transaction)) continue;
       // Pagamento de fatura só liquida as compras do cartão — contar
       // os dois duplicaria a despesa.
       if (cardInvoices?.isInvoicePayment(transaction)) continue;

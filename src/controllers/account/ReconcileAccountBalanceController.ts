@@ -3,7 +3,10 @@ import { CreditCardRepositoryFirestore } from "@/infra/repositories/FirebaseCred
 import { FirestoreBatchWriter } from "@/infra/repositories/FirestoreBatchWriter";
 import { TransactionRepositoryFirestore } from "@/infra/repositories/FirebaseTransactionRepository";
 import { UserRepositoryFirestore } from "@/infra/repositories/FirebaseUserRepository";
-import { ReconcileAccountBalanceUsecase } from "@/domain/usecases/account/ReconcileAccountBalanceUsecase";
+import {
+  ReconcileAccountBalanceUsecase,
+  ReconcileMode,
+} from "@/domain/usecases/account/ReconcileAccountBalanceUsecase";
 import { requireAuthUid } from "@/controllers/shared/requireAuthUid";
 
 /**
@@ -13,7 +16,9 @@ import { requireAuthUid } from "@/controllers/shared/requireAuthUid";
  */
 export const reconcileAccountBalanceController = async (
   accountId: string,
-  expectedStoredBalance: number
+  expectedStoredBalance: number,
+  mode: ReconcileMode = "cache",
+  targetBalance?: number
 ) => {
   if (!accountId) throw new Error("accountId é obrigatório");
   if (!Number.isFinite(expectedStoredBalance)) {
@@ -26,5 +31,5 @@ export const reconcileAccountBalanceController = async (
     new CreditCardRepositoryFirestore(),
     new FirestoreBatchWriter()
   );
-  return usecase.execute(requireAuthUid(), accountId, expectedStoredBalance);
+  return usecase.execute(requireAuthUid(), accountId, expectedStoredBalance, mode, targetBalance);
 };

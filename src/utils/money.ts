@@ -78,6 +78,31 @@ export function parseMoneyInput(raw: string): number {
 }
 
 /**
+ * Variantes com sinal, para campos de SALDO (conta pode estar
+ * negativa): "-" no início é preservado na máscara e na leitura.
+ * Sem isso, ajustar para -117,98 era impossível e o campo
+ * rejeitava saldo negativo que a própria conta já tinha.
+ */
+export function maskSignedMoneyInput(raw: string): string {
+  const negative = raw.trimStart().startsWith("-");
+  const masked = maskMoneyInput(raw);
+  if (!masked) return negative ? "-" : "";
+  return negative ? `-${masked}` : masked;
+}
+
+export function formatSignedMoneyInput(amount: number): string {
+  return maskSignedMoneyInput(
+    `${amount < 0 ? "-" : ""}${Math.abs(toCents(amount))}`
+  );
+}
+
+export function parseSignedMoneyInput(raw: string): number {
+  const value = parseMoneyInput(raw);
+  if (Number.isNaN(value)) return NaN;
+  return raw.trimStart().startsWith("-") ? -value : value;
+}
+
+/**
  * Divide um total em `count` parcelas cuja soma fecha exatamente o
  * total: todas iguais, com o resíduo de centavos na última parcela
  * (ex.: R$ 100,00 em 3× → 33,33 / 33,33 / 33,34).
