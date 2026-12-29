@@ -163,6 +163,8 @@ interface UserContextType {
   ) => Promise<void>;
   deleteCreditCard: (cardId: string) => Promise<void>;
   refreshCreditCards: () => Promise<void>;
+  refreshGoals: () => Promise<void>;
+  refreshInvestments: () => Promise<void>;
   /** Fonte única da regra de fatura (ciclos, saldos, ciclo pagável). */
   cardInvoices: CardInvoiceResolver;
   ccInvoiceAlerts: CcInvoiceAlert[];
@@ -226,6 +228,8 @@ export const UserContext = createContext<UserContextType>({
   updateCreditCard: async () => {},
   deleteCreditCard: async () => {},
   refreshCreditCards: async () => {},
+  refreshGoals: async () => {},
+  refreshInvestments: async () => {},
   cardInvoices: new CardInvoiceResolver([], []),
   ccInvoiceAlerts: [],
   investments: null,
@@ -625,6 +629,10 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     await fetchCreditCards();
   };
 
+  const refreshGoals = async () => {
+    await fetchGoals();
+  };
+
   const addCreditCard = async (props: {
     name: string;
     creditLimit: number;
@@ -705,6 +713,10 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       }
     }
   }, [user]);
+
+  const refreshInvestments = async () => {
+    await fetchInvestments();
+  };
 
   const addInvestment = async (
     transactionId: string,
@@ -1183,6 +1195,8 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         updateCreditCard,
         deleteCreditCard,
         refreshCreditCards,
+        refreshGoals,
+        refreshInvestments,
         cardInvoices,
         ccInvoiceAlerts,
         investments,

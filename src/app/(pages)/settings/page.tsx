@@ -34,6 +34,15 @@ import { CreateCategoryController } from "@/controllers/category/CreateCategoryC
 import { removeCategoryController } from "@/controllers/category/RemoveCategoryController";
 import { maskMoneyInput, parseMoneyInput } from "@/utils/money";
 import { reconcileAccountBalanceController } from "@/controllers/account/ReconcileAccountBalanceController";
+import {
+  exportResetBackupController,
+  resetInventoryController,
+  resetUserDataController,
+} from "@/controllers/user/ResetUserDataController";
+import type {
+  ResetInventory,
+  ResetProgress,
+} from "@/domain/usecases/user/ResetUserDataUsecase";
 
 type ActivePanel =
   | null
@@ -60,6 +69,9 @@ export default function Settings() {
     creditCards,
     addCreditCard,
     deleteCreditCard,
+    refreshCreditCards,
+    refreshGoals,
+    refreshInvestments,
   } = useUser();
   const router = useRouter();
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
@@ -99,6 +111,102 @@ export default function Settings() {
   const [pendingReconcile, setPendingReconcile] =
     useState<AccountDiagnostic | null>(null);
   const [reconcileLoading, setReconcileLoading] = useState(false);
+
+  // --- Começar do zero ---
+  const [resetInventory, setResetInventory] =
+    useState<ResetInventory | null>(null);
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetBackupLoading, setResetBackupLoading] = useState(false);
+  const [resetConfirmText, setResetConfirmText] = useState("");
+  const [resetPending, setResetPending] = useState(false);
+  const [resetProgress, setResetProgress] = useState<ResetProgress | null>(
+    null
+  );
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [resetSuccess, setResetSuccess] = useState<string | null>(null);
+
+  const loadResetInventory = async () => {
+    setResetError(null);
+    try {
+      setResetInventory(await resetInventoryController());
+    } catch (error) {
+      setResetError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível contar seus dados."
+      );
+    }
+  };
+
+  const downloadResetBackup = async () => {
+    setResetBackupLoading(true);
+    setResetError(null);
+    try {
+      const backup = await exportResetBackupController();
+      const blob = new Blob([JSON.stringify(backup, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `finans-flow-backup-${new Date()
+        .toISOString()
+        .slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setResetError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível gerar o backup."
+      );
+    } finally {
+      setResetBackupLoading(false);
+    }
+  };
+
+  const confirmReset = async () => {
+    setResetLoading(true);
+    setResetError(null);
+    setResetSuccess(null);
+    setResetProgress(null);
+    try {
+      const counts = await resetUserDataController((progress) =>
+        setResetProgress(progress)
+      );
+      setResetPending(false);
+      setResetConfirmText("");
+      setDiagnosticData(null);
+      // Cache local limpo: recarrega tudo do servidor (tema e
+      // login ficam). Saldo nasce zero, derivado de nenhuma
+      // transação confirmada.
+      await Promise.all([
+        refreshAccounts(),
+        refreshTransactions(),
+        refreshCategories(),
+        refreshCreditCards(),
+        refreshGoals(),
+        refreshInvestments(),
+      ]);
+      setResetSuccess(
+        `Pronto: ${counts.total} ${
+          counts.total === 1 ? "item apagado" : "itens apagados"
+        }. Conta inicial recriada com saldo zero.`
+      );
+      await loadResetInventory();
+    } catch (error) {
+      setResetPending(false);
+      setResetError(
+        error instanceof Error
+          ? `${error.message} Parte dos dados pode já ter sido apagada — toque em apagar de novo para retomar de onde parou.`
+          : "Não foi possível apagar. Toque em apagar de novo para retomar."
+      );
+      await loadResetInventory();
+    } finally {
+      setResetLoading(false);
+      setResetProgress(null);
+    }
+  };
 
   // --- Ajustar Saldo ---
   const [balanceAccountId, setBalanceAccountId] = useState("");
@@ -195,6 +303,11 @@ export default function Settings() {
 
   const togglePanel = (panel: ActivePanel) => {
     setActivePanel((prev) => (prev === panel ? null : panel));
+    if (panel === "reset" && activePanel !== "reset") {
+      setResetConfirmText("");
+      setResetSuccess(null);
+      void loadResetInventory();
+    }
     setAccountError(null);
     setAccountSuccess(null);
     setCategoryError(null);
@@ -1283,15 +1396,100 @@ export default function Settings() {
           {activePanel === "reset" && (
             <div id="settings-panel-reset" className="rounded-xl mx-2 mb-2 p-4">
               <p className="text-red-400 text-sm mb-3">
-                Atenção: Esta ação irá apagar todas as suas transações e contas.
-                Esta operação é irreversível.
+                Zona de perigo: apaga <strong>todos</strong> os seus dados
+                financeiros e recomeça como no cadastro. É irreversível —
+                baixe o backup antes.
+              </p>
+              <ul
+                className="text-sm mb-3 space-y-1"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                <li>
+                  Transações (fixas, parcelas e avulsas):{" "}
+                  {resetInventory ? resetInventory.transactions : "…"}
+                </li>
+                <li>Contas: {resetInventory ? resetInventory.accounts : "…"}</li>
+                <li>
+                  Cartões de crédito:{" "}
+                  {resetInventory ? resetInventory.creditCards : "…"}
+                </li>
+                <li>
+                  Categorias suas:{" "}
+                  {resetInventory ? resetInventory.categories : "…"}
+                </li>
+                <li>
+                  Metas/orçamentos: {resetInventory ? resetInventory.goals : "…"}
+                </li>
+                <li>
+                  Investimentos:{" "}
+                  {resetInventory ? resetInventory.investments : "…"}
+                </li>
+              </ul>
+              <p
+                className="text-sm mb-3"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Ficam: seu login, nome, e-mail, tema e as categorias padrão
+                do sistema. Depois, uma conta inicial &quot;Conta&quot; é
+                recriada com saldo zero.
               </p>
               <button
-                disabled
-                className="button text-white cursor-not-allowed opacity-60 w-full"
+                onClick={downloadResetBackup}
+                disabled={resetBackupLoading || resetLoading}
+                className="button text-sm cursor-pointer min-h-[44px] w-full mb-3"
+                style={{ background: "var(--accent)", color: "#fff" }}
+              >
+                {resetBackupLoading
+                  ? "Gerando backup…"
+                  : "Baixar backup em JSON"}
+              </button>
+              <label
+                className="block text-sm mb-2"
+                style={{ color: "var(--text-secondary)" }}
+                htmlFor="reset-confirm-text"
+              >
+                Digite <strong>APAGAR</strong> para liberar:
+              </label>
+              <input
+                id="reset-confirm-text"
+                value={resetConfirmText}
+                onChange={(e) => setResetConfirmText(e.target.value)}
+                disabled={resetLoading}
+                autoComplete="off"
+                className="w-full rounded-md p-3 mb-3 min-h-[44px]"
+                style={{
+                  background: "var(--bg-surface)",
+                  border: "1px solid var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
+                placeholder="APAGAR"
+              />
+              {resetProgress && (
+                <p
+                  className="text-sm mb-3"
+                  style={{ color: "var(--text-secondary)" }}
+                  role="status"
+                >
+                  Apagando… {resetProgress.deleted} de {resetProgress.total}
+                </p>
+              )}
+              {resetError && (
+                <p className="text-red-400 text-sm mb-3" role="alert">
+                  {resetError}
+                </p>
+              )}
+              {resetSuccess && (
+                <p className="text-sm mb-3" role="status">
+                  {resetSuccess}
+                </p>
+              )}
+              <button
+                onClick={() => setResetPending(true)}
+                disabled={resetConfirmText !== "APAGAR" || resetLoading}
+                className="button text-white w-full min-h-[44px] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 style={{ background: "var(--red)" }}
               >
-                Em breve
+                {resetLoading ? "Apagando…" : "Apagar tudo e começar do zero"}
               </button>
             </div>
           )}
@@ -1339,6 +1537,26 @@ export default function Settings() {
           loading={reconcileLoading}
           onConfirm={() => confirmReconcile(pendingReconcile)}
           onCancel={() => setPendingReconcile(null)}
+        />
+      )}
+
+      {resetPending && (
+        <ConfirmDialog
+          title="Apagar tudo e começar do zero?"
+          description={
+            <>
+              Serão apagados{" "}
+              {resetInventory ? resetInventory.total : "todos os"} itens:
+              transações, contas, cartões, suas categorias, metas e
+              investimentos. Login, perfil, tema e categorias padrão
+              ficam, e uma conta inicial com saldo zero é recriada. Não
+              há como desfazer — só o backup em JSON guarda uma cópia.
+            </>
+          }
+          confirmLabel="Apagar tudo"
+          loading={resetLoading}
+          onConfirm={confirmReset}
+          onCancel={() => setResetPending(false)}
         />
       )}
 
