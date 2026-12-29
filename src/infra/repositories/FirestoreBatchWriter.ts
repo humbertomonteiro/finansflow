@@ -1,5 +1,11 @@
-import { doc, writeBatch, type DocumentData } from "firebase/firestore";
 import {
+  doc,
+  runTransaction,
+  writeBatch,
+  type DocumentData,
+} from "firebase/firestore";
+import {
+  AtomicScope,
   IBatchWriter,
   StagedWrite,
 } from "@/domain/interfaces/repository/IBatchWriter";
@@ -31,5 +37,34 @@ export class FirestoreBatchWriter implements IBatchWriter {
       }
       await batch.commit();
     }
+  }
+
+  /**
+   * Transação de leitura+escrita (`runTransaction`): sob contenção
+   * o Firestore repete o callback com leituras frescas, então dois
+   * toggles concorrentes na mesma conta não se sobrescrevem — o
+   * segundo decide sobre o saldo/estado que o primeiro gravou.
+   * Leituras precisam vir antes das escritas no callback (regra do
+   * Firestore); quem usa o escopo já organiza assim.
+   */
+  async runAtomic<T>(work: (scope: AtomicScope) => Promise<T>): Promise<T> {
+    return runTransaction(db, async (transaction) => {
+      const scope: AtomicScope = {
+        get: async (collection, id) => {
+          const snap = await transaction.get(doc(db, collection, id));
+          return snap.exists() ? snap.data() : null;
+        },
+        set: (collection, id, data) => {
+          transaction.set(
+            doc(db, collection, id),
+            stripUndefinedDeep(data) as DocumentData
+          );
+        },
+        delete: (collection, id) => {
+          transaction.delete(doc(db, collection, id));
+        },
+      };
+      return work(scope);
+    });
   }
 }

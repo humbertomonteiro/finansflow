@@ -33,6 +33,7 @@ import { removeAccountController } from "@/controllers/account/RemoveAccountCont
 import { CreateCategoryController } from "@/controllers/category/CreateCategoryController";
 import { removeCategoryController } from "@/controllers/category/RemoveCategoryController";
 import { maskMoneyInput, parseMoneyInput } from "@/utils/money";
+import { reconcileAccountBalanceController } from "@/controllers/account/ReconcileAccountBalanceController";
 
 type ActivePanel =
   | null
@@ -53,6 +54,7 @@ export default function Settings() {
     categories,
     allTransactions,
     refreshAccounts,
+    refreshTransactions,
     refreshCategories,
     updateAccount,
     creditCards,
@@ -89,6 +91,14 @@ export default function Settings() {
   const [diagnosticData, setDiagnosticData] = useState<
     AccountDiagnostic[] | null
   >(null);
+  const [diagnosticLoading, setDiagnosticLoading] = useState(false);
+  const [diagnosticError, setDiagnosticError] = useState<string | null>(null);
+  const [diagnosticSuccess, setDiagnosticSuccess] = useState<string | null>(
+    null
+  );
+  const [pendingReconcile, setPendingReconcile] =
+    useState<AccountDiagnostic | null>(null);
+  const [reconcileLoading, setReconcileLoading] = useState(false);
 
   // --- Ajustar Saldo ---
   const [balanceAccountId, setBalanceAccountId] = useState("");
@@ -98,13 +108,63 @@ export default function Settings() {
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [balanceSuccess, setBalanceSuccess] = useState<string | null>(null);
 
-  const runDiagnostic = () => {
-    if (!accounts || !allTransactions) return;
-    const result = new BalanceDiagnosticUsecase().execute(
-      accounts,
-      allTransactions
-    );
-    setDiagnosticData(result);
+  // Diagnóstico sempre com leitura fresca do servidor: antes ele
+  // usava contas/transações do cache local (que o toggle não
+  // atualizava) e "Recalcular" repetia os mesmos dados velhos,
+  // mostrando diferença falsa.
+  const runDiagnostic = async (preserveSuccess = false) => {
+    setDiagnosticLoading(true);
+    setDiagnosticError(null);
+    if (!preserveSuccess) setDiagnosticSuccess(null);
+    try {
+      const freshAccounts = (await refreshAccounts()) ?? accounts;
+      const freshTransactions =
+        (await refreshTransactions()) ?? allTransactions;
+      if (!freshAccounts || !freshTransactions) {
+        setDiagnosticData(null);
+        return;
+      }
+      setDiagnosticData(
+        new BalanceDiagnosticUsecase().execute(
+          freshAccounts,
+          freshTransactions
+        )
+      );
+    } catch (error) {
+      setDiagnosticError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível recalcular o diagnóstico."
+      );
+    } finally {
+      setDiagnosticLoading(false);
+    }
+  };
+
+  const confirmReconcile = async (diagnostic: AccountDiagnostic) => {
+    setReconcileLoading(true);
+    setDiagnosticError(null);
+    setDiagnosticSuccess(null);
+    try {
+      await reconcileAccountBalanceController(
+        diagnostic.accountId,
+        diagnostic.storedBalance
+      );
+      setPendingReconcile(null);
+      setDiagnosticSuccess(
+        `Saldo de "${diagnostic.accountName}" corrigido para o valor das transações confirmadas.`
+      );
+      await runDiagnostic(true);
+    } catch (error) {
+      setPendingReconcile(null);
+      setDiagnosticError(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível corrigir o saldo."
+      );
+    } finally {
+      setReconcileLoading(false);
+    }
   };
 
   // Preenche o nome atual ao selecionar a conta
@@ -172,6 +232,7 @@ export default function Settings() {
         balance,
       });
       await refreshAccounts();
+      await refreshTransactions();
       setNewAccountName("");
       setNewAccountBalance("");
       setAccountSuccess(`Conta "${newAccountName.trim()}" criada com sucesso!`);
@@ -1040,8 +1101,9 @@ export default function Settings() {
               </button>
 
               <p className="text-[13px]" style={{ color: "var(--yellow)" }}>
-                ⚠️ O ajuste de saldo altera diretamente o valor armazenado no
-                banco, independente das transações.
+                O ajuste de saldo gera um lançamento pago de
+                &quot;Ajuste de saldo&quot;, então o diagnóstico continua
+                fechando com as transações.
               </p>
             </div>
           )}
@@ -1072,10 +1134,29 @@ export default function Settings() {
               style={{ background: "var(--bg-surface)" }}
             >
               <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-                Compara o saldo armazenado de cada conta com o saldo calculado
-                com base em todas as transações pagas. A diferença indica
-                ajustes manuais ou transações não cadastradas.
+                Compara o saldo armazenado de cada conta com o saldo
+                calculado pelas transações confirmadas (recebidas/pagas).
+                Se houver diferença, o saldo armazenado divergiu das
+                transações e pode ser corrigido para o valor calculado,
+                sem criar lançamento novo.
               </p>
+
+              {diagnosticLoading && (
+                <p role="status" className="text-[13px] flex items-center gap-1" style={{ color: "var(--text-muted)" }}>
+                  <FiLoader className="h-3 w-3 animate-spin" aria-hidden />
+                  Recalculando com dados do servidor...
+                </p>
+              )}
+              {diagnosticError && (
+                <p role="alert" className="text-[13px] flex items-center gap-1" style={{ color: "var(--red)" }}>
+                  <FiAlertCircle className="h-3 w-3" aria-hidden /> {diagnosticError}
+                </p>
+              )}
+              {diagnosticSuccess && (
+                <p role="status" className="text-[13px] flex items-center gap-1" style={{ color: "var(--green)" }}>
+                  <MdCheck className="h-3 w-3" aria-hidden /> {diagnosticSuccess}
+                </p>
+              )}
 
               {diagnosticData ? (
                 <div className="flex flex-col gap-3">
@@ -1138,16 +1219,30 @@ export default function Settings() {
                                 ? "Sem diferença — tudo certo"
                                 : `${d.difference > 0 ? "+" : ""}${fmt(
                                     d.difference
-                                  )} (ajuste manual ou saldo inicial)`}
+                                  )} (saldo armazenado divergiu das transações)`}
                             </p>
                           </div>
                         </div>
+                        {!isOk && (
+                          <button
+                            onClick={() => setPendingReconcile(d)}
+                            disabled={reconcileLoading || diagnosticLoading}
+                            className="button text-sm cursor-pointer min-h-[44px]"
+                            style={{
+                              background: "var(--accent)",
+                              color: "#fff",
+                            }}
+                          >
+                            Corrigir para {fmt(d.calculatedBalance)}
+                          </button>
+                        )}
                       </div>
                     );
                   })}
                   <button
-                    onClick={runDiagnostic}
-                    className="button text-sm cursor-pointer"
+                    onClick={() => runDiagnostic()}
+                    disabled={diagnosticLoading}
+                    className="button text-sm cursor-pointer min-h-[44px]"
                     style={{
                       background: "var(--accent)",
                       color: "#fff",
@@ -1216,6 +1311,36 @@ export default function Settings() {
           </button>
         </li>
       </ul>
+
+      {pendingReconcile && (
+        <ConfirmDialog
+          title={`Corrigir o saldo de "${pendingReconcile.accountName}"?`}
+          description={
+            <>
+              O saldo armazenado (
+              {pendingReconcile.storedBalance.toLocaleString("pt-BR", {
+                style: "currency",
+                currency: "BRL",
+              })}
+              ) será substituído pelo saldo calculado das transações
+              confirmadas (
+              {pendingReconcile.calculatedBalance.toLocaleString("pt-BR", {
+                style: "currency",
+                currency: "BRL",
+              })}
+              ). Nenhum lançamento novo é criado e nenhuma transação é
+              alterada. Se esta conta tinha saldo inicial antigo que
+              nunca virou lançamento, ele deixa de contar — nesse caso,
+              cancele e use &quot;Ajustar saldo&quot;.
+            </>
+          }
+          confirmLabel="Corrigir saldo"
+          destructive={false}
+          loading={reconcileLoading}
+          onConfirm={() => confirmReconcile(pendingReconcile)}
+          onCancel={() => setPendingReconcile(null)}
+        />
+      )}
 
       {pendingRemoval?.kind === "account" && (
         <ConfirmDialog

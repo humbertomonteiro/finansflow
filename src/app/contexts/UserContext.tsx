@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { IUser } from "@/domain/interfaces/user/IUser";
 import { IAccount } from "@/domain/interfaces/account/IAccount";
@@ -129,7 +136,10 @@ interface UserContextType {
   retryDataLoad: () => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (userData: Partial<IUser>) => Promise<void>;
-  refreshAccounts: () => Promise<void>;
+  /** Recarrega contas do servidor e devolve a lista fresca. */
+  refreshAccounts: () => Promise<IAccount[] | null>;
+  /** Recarrega transações do servidor e devolve a lista fresca. */
+  refreshTransactions: () => Promise<ITransaction[] | null>;
   refreshCategories: () => Promise<void>;
   updateAccount: (
     accountId: string,
@@ -203,7 +213,8 @@ export const UserContext = createContext<UserContextType>({
   retryDataLoad: async () => {},
   logout: async () => {},
   updateUser: async () => {},
-  refreshAccounts: async () => {},
+  refreshAccounts: async () => null,
+  refreshTransactions: async () => null,
   refreshCategories: async () => {},
   updateAccount: async () => {},
   goals: null,
@@ -267,6 +278,12 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
   const [dataError, setDataError] = useState<string | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const toast = useToast();
+  // Fila de toggles: pagar/desmarcar roda um por vez neste cliente.
+  // Sem ela, "resolver todos" disparava toggles em paralelo que
+  // liam o mesmo saldo e se sobrescreviam (saldo errado). O servidor
+  // também decide em transação atômica; a fila mantém o cache local
+  // (contas/saldo total) coerente com a ordem das respostas.
+  const payQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
   const cardInvoices = useMemo(
     () => new CardInvoiceResolver(creditCards ?? [], allTransactions ?? []),
@@ -525,34 +542,37 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const fetchAccounts = useCallback(async () => {
-    if (user) {
-      try {
-        const accounts = await listAccountByUserController(user.id);
-        const totalBalance = accounts.reduce(
-          (sum, account) => sum + account.balance,
-          0
-        );
-        setCurrentBalance(totalBalance);
-        setAccounts(accounts);
-      } catch (error) {
-        console.error("Error fetching accounts:", error);
-      }
+  const fetchAccounts = useCallback(async (): Promise<IAccount[] | null> => {
+    if (!user) return null;
+    try {
+      const accounts = await listAccountByUserController(user.id);
+      const totalBalance = accounts.reduce(
+        (sum, account) => sum + account.balance,
+        0
+      );
+      setCurrentBalance(totalBalance);
+      setAccounts(accounts);
+      return accounts;
+    } catch (error) {
+      console.error("Error fetching accounts:", error);
+      return null;
     }
   }, [user]);
 
   // Exposto publicamente para que Settings possa recarregar após criar/remover conta
-  const refreshAccounts = async () => {
-    await fetchAccounts();
-  };
+  const refreshAccounts = async () => fetchAccounts();
+
+  const refreshTransactions = async () => fetchAllTransactions();
 
   // Exposto publicamente para que Settings possa recarregar após criar/remover categoria
   const refreshCategories = async () => {
     await fetchCategories();
   };
 
-  const fetchAllTransactions = useCallback(async () => {
-    if (!user) return;
+  const fetchAllTransactions = useCallback(async (): Promise<
+    ITransaction[] | null
+  > => {
+    if (!user) return null;
     try {
       const transactions = await ListAllTransactionsController(
         (accounts ?? []).map((a) => a.id),
@@ -560,9 +580,11 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
       );
       setAllTransactions(transactions);
       setDataError(null);
+      return transactions;
     } catch (error) {
       console.error("Error fetching all transactions:", error);
       setDataError("Não foi possível carregar suas transações.");
+      return null;
     }
   }, [user, accounts, creditCards]);
 
@@ -859,16 +881,17 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     });
   };
 
-  const payTransaction = async (
+  const payTransaction = (
     transactionId: string,
     paidAccountId?: string,
     overrideYear?: number,
     overrideMonth?: number
-  ) => {
-    const effectiveYear = overrideYear ?? year;
-    const effectiveMonth = overrideMonth ?? month;
-    try {
-      if (user && currentBalance !== null) {
+  ): Promise<void> => {
+    const run = async () => {
+      const effectiveYear = overrideYear ?? year;
+      const effectiveMonth = overrideMonth ?? month;
+      try {
+        if (!user || currentBalance === null) return;
         const localTx = allTransactions?.find((t) => t.id === transactionId);
         const localOccurrence = localTx
           ? findOccurrence(localTx, effectiveYear, effectiveMonth)
@@ -881,52 +904,78 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           paidAccountId,
           targetPaid
         );
+        if (!updatedTransaction) return;
 
-        if (updatedTransaction) {
-          updateTransaction(updatedTransaction);
+        updateTransaction(updatedTransaction);
 
-          if (updatedTransaction.type === TransactionTypes.TRANSFER) {
-            // Transferência entre contas próprias: saldo total não muda,
-            // mas os saldos individuais mudam — recarrega do Firestore
-            await fetchAccounts();
-            return;
-          }
-
-          const paymentRecord = updatedTransaction.paymentHistory.find(
-            (payment) =>
-              payment.dueDate.getUTCFullYear() === effectiveYear &&
-              payment.dueDate.getUTCMonth() + 1 === effectiveMonth
-          );
-
-          if (paymentRecord) {
-            const amount = paymentRecord.amount;
-            setCurrentBalance((prevBalance) => {
-              let newBalance = prevBalance ?? 0;
-              if (paymentRecord.isPaid) {
-                if (updatedTransaction.type === TransactionTypes.DEPOSIT) {
-                  newBalance += amount;
-                } else if (
-                  updatedTransaction.type === TransactionTypes.WITHDRAW
-                ) {
-                  newBalance -= amount;
-                }
-              } else {
-                if (updatedTransaction.type === TransactionTypes.DEPOSIT) {
-                  newBalance -= amount;
-                } else if (
-                  updatedTransaction.type === TransactionTypes.WITHDRAW
-                ) {
-                  newBalance += amount;
-                }
-              }
-              return newBalance;
-            });
-          }
+        if (updatedTransaction.type === TransactionTypes.TRANSFER) {
+          // Transferência entre contas próprias: saldo total não muda,
+          // mas os saldos individuais mudam — recarrega do Firestore
+          await fetchAccounts();
+          return;
         }
+
+        // Compra no cartão não mexe em saldo bancário: nada a ajustar
+        // no cache (antes o total local era mexido mesmo assim).
+        if (updatedTransaction.creditCardId) return;
+
+        const paymentRecord = updatedTransaction.paymentHistory.find(
+          (payment) =>
+            payment.dueDate.getUTCFullYear() === effectiveYear &&
+            payment.dueDate.getUTCMonth() + 1 === effectiveMonth
+        );
+        if (!paymentRecord) {
+          await fetchAccounts();
+          return;
+        }
+
+        // Só ajusta o cache se o estado realmente mudou. Toggle
+        // idempotente (já estava no estado desejado) não pode somar
+        // de novo no saldo local.
+        const changed = localOccurrence
+          ? paymentRecord.isPaid !== localOccurrence.isPaid
+          : null;
+        if (changed === false) return;
+        if (changed === null) {
+          await fetchAccounts();
+          return;
+        }
+
+        const accountToAdjust = paymentRecord.isPaid
+          ? (paymentRecord.paidAccountId ?? updatedTransaction.accountId)
+          : (localOccurrence?.entry.paidAccountId ??
+            updatedTransaction.accountId);
+        const signed =
+          updatedTransaction.type === TransactionTypes.DEPOSIT
+            ? paymentRecord.amount
+            : updatedTransaction.type === TransactionTypes.WITHDRAW
+              ? -paymentRecord.amount
+              : 0;
+        const delta = paymentRecord.isPaid ? signed : -signed;
+        if (!accountToAdjust || delta === 0) {
+          await fetchAccounts();
+          return;
+        }
+        // Mantém contas e saldo total em sincronia com o servidor:
+        // o diagnóstico usa `accounts`, que antes ficava velho após
+        // cada toggle e mostrava diferença falsa.
+        setAccounts((prev) => {
+          if (!prev) return prev;
+          const next = prev.map((a) =>
+            a.id === accountToAdjust
+              ? { ...a, balance: Math.round((a.balance + delta) * 100) / 100 }
+              : a
+          );
+          setCurrentBalance(next.reduce((sum, a) => sum + a.balance, 0));
+          return next;
+        });
+      } catch (error) {
+        console.error("PayTransaction error:", error);
       }
-    } catch (error) {
-      console.error("PayTransaction error:", error);
-    }
+    };
+    const result = payQueueRef.current.then(run, run);
+    payQueueRef.current = result.catch(() => undefined);
+    return result;
   };
 
   const editTransaction = async (
@@ -947,6 +996,9 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
           t.id === updatedTransaction.id ? updatedTransaction : t
         );
       });
+      // Editar valor/conta de pagamento feito move saldo: o cache de
+      // contas precisa acompanhar, senão o diagnóstico diverge.
+      await fetchAccounts();
     } catch (error) {
       console.error("Failed to edit transaction:", error);
       throw error;
@@ -1058,6 +1110,11 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         setCurrentBalance(total);
         return next;
       });
+      // Ajuste de saldo gera lançamento pago no servidor; sem
+      // recarregar as transações, o diagnóstico calculava sem ele.
+      if (props.balance !== undefined) {
+        await fetchAllTransactions();
+      }
     } catch (error) {
       console.error("Error updating account:", error);
       throw error;
@@ -1114,6 +1171,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
         logout,
         updateUser,
         refreshAccounts,
+        refreshTransactions,
         refreshCategories,
         updateAccount,
         goals,

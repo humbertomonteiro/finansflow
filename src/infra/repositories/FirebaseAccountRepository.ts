@@ -26,6 +26,10 @@ export class AccountRepositoryFirestore implements IRepository<Account> {
     });
   }
 
+  deserialize(data: unknown): Account {
+    return this.mapToAccount(data as DocumentData);
+  }
+
   async save(account: Account): Promise<Account> {
     const docRef = doc(db, this.collection, account.id);
     await setDoc(docRef, this.serialize(account) as Record<string, unknown>);

@@ -37,6 +37,10 @@ export class TransactionRepositoryFirestore
     return stripUndefinedDeep(data);
   }
 
+  deserialize(data: unknown): Transaction {
+    return this.mapToTransaction(data as DocumentData);
+  }
+
   async save(transaction: Transaction): Promise<Transaction> {
     const docRef = doc(db, this.collection, transaction.id);
     await setDoc(docRef, this.serialize(transaction) as Record<string, unknown>);
