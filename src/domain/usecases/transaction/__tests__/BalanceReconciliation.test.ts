@@ -317,6 +317,34 @@ describe("reconciliação do cache com o ledger", () => {
     expect((await w.accRepo.findById(account.id))?.balance).toBe(600);
   });
 
+  it("cenário Humberto: calculado zero, gravado 1324,02, corrigir zera sem lançamento", async () => {
+    const w = makeWorld();
+    // Ajustes apagados, nada resolvido: o calculado é zero e só o
+    // cache ficou com 1324,02 fantasma.
+    const account = await seed(w, 1324.02);
+    const pending = simple(account.id, 500, TransactionTypes.WITHDRAW);
+    await w.txRepo.save(pending);
+
+    const before = await diagnostic(w, account.id);
+    expect(before.calculatedBalance).toBe(0);
+    expect(before.storedBalance).toBe(1324.02);
+    expect(before.difference).toBe(1324.02);
+
+    const reconcile = new ReconcileAccountBalanceUsecase(
+      w.accRepo,
+      w.userRepo,
+      w.txRepo,
+      w.cardRepo,
+      w.batch
+    );
+    const result = await reconcile.execute(USER, account.id, 1324.02, "cache");
+    expect(result.reconciled).toBe(true);
+    expect((await w.accRepo.findById(account.id))?.balance).toBe(0);
+    // Nenhuma transação criada: corrigir o cache não vira lançamento.
+    expect(await w.txRepo.findAll()).toHaveLength(1);
+    expect((await diagnostic(w, account.id)).difference).toBe(0);
+  });
+
   it("trava otimista: saldo mudou desde o diagnóstico, não grava", async () => {
     const w = makeWorld();
     const account = await seed(w, 300);
